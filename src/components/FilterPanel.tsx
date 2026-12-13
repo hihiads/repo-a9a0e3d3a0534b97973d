@@ -211,11 +211,12 @@ export default function FilterPanel({
       <div className="space-y-4">
         <div>
           <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">{t("Vrsta prijevoza")}</label>
-          <div className="flex gap-2">
+          {/* Prag ima i trolejbuse: gumbi prelaze u novi red umjesto da izlaze iz okvira */}
+          <div className="flex flex-wrap gap-2">
             {typeOptions.map(option => (
               <button key={option.value} type="button" aria-pressed={selectedType === option.value}
                 onClick={() => onTypeChange(option.value)}
-                className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${selectedType === option.value ? chipOn : chipOff}`}>{option.label}</button>
+                className={`flex-auto rounded-lg px-3 py-2 text-sm font-medium transition-colors ${selectedType === option.value ? chipOn : chipOff}`}>{option.label}</button>
             ))}
             <button type="button" onClick={toggleFavorites} aria-pressed={favoritesActive}
               aria-label={t("Samo omiljene linije")} title={t("Samo omiljene linije")}

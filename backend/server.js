@@ -717,9 +717,10 @@ function readRealtimeEntities(entities, data, feedTimestamp, identify) {
       for (const update of tripUpdate.stopTimeUpdate || []) {
         const stopId = String(update.stopId || '').trim();
         if (!stopId) continue;
-        const time = update.departure?.time ?? update.arrival?.time;
+        // Golemio (Prag) šalje time 0 uz stvarno kašnjenje: nula znači "nema vremena", pa vrijedi delay
+        const time = [update.departure?.time, update.arrival?.time].map(Number).find(value => value > 0);
         tripUpdatesByStop.set(`${updatedTripId}:${stopId}`, {
-          timestamp: time == null ? null : Number(time) * 1000,
+          timestamp: time ? time * 1000 : null,
           delay: update.departure?.delay ?? update.arrival?.delay ?? null,
           scheduleRelationship: Number(update.scheduleRelationship ?? 0)
         });
@@ -1671,6 +1672,13 @@ app.get('/auth/turnstile', helmet.contentSecurityPolicy({
   res.sendFile(indexPath);
 });
 app.get(['/', '/index.html'], redirectAdminHome);
+// Posjetitelj iz Češke (Cloudflareova zemlja ili češki preglednik) dobiva praško izdanje,
+// osim ako je u izborniku sam odabrao mrežu (kolačić transitly-network)
+app.get(['/', '/index.html'], (req, res, next) => {
+  if (/(?:^|;\s*)transitly-network=/.test(req.get('cookie') ?? '')) return next();
+  if (req.get('cf-ipcountry') !== 'CZ' && !/^cs(?:[-;,]|$)/i.test(req.get('accept-language') ?? '')) return next();
+  res.set({ 'Cache-Control': 'no-store', Vary: 'Accept-Language, Cookie' }).redirect(302, '/praha/');
+});
 app.use(express.static(frontendDist, staticOptions));
 app.get('/', (req, res) => {
   const indexPath = join(frontendDist, 'index.html');
