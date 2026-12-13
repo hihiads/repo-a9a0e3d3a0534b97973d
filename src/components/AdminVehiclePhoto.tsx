@@ -10,6 +10,7 @@ const input = 'mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-w
 /** `admin` adds up to six photos per vehicle and removes them; a contributor only adds a vehicle's first photo. */
 export default function AdminVehiclePhoto({ request, admin = false }: { request: AdminRequest; admin?: boolean }) {
   const [id, setId] = useState('');
+  const [network, setNetwork] = useState<'zet' | 'praha'>('zet');
   const [model, setModel] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [progress, setProgress] = useState<number>();
@@ -25,11 +26,12 @@ export default function AdminVehiclePhoto({ request, admin = false }: { request:
 
   useEffect(() => () => active.current?.abort(), []);
 
-  const vehicleId = id.trim();
+  // Praška vozila spremaju se pod "cz" + evidencijski broj, jer se brojevi preklapaju sa ZET-ovima
+  const vehicleId = network === 'praha' ? `cz${id.trim()}` : id.trim();
   const photosUrl = `${API_ROOT}/vehicle-photos/${vehicleId}`;
   useEffect(() => {
     setSaved([]);
-    if (!admin || !/^\d{1,8}$/.test(vehicleId)) return;
+    if (!admin || !/^(?:cz)?\d{1,8}$/.test(vehicleId)) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       fetch(photosUrl, { signal: controller.signal })
@@ -107,7 +109,10 @@ export default function AdminVehiclePhoto({ request, admin = false }: { request:
   return <AdminSection title="Fotografija vozila" open>
     <form className="space-y-3" onSubmit={upload}>
       <fieldset className="grid gap-3 sm:grid-cols-2" disabled={progress !== undefined}>
-        <label className="text-sm">{t("ZET ID")}<input className={input} inputMode="numeric" pattern="[0-9]{1,8}" required value={id} onChange={event => { setId(event.target.value); autofill(event.target.value.trim()); }} />{notFound && <span role="status" className="mt-1 block text-xs font-semibold text-red-700">{t("Vozilo nije pronađeno.")}</span>}</label>
+        <label className="text-sm">{t("Mreža")}<select className={input} value={network} onChange={event => { setNetwork(event.target.value as 'zet' | 'praha'); setId(''); autofill(''); }}>
+          <option value="zet">ZET (Zagreb)</option><option value="praha">PID (Praha)</option>
+        </select></label>
+        <label className="text-sm">{network === 'praha' ? t("Evidencijski broj") : t("ZET ID")}<input className={input} inputMode="numeric" pattern="[0-9]{1,8}" required value={id} onChange={event => { setId(event.target.value); if (network === 'zet') autofill(event.target.value.trim()); }} />{network === 'zet' && notFound && <span role="status" className="mt-1 block text-xs font-semibold text-red-700">{t("Vozilo nije pronađeno.")}</span>}</label>
         <label className="text-sm">{t("Model")}<input className={input} maxLength={80} required value={model} onChange={event => setModel(event.target.value)} /></label>
         <label className="text-sm sm:col-span-2">{admin ? t("Fotografije vozila") : t("Fotografija vozila")}
           <input ref={fileInput} className={input} type="file" accept="image/jpeg,image/png,image/webp" multiple={admin} required onChange={event => setFiles([...event.target.files ?? []])} />

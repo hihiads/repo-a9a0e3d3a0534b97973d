@@ -387,5 +387,10 @@
   "{0} polazi u {1}.": "{0} odjíždí v {1}.",
   "{0} polazi sada.": "{0} odjíždí teď.",
   "Vozila PID-a zabilježena od 00:00 do 23:59 po praškom vremenu.": "Vozidla PID zaznamenaná od 00:00 do 23:59 pražského času.",
-  "Broj linije ili garažni broj": "Číslo linky nebo ev. číslo"
+  "Broj linije ili garažni broj": "Číslo linky nebo ev. číslo",
+  "Prijevoznik": "Dopravce",
+  "Klima": "Klimatizace",
+  "USB punjači": "USB nabíječky",
+  "Da": "Ano",
+  "Ne": "Ne"
 }

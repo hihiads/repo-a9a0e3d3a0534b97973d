@@ -17,7 +17,8 @@ const maxPhotosPerVehicle = 6;
 const tooManyPhotos = `Vozilo već ima ${maxPhotosPerVehicle} fotografija. Uklonite jednu pa pokušajte ponovno.`;
 const expiryMs = 10 * 60_000;
 const formats = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const zetId = /^\d{1,8}$/;
+// ZET ID, ili "cz" + evidencijski broj za praška vozila (brojevi se preklapaju sa ZET-ovima)
+const zetId = /^(?:cz)?\d{1,8}$/;
 const uploads = new Map();
 const collection = () => dashboardCollection('dashboard_vehicle_photos');
 

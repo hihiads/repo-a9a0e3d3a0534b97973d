@@ -99,6 +99,16 @@ test('bounds and verifies photo uploads, publishes sanitized images and prevents
   for (let count = 1; count < 6; count++) assert.equal(await addAsAdmin('Full'), 201);
   assert.equal(await addAsAdmin('Too many'), 409);
 
+  // Prague vehicles use "cz" + fleet number, kept apart from the ZET ID with the same digits
+  const pragueStart = await send('/uploads', 'POST', 'admin', { id: 'cz554', model: 'Škoda 15T', bytes: original.length });
+  assert.equal(pragueStart.status, 201);
+  const { token: pragueToken } = await pragueStart.json();
+  await send(`/uploads/${pragueToken}/0`, 'PUT', 'admin', original);
+  assert.equal((await send(`/uploads/${pragueToken}/finish`, 'POST', 'admin')).status, 201);
+  assert.equal((await (await fetch(`${origin}/photos/cz554`)).json()).model, 'Škoda 15T');
+  assert.equal(records.get('554').model, 'Full', 'the ZET vehicle 554 is untouched');
+  assert.equal((await send('/uploads', 'POST', 'admin', { id: 'xx554', model: 'x', bytes: 10 })).status, 400);
+
   // A record saved before several photos per vehicle is still served and extended
   const legacyRevision = '00000000-0000-4000-8000-000000000000';
   records.set('600', { _id: '600', model: 'Legacy', revision: legacyRevision, data: Buffer.from('legacy') });

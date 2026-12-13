@@ -22,19 +22,17 @@ export function VehiclePhotos({ model, zetId }: { model?: string; zetId?: string
 
 export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { vehicle: Vehicle; showPhotos?: boolean }) {
   const { id: liveId, registrationNumber, source, type } = vehicle;
-  const [lookup, setLookup] = useState<{ id: string; plate: string | null; depot: string | null; model: string | null }>();
-  // Registracije i modeli autobusa postoje samo za ZET (popis s autobusi.org)
-  const canLookUp = !isPrague && type === 'bus' && source === 'realtime';
+  const [lookup, setLookup] = useState<{ id: string; plate: string | null; depot: string | null; model: string | null;
+    operator?: string | null; airConditioned?: boolean | null; usbChargers?: boolean | null }>();
+  // ZET: registracija i model autobusa (popis s autobusi.org); Prag: prijevoznik, klima i USB za svako vozilo (Golemio)
+  const canLookUp = source === 'realtime' && (isPrague || type === 'bus');
 
   useEffect(() => {
     if (!canLookUp) return;
     const controller = new AbortController();
-    const update = (plate: string | null, depot: string | null, model: string | null) => {
-      if (!controller.signal.aborted) setLookup({ id: liveId, plate, depot, model });
-    };
     api.getVehicleRegistration(liveId, controller.signal)
-      .then(result => update(result.registrationNumber, result.depot, result.model))
-      .catch(() => update(null, null, null));
+      .then(result => { if (!controller.signal.aborted) setLookup({ id: liveId, plate: result.registrationNumber, depot: result.depot, model: result.model, operator: result.operator, airConditioned: result.airConditioned, usbChargers: result.usbChargers }); })
+      .catch(() => { if (!controller.signal.aborted) setLookup({ id: liveId, plate: null, depot: null, model: null }); });
     return () => controller.abort();
   }, [canLookUp, liveId]);
 
@@ -43,7 +41,9 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
   const id = vehicle.zetId || vehicle.garageNumber;
   const catalogModel = isPrague ? null : type === 'tram' ? vehicleTramModel(vehicle) : result?.model;
   const model = vehicle.model || catalogModel;
-  const photoId = vehicle.zetId && /^\d{1,8}$/.test(vehicle.zetId) ? vehicle.zetId : undefined;
+  // Učitane fotografije: ZET po ZET ID-u, Prag po "cz" + evidencijski broj
+  const photoId = isPrague ? (/^\d{1,8}$/.test(vehicle.garageNumber ?? '') ? `cz${vehicle.garageNumber}` : undefined)
+    : vehicle.zetId && /^\d{1,8}$/.test(vehicle.zetId) ? vehicle.zetId : undefined;
   return (
     <>
       <dl className="flex flex-wrap gap-x-3 gap-y-1.5 text-sm text-slate-900 md:gap-x-5 md:gap-y-2">
@@ -56,6 +56,18 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
           <dd className="font-semibold" aria-live="polite">
             {plate || (canLookUp && !result ? t("Tražim registraciju…") : t("Nije dostupna"))}
           </dd>
+        </div>}
+        {result?.operator && <div>
+          <dt className="text-xs text-slate-600">{t("Prijevoznik")}</dt>
+          <dd className="font-semibold">{result.operator}</dd>
+        </div>}
+        {result?.airConditioned != null && <div>
+          <dt className="text-xs text-slate-600">{t("Klima")}</dt>
+          <dd className="font-semibold">{result.airConditioned ? t("Da") : t("Ne")}</dd>
+        </div>}
+        {result?.usbChargers != null && <div>
+          <dt className="text-xs text-slate-600">{t("USB punjači")}</dt>
+          <dd className="font-semibold">{result.usbChargers ? t("Da") : t("Ne")}</dd>
         </div>}
         {result?.depot && <div>
           <dt className="text-xs text-slate-600">{t("Garaža")}</dt>

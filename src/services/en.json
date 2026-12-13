@@ -858,5 +858,12 @@
   "trolejbus": "trolleybus",
   "Prikazana su vozila na vožnjama koje PID označava kao niskopodne.": "Showing vehicles on trips PID marks as low-floor.",
   "Vozila PID-a zabilježena od 00:00 do 23:59 po praškom vremenu.": "PID vehicles recorded from 00:00 to 23:59 Prague time.",
-  "Broj linije ili garažni broj": "Line or fleet number"
+  "Broj linije ili garažni broj": "Line or fleet number",
+  "Prijevoznik": "Operator",
+  "Klima": "Air conditioning",
+  "USB punjači": "USB chargers",
+  "Da": "Yes",
+  "Ne": "No",
+  "Mreža": "Network",
+  "Evidencijski broj": "Fleet number"
 }

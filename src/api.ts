@@ -111,6 +111,10 @@ export const api = {
     registrationNumber: string | null;
     depot: string | null;
     model: string | null;
+    /** Samo Prag (Golemio) */
+    operator?: string | null;
+    airConditioned?: boolean | null;
+    usbChargers?: boolean | null;
   }> {
     const res = await fetch(`${API_ROOT}/vehicle/${encodeURIComponent(vehicleId)}/registration`, { signal });
     if (!res.ok) throw new Error(t("Registracija nije dostupna."));
