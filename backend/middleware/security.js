@@ -38,7 +38,8 @@ export const apiLimiter = rateLimit({
 
 export const vehiclesLimiter = rateLimit({
   windowMs: 60 * 1000,
-  limit: 120,
+  // Aplikacija traži vozila svakih 5 s (12/min); ostaje prostora za više kartica i korisnika iza iste IP adrese
+  limit: 240,
   message: { error: 'Previše zahtjeva. Pokušajte ponovno kasnije.' },
   standardHeaders: false,
   legacyHeaders: false,

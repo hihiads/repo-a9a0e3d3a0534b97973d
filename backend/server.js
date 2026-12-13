@@ -519,7 +519,7 @@ const cityLoaded = cityId => ({ hzpp: hzppLoaded, beograd: beogradLoaded, praha:
 // Prag dok mu se vozni red još učitava nema vozila uživo, bez greške u logu za svaki zahtjev
 const cityRealtime = cityId => cityId === 'zagreb' ? fetchRealtimeVehicles() : cityId === 'praha' && prahaEnabled && prahaLoaded ? prahaRealtime.get() : Promise.resolve(null);
 
-/** Zadnji uspješni dohvat vrijedi 15 s; dok jedan traje, drugi zahtjevi čekaju isti; nakon greške 10 s pauze. */
+/** Zadnji uspješni dohvat vrijedi 5 s; dok jedan traje, drugi zahtjevi čekaju isti; nakon greške 10 s pauze. */
 function createRealtimeCache(load) {
   const state = { cache: null, time: 0, pending: null, retryAfter: 0, error: null };
   return {
@@ -527,7 +527,7 @@ function createRealtimeCache(load) {
     reset() { state.cache = null; },
     async get() {
       const now = Date.now();
-      if (state.cache && now - state.time < 15_000) return state.cache;
+      if (state.cache && now - state.time < 5_000) return state.cache;
       if (state.pending) return state.pending;
       if (now < state.retryAfter) return null;
       state.pending = load().then(result => {
@@ -669,7 +669,8 @@ if (process.env.MONGODB_URI) {
 // Dohvati GTFS-Realtime vozila
 async function fetchRealtimeVehicles() {
   const now = Date.now();
-  if (realtimeCache && now - realtimeCacheTime < 15_000) return realtimeCache;
+  // Svježi položaji: ZET feed se mijenja svakih ~10 s, pa ga dohvaćamo najviše svakih 5 s (dijeljeno za sve korisnike)
+  if (realtimeCache && now - realtimeCacheTime < 5_000) return realtimeCache;
   if (realtimeFetchPromise) return realtimeFetchPromise;
   if (now < realtimeRetryAfter) return null;
 
@@ -932,8 +933,8 @@ app.get('/api/vehicles/:cityId', (req, res, next) => {
   }
 
   res.set({
-    'Cache-Control': 'public, max-age=0, s-maxage=10',
-    'Cloudflare-CDN-Cache-Control': 'public, max-age=10'
+    'Cache-Control': 'public, max-age=0, s-maxage=5',
+    'Cloudflare-CDN-Cache-Control': 'public, max-age=5'
   }).json({
     status: 'live',
     message: `Prikazano ${realtime.vehicles.length} vozila uživo`,

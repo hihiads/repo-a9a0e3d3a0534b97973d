@@ -279,7 +279,7 @@ function App() {
         })
         .catch(() => {});
     };
-    const interval = setInterval(() => { if (!document.hidden) refreshVehicles(); }, 10000);
+    const interval = setInterval(() => { if (!document.hidden) refreshVehicles(); }, 5000);
     const onVisibilityChange = () => { if (!document.hidden) refreshVehicles(); };
     document.addEventListener('visibilitychange', onVisibilityChange);
 
