@@ -35,7 +35,7 @@ import { auditDashboard, cleanText, dashboardCollection, feedbackCollection, lis
 import { createSiteClosedGate } from './middleware/siteClosed.js';
 import { startOutageWatch } from './services/outageWatch.js';
 import { alertRareVehicleFollowers } from './services/rareVehicleAlerts.js';
-import { historyDates, readVehicleHistory, recordVehicleHistory } from './services/vehicleHistory.js';
+import { createVehicleHistory, historyDates, readVehicleHistory, recordVehicleHistory } from './services/vehicleHistory.js';
 import { readAnnouncement } from './services/siteAnnouncement.js';
 import { startAnnouncementWorker } from './services/announcements.js';
 import secondLookRoutes from './routes/secondlook.js';
@@ -563,13 +563,15 @@ const prahaRealtime = createRealtimeCache(async () => {
     fetchGolemioFeed('/v2/vehiclepositions/gtfsrt/trip_updates.pb')
   ]);
   const feedTimestamp = positions.header?.timestamp ? Number(positions.header.timestamp) * 1000 : Date.now();
-  const result = readRealtimeEntities([...updates.entity, ...positions.entity], prahaData, feedTimestamp, (entity, vehicle, routeType) => {
+  const result = readRealtimeEntities([...updates.entity, ...positions.entity], prahaData, feedTimestamp, (entity, vehicle, routeType, route, trip) => {
     const type = prahaRouteTypes.get(routeType);
     // Vozilo na liniji koja nije učitana (vlak, metro, regionalni autobus) ne prikazuje se
     if (!type) return null;
     const fleetNumber = /^\d{1,6}$/.test(vehicle.vehicle?.label ?? '') ? vehicle.vehicle.label : null;
     return { id: `praha-${vehicle.vehicle?.id || entity.id}`.replace(/[^\w.-]/g, '_').slice(0, 100), zetId: null, type,
-      garageNumber: fleetNumber, registrationNumber: null };
+      garageNumber: fleetNumber, registrationNumber: null,
+      // PID označava vožnje koje vozi niskopodno vozilo (wheelchair_accessible 1, 2 = ne)
+      lowFloor: ({ 1: true, 2: false })[Number(trip?.wheelchair_accessible)] ?? null };
   });
   const vehiclesByTrip = new Map(result.vehicles.filter(vehicle => vehicle.tripId).map(vehicle => [String(vehicle.tripId), vehicle]));
   return { ...result, vehiclesByTrip, alerts: [], staleVehiclesDropped: result.staleCount };
@@ -654,6 +656,15 @@ async function fetchRealtimeVehicles() {
   }
 }
 
+// Prag: vozilo se u povijesti vodi pod evidencijskim brojem
+const prahaHistory = createVehicleHistory('praha_vehicle_history');
+async function recordPrahaHistory() {
+  if (!process.env.MONGODB_URI || !prahaLoaded || (await readDashboardSettings()).hideLiveVehicles) return;
+  const realtime = await prahaRealtime.get();
+  if (realtime) await prahaHistory.record(realtime.vehicles.map(vehicle => ({ ...vehicle, zetId: vehicle.garageNumber })));
+}
+setInterval(() => void recordPrahaHistory().catch(error => console.error('[Praha history]', error.name)), 60_000).unref();
+
 let monitoringVehicles = false;
 async function monitorVehicles() {
   if (!process.env.MONGODB_URI || monitoringVehicles) return;
@@ -683,7 +694,7 @@ setInterval(monitorVehicles, 60_000).unref();
 
 /**
  * Vozila, ažuriranja vožnji i kašnjenja iz GTFS-RT entiteta, uz vožnje i linije iz voznog reda `data`.
- * identify(entity, vehicle, routeType) daje { id, zetId, type, garageNumber, registrationNumber } ili null
+ * identify(entity, vehicle, routeType, route, trip) daje { id, zetId, type, garageNumber, registrationNumber, lowFloor? } ili null
  * za vozilo koje se ne prikazuje; bez id-a se koristi vožnja ili položaj.
  */
 function readRealtimeEntities(entities, data, feedTimestamp, identify) {
@@ -727,7 +738,7 @@ function readRealtimeEntities(entities, data, feedTimestamp, identify) {
     const trip = tripsById?.get(String(vehicle.trip?.tripId || '').trim());
     const route = routesById?.get(String(vehicle.trip?.routeId || '').trim()) ??
       routesById?.get(String(trip?.route_id || '').trim());
-    const identity = identify(entity, vehicle, Number(route?.route_type), route);
+    const identity = identify(entity, vehicle, Number(route?.route_type), route, trip);
     if (!identity) continue;
 
     let vehicleId = identity.id;
@@ -766,6 +777,7 @@ function readRealtimeEntities(entities, data, feedTimestamp, identify) {
       tripId: vehicle.trip?.tripId || null,
       routeId: vehicle.trip?.routeId || null,
       shapeId: trip?.shape_id ? String(trip.shape_id) : null,
+      ...(identity.lowFloor != null && { lowFloor: identity.lowFloor }),
       source: 'realtime'
     });
   }
@@ -837,7 +849,8 @@ app.get('/api/vehicle-history', asyncRoute(async (req, res) => {
   if (!process.env.MONGODB_URI || (await readDashboardSettings()).hideLiveVehicles) {
     return res.json({ date, today, earliest, available: false, vehicles: [] });
   }
-  res.json({ date, today, earliest, available: true, vehicles: await readVehicleHistory(date) });
+  const read = req.query.city === 'praha' ? prahaHistory.read : readVehicleHistory;
+  res.json({ date, today, earliest, available: true, vehicles: await read(date) });
 }));
 
 // Registracija, garaža i model autobusa iz javnog popisa flote; ZET ID autobusa je broj vozila
@@ -1124,7 +1137,7 @@ app.get('/api/routes/:cityId', (req, res) => {
         id: String(route.route_id),
         shortName: String(route.route_short_name ?? ''),
         longName: String(route.route_long_name ?? ''),
-        type: cityId === 'hzpp' ? 'train' : Number(route.route_type) === 0 ? 'tram' : 'bus',
+        type: cityId === 'hzpp' ? 'train' : ({ 0: 'tram', 11: 'trolleybus' })[Number(route.route_type)] ?? 'bus',
         color: route.route_color || null,
         textColor: route.route_text_color || null
       })),
@@ -1420,7 +1433,7 @@ async function computeStopDepartures(cityId, stopId) {
       if (realtime?.cancelledTrips.has(tripId)) continue;
       const route = routesById.get(String(trip.route_id));
       const routeType = Number(route?.route_type);
-      const type = routeType === 0 ? 'tram' : routeType === 3 ? 'bus' : 'unknown';
+      const type = ({ 0: 'tram', 3: 'bus', 11: 'trolleybus' })[routeType] ?? 'unknown';
       const stopUpdate = realtime?.tripUpdatesByStop.get(`${tripId}:${stopId}`);
       if (stopUpdate?.scheduleRelationship === 6) continue;
 
@@ -1666,7 +1679,7 @@ app.get('/', (req, res) => {
   }
   res.sendFile(indexPath);
 });
-app.get(['/verify-email', '/reset-password', '/confirm-parent', '/privacy', '/terms', '/cookies', '/delete-account', '/status', '/feedback', '/vehicle-history'], (req, res) => {
+app.get(['/verify-email', '/reset-password', '/confirm-parent', '/privacy', '/terms', '/cookies', '/delete-account', '/status', '/feedback', '/vehicle-history', '/praha', '/praha/', '/praha/vehicle-history'], (req, res) => {
   const indexPath = join(frontendDist, 'index.html');
   if (!existsSync(indexPath)) return res.status(503).send('Frontend nije izgrađen. Pokrenite npm run build.');
   if (['/verify-email', '/reset-password', '/confirm-parent'].includes(req.path.replace(/\/$/, '').toLowerCase())) {

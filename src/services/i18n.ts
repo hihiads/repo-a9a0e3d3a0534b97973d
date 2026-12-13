@@ -1,23 +1,36 @@
 import english from './en.json';
+import czech from './cs.json';
+import { isPrague } from './network';
 
-type Language = 'hr' | 'en';
+export type Language = 'hr' | 'en' | 'cs';
 export const languageCookie = 'transitly-language';
 
-export const language: Language = document.cookie.split(';')
-  .some(cookie => cookie.trim() === `${languageCookie}=en`) ? 'en' : 'hr';
-export const locale = language === 'hr' ? 'hr-HR' : 'en-GB';
+const languages: Language[] = ['hr', 'en', 'cs'];
+const chosen = document.cookie.split(';').map(cookie => cookie.trim())
+  .find(cookie => cookie.startsWith(`${languageCookie}=`))?.slice(languageCookie.length + 1) as Language | undefined;
+// Odabrani jezik; bez odabira češki na /praha/ i hrvatski drugdje
+export const language: Language = chosen && languages.includes(chosen) ? chosen : isPrague ? 'cs' : 'hr';
+// Prvi posjet Pragu pamti češki, pa i stranice izvan /praha/ (potvrda emaila, nova lozinka) ostaju na češkom
+if (isPrague && !chosen) rememberLanguage('cs');
 
-export function selectLanguage(next: Language) {
+function rememberLanguage(next: Language) {
   const secure = window.location.protocol === 'https:' ? '; Secure' : '';
   document.cookie = `${languageCookie}=${next}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+}
+export const locale = ({ hr: 'hr-HR', en: 'en-GB', cs: 'cs-CZ' } as const)[language];
+
+export function selectLanguage(next: Language) {
+  rememberLanguage(next);
   window.location.reload();
 }
 
-const translations: Record<string, string> = english;
+const own = (table: Record<string, string>, source: string) =>
+  Object.prototype.hasOwnProperty.call(table, source) ? table[source] : undefined;
 
+// Izvorni tekst je hrvatski; češki bez prijevoda pada na engleski, ne na hrvatski
 export function t(source: string, ...values: (string | number)[]): string {
-  const hasTranslation = Object.prototype.hasOwnProperty.call(translations, source);
-  const text = language === 'en' && hasTranslation ? translations[source] : source;
+  const text = language === 'hr' ? source
+    : (language === 'cs' ? own(czech, source) : undefined) ?? own(english, source) ?? source;
   return values.length ? text.replace(/\{(\d+)\}/g, (placeholder, index) => String(values[Number(index)] ?? placeholder)) : text;
 }
 

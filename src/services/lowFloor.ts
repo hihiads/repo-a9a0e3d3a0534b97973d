@@ -17,12 +17,14 @@ export function lowFloorLevel(type: Vehicle['type'], tramModel: string | null): 
   return null;
 }
 
-export function vehicleLowFloor(vehicle: Pick<Vehicle, 'type' | 'zetId' | 'garageNumber'>): LowFloorLevel {
+export function vehicleLowFloor(vehicle: Pick<Vehicle, 'type' | 'zetId' | 'garageNumber' | 'lowFloor'>): LowFloorLevel {
+  // Feed koji sam javlja niskopodnost (Prag) ima prednost pred modelom iz garažnog broja
+  if (vehicle.lowFloor != null) return vehicle.lowFloor ? 'full' : 'none';
   return lowFloorLevel(vehicle.type, vehicle.type === 'tram' ? vehicleTramModel(vehicle) : null);
 }
 
 /** Za filtar "niskopodna vozila": vozila u koja se može ući bez stepenica bar na jednim vratima. */
-export function isStepFree(vehicle: Pick<Vehicle, 'type' | 'zetId' | 'garageNumber'>) {
+export function isStepFree(vehicle: Pick<Vehicle, 'type' | 'zetId' | 'garageNumber' | 'lowFloor'>) {
   const level = vehicleLowFloor(vehicle);
   return level === 'full' || level === 'partial';
 }

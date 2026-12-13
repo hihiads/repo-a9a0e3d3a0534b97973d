@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { vehicleTypeLabel } from '../services/vehicleType';
 import { useAuth } from '../contexts/AuthContext';
 import { reportVehicle } from '../services/auth';
 import DelayBadge from './DelayBadge';
@@ -58,7 +59,7 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
         <div className="mb-2 flex items-start justify-between gap-2 md:mb-3">
           <div>
             <div className="text-xs text-gray-500 uppercase tracking-wide">
-              {vehicle.type === 'bus' ? t("Autobus") : vehicle.type === 'tram' ? t("Tramvaj") : t("Vozilo")}
+              {vehicleTypeLabel(vehicle.type)}
             </div>
             <div className="text-lg font-bold leading-tight text-primary md:text-2xl">{t("Linija") + " "}{vehicle.line}{runNumber && <span className="ml-2 text-sm font-semibold text-slate-600 md:text-base">{t("Vozni red") + " "}{runNumber}</span>}</div>
             <p className="mt-0.5 text-sm font-medium leading-snug text-slate-700">{vehicle.direction}</p>

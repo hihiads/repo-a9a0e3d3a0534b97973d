@@ -8,7 +8,7 @@ interface Turnstile {
   render: (element: HTMLElement, options: {
     sitekey: string;
     action: Action;
-    language: 'hr' | 'en';
+    language: 'hr' | 'en' | 'cs';
     callback: (token: string) => void;
     'expired-callback': () => void;
     'error-callback': () => void;

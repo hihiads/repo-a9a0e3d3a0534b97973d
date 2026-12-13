@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { isPrague } from '../services/network';
 import { t } from '../services/i18n';
 import { Route, Stop, Vehicle } from '../types';
 
-type VehicleType = 'all' | 'bus' | 'tram';
+type VehicleType = 'all' | 'bus' | 'tram' | 'trolleybus';
 
 interface FilterPanelProps {
   vehicles: Vehicle[];
@@ -145,12 +146,14 @@ export default function FilterPanel({
     { value: 'all', label: t("Sve") },
     { value: 'tram', label: t("Tramvaji") },
     { value: 'bus', label: t("Autobusi") },
+    ...(isPrague ? [{ value: 'trolleybus' as const, label: t("Trolejbusi") }] : []),
   ];
   // Na uskom ekranu stanu samo kratke oznake
   const compactTypeOptions: { value: VehicleType; label: string }[] = [
     { value: 'all', label: t("Sve") },
     { value: 'tram', label: t("Tramvaj") },
     { value: 'bus', label: t("Autobus") },
+    ...(isPrague ? [{ value: 'trolleybus' as const, label: t("Trolejbus") }] : []),
   ];
   const favoritesActive = onlyFavorites && favoriteLines.length > 0;
   const pickerProps = { lines, selectedLine, favoriteLines, favoriteStops, onToggleFavoriteLine, onFavoriteStopSelect };
@@ -224,7 +227,7 @@ export default function FilterPanel({
             className={`mt-2 inline-flex min-h-10 items-center gap-2 ${chipBase} ${onlyLowFloor ? chipOn : chipOff}`}>
             <WheelchairIcon />{t("Samo niskopodna vozila")}
           </button>
-          {onlyLowFloor && <p className="mt-1.5 text-xs leading-snug text-slate-600">{t("Prikazani su niskopodni tramvaji (TMK 2100 samo na srednjim vratima) i svi autobusi. Tramvaji nepoznatog modela su skriveni.")}</p>}
+          {onlyLowFloor && <p className="mt-1.5 text-xs leading-snug text-slate-600">{isPrague ? t("Prikazana su vozila na vožnjama koje PID označava kao niskopodne.") : t("Prikazani su niskopodni tramvaji (TMK 2100 samo na srednjim vratima) i svi autobusi. Tramvaji nepoznatog modela su skriveni.")}</p>}
         </div>
 
         <div>

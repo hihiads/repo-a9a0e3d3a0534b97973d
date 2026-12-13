@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
+import { vehicleTypeLabel } from '../services/vehicleType';
 import { Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { relativeUpdateTime, t } from '../services/i18n';
@@ -62,7 +63,7 @@ function VehicleMarker({ vehicle, bearing, shape, showPopup = false, onClick }: 
     return () => element.classList.remove('vehicle-marker-selected');
   }, [showPopup, icon]);
 
-  const typeLabel = vehicle.type === 'tram' ? t("Tramvaj") : vehicle.type === 'bus' ? t("Autobus") : t("Vozilo");
+  const typeLabel = vehicleTypeLabel(vehicle.type);
 
   return (
     <Marker
@@ -77,7 +78,7 @@ function VehicleMarker({ vehicle, bearing, shape, showPopup = false, onClick }: 
         <Popup>
           <div className="p-2">
             <div className="font-bold text-lg">{t("Linija") + " "}{vehicle.line}</div>
-            <div className="text-xs font-medium text-gray-500">{vehicle.type === 'tram' ? t("Tramvaj") : vehicle.type === 'bus' ? t("Autobus") : t("Tip vozila nije dostupan")}</div>
+            <div className="text-xs font-medium text-gray-500">{vehicleTypeLabel(vehicle.type, t("Tip vozila nije dostupan"))}</div>
             <div className="text-sm text-gray-600">{vehicle.direction}</div>
             {vehicle.rare && <div className="font-semibold text-amber-800">{t("Rijetko vozilo")}</div>}
             {vehicle.garageNumber && (

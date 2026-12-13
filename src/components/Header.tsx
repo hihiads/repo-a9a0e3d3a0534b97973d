@@ -1,4 +1,5 @@
 import { Search } from 'lucide-react';
+import { isPrague } from '../services/network';
 import { t } from '../services/i18n';
 import { useAuth } from '../contexts/AuthContext';
 import { useState } from 'react';
@@ -67,9 +68,10 @@ export default function Header({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <label className="sr-only" htmlFor="transit-provider">{t("Odaberi prijevoznika")}</label>
-              <select id="transit-provider" aria-label={t("Odaberi prijevoznika")} defaultValue="zet" onChange={event => { if (event.target.value === 'hzpp') window.location.assign('/hzpp/'); }} className="min-h-8 max-w-[5.5rem] rounded-lg border border-white/20 bg-[#19364a] px-2 text-xs font-bold text-white outline-none hover:bg-[#25475d] focus-visible:ring-2 focus-visible:ring-[#a9f0d1]">
+              <select id="transit-provider" aria-label={t("Odaberi prijevoznika")} defaultValue={isPrague ? 'praha' : 'zet'} onChange={event => window.location.assign(({ hzpp: '/hzpp/', praha: '/praha/' } as Record<string, string>)[event.target.value] ?? '/')} className="min-h-8 max-w-[5.5rem] rounded-lg border border-white/20 bg-[#19364a] px-2 text-xs font-bold text-white outline-none hover:bg-[#25475d] focus-visible:ring-2 focus-visible:ring-[#a9f0d1]">
                 <option className="text-slate-900" value="zet">ZET</option>
                 <option className="text-slate-900" value="hzpp">HŽPP</option>
+                <option className="text-slate-900" value="praha">PID</option>
               </select>
               <span className={`hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex ${status.style}`}>
                 <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />{status.label}

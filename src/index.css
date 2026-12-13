@@ -130,8 +130,9 @@ html[data-theme='dark'] .text-rose-800 { color:#fda4af !important; }
 .vehicle-marker-glyph::after { content: ''; position: absolute; inset: 18%; background-position: center; background-repeat: no-repeat; background-size: contain; }
 .vm-tram .vehicle-marker-glyph { background: #dc2626; }
 .vm-bus .vehicle-marker-glyph { background: #2563eb; }
+.vm-trolleybus .vehicle-marker-glyph { background: #16a34a; }
 .vm-tram .vehicle-marker-glyph::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='white'%3E%3Cpath d='M3 4a2 2 0 012-2h10a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V4zm3 2v8h8V6H6z'/%3E%3C/svg%3E"); }
-.vm-bus .vehicle-marker-glyph::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='white'%3E%3Cpath d='M4 4a2 2 0 00-2 2v6a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2H4zm0 2h12v6H4V6z'/%3E%3C/svg%3E"); }
+.vm-bus .vehicle-marker-glyph::after, .vm-trolleybus .vehicle-marker-glyph::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='white'%3E%3Cpath d='M4 4a2 2 0 00-2 2v6a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2H4zm0 2h12v6H4V6z'/%3E%3C/svg%3E"); }
 .vi-circles .vm:not(.vm-unknown) .vehicle-marker-img { display: none; }
 .vi-circles .vm:not(.vm-unknown) .vehicle-marker-glyph { display: block; }
 .vi-circles .vm:not(.vm-unknown) .vehicle-marker-line { top: calc(16 * var(--k) * 1px + 2px); }

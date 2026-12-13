@@ -25,7 +25,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <React.Suspense fallback={<div className="transit-loader-page"><TransitLoadingAnimation mode="tram" label={t("Učitavam…")} /></div>}>
     {window.location.pathname === '/auth/turnstile' ? <NativeTurnstilePage /> :
-      window.location.pathname === '/admin' ? <AdminPanel /> : window.location.pathname === '/confirm-parent' ? <ParentConsentPage /> : window.location.pathname === '/delete-account' ? <AccountDeletionPage /> : ['/privacy', '/terms', '/cookies'].includes(window.location.pathname) ? <LegalPage /> : ['/status', '/feedback'].includes(window.location.pathname) ? <TransitHelp feedback={window.location.pathname === '/feedback'} /> : /^\/vehicle-history\/?$/.test(window.location.pathname) ? (
+      window.location.pathname === '/admin' ? <AdminPanel /> : window.location.pathname === '/confirm-parent' ? <ParentConsentPage /> : window.location.pathname === '/delete-account' ? <AccountDeletionPage /> : ['/privacy', '/terms', '/cookies'].includes(window.location.pathname) ? <LegalPage /> : ['/status', '/feedback'].includes(window.location.pathname) ? <TransitHelp feedback={window.location.pathname === '/feedback'} /> : /^(\/praha)?\/vehicle-history\/?$/.test(window.location.pathname) ? (
         <React.Suspense fallback={<p role="status" className="p-4 text-sm">{t("Učitavam povijest vozila…")}</p>}>
           <VehicleHistory />
         </React.Suspense>

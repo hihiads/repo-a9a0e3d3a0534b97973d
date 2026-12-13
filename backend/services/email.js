@@ -22,40 +22,44 @@ async function send(to, subject, link, action, language) {
     throw new Error('Production email links require HTTPS');
   }
   const url = destination.toString();
-  const next = language === 'en' ? 'Continue' : 'Nastavi';
-  const expiry = language === 'en'
-    ? 'This link expires. If you did not request this email, you can ignore it.'
-    : 'Veza vrijedi ograničeno vrijeme. Ako niste zatražili ovu poruku, zanemarite je.';
+  const next = pick(language, 'Nastavi', 'Continue', 'Pokračovat');
+  const expiry = pick(language,
+    'Veza vrijedi ograničeno vrijeme. Ako niste zatražili ovu poruku, zanemarite je.',
+    'This link expires. If you did not request this email, you can ignore it.',
+    'Odkaz má omezenou platnost. Pokud jste o tento e-mail nežádali, můžete ho ignorovat.');
   await transporter().sendMail({
     from: process.env.SMTP_FROM,
     to,
     subject,
     text: `${action}: ${url}`,
-    html: `<div lang="${language === 'en' ? 'en' : 'hr'}"><p>${action}</p><p><a href="${url}">${next}</a></p><p>${expiry}</p></div>`
+    html: `<div lang="${['en', 'cs'].includes(language) ? language : 'hr'}"><p>${action}</p><p><a href="${url}">${next}</a></p><p>${expiry}</p></div>`
   });
   return true;
 }
 
+/** Tekst na jeziku korisnika: hrvatski, engleski ili češki (praška stranica). */
+const pick = (language, hr, en, cs) => language === 'en' ? en : language === 'cs' ? cs : hr;
+
 export const sendVerificationEmail = (to, token, language) => send(
   to,
-  language === 'en' ? 'Verify your Transitly account' : 'Potvrdite Transitly račun',
+  pick(language, 'Potvrdite Transitly račun', 'Verify your Transitly account', 'Potvrďte svůj účet Transitly'),
   `/verify-email#token=${encodeURIComponent(token)}`,
-  language === 'en' ? 'Verify your email address' : 'Potvrdite email adresu',
+  pick(language, 'Potvrdite email adresu', 'Verify your email address', 'Potvrďte svou e-mailovou adresu'),
   language
 );
 export const sendPasswordResetEmail = (to, token, language) => send(
   to,
-  language === 'en' ? 'Reset your Transitly password' : 'Promjena lozinke za Transitly',
+  pick(language, 'Promjena lozinke za Transitly', 'Reset your Transitly password', 'Obnovení hesla k Transitly'),
   `/reset-password#token=${encodeURIComponent(token)}`,
-  language === 'en' ? 'Reset your password' : 'Promijenite lozinku',
+  pick(language, 'Promijenite lozinku', 'Reset your password', 'Změňte své heslo'),
   language
 );
 
 export const sendParentalConsentEmail = (to, token, language) => send(
   to,
-  language === 'en' ? 'Parental consent for Transitly' : 'Potvrda roditelja/skrbnika za Transitly',
+  pick(language, 'Potvrda roditelja/skrbnika za Transitly', 'Parental consent for Transitly', 'Souhlas rodiče/zákonného zástupce pro Transitly'),
   `/confirm-parent#token=${encodeURIComponent(token)}`,
-  language === 'en' ? 'Confirm that your child may use Transitly' : 'Potvrdite da dopuštate djetetu korištenje Transitlyja',
+  pick(language, 'Potvrdite da dopuštate djetetu korištenje Transitlyja', 'Confirm that your child may use Transitly', 'Potvrďte, že dítěti povolujete používat Transitly'),
   language
 );
 

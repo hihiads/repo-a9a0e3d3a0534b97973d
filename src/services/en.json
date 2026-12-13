@@ -852,5 +852,11 @@
   "Dnevni pregled": "Daily overview",
   "Danas i jučer iz dnevne aktivnosti i povijesti vozila.": "Today and yesterday, from daily activity and vehicle history.",
   "Pokazatelj": "Measure",
-  "Jučer": "Yesterday"
+  "Jučer": "Yesterday",
+  "Trolejbus": "Trolleybus",
+  "Trolejbusi": "Trolleybuses",
+  "trolejbus": "trolleybus",
+  "Prikazana su vozila na vožnjama koje PID označava kao niskopodne.": "Showing vehicles on trips PID marks as low-floor.",
+  "Vozila PID-a zabilježena od 00:00 do 23:59 po praškom vremenu.": "PID vehicles recorded from 00:00 to 23:59 Prague time.",
+  "Broj linije ili garažni broj": "Line or fleet number"
 }

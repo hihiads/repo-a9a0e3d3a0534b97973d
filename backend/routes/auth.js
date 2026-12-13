@@ -39,7 +39,8 @@ function sessionCookieOptions(req) {
 
 function emailLanguage(req) {
   const preferred = req.get('accept-language')?.split(',')[0].trim();
-  return preferred && !/^hr(?:[-;]|$)/i.test(preferred) ? 'en' : 'hr';
+  if (!preferred || /^hr(?:[-;]|$)/i.test(preferred)) return 'hr';
+  return /^cs(?:[-;]|$)/i.test(preferred) ? 'cs' : 'en';
 }
 
 async function deliverVerification(email, token, language) {

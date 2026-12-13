@@ -1,5 +1,6 @@
 import { t } from '../services/i18n';
 import { VehicleIconStyle } from '../services/vehicleIconStyle';
+import { VEHICLE_IMAGES } from './vehicleIcon';
 
 interface VehicleIconPickerProps {
   value: VehicleIconStyle;
@@ -17,8 +18,8 @@ function Preview({ style }: { style: VehicleIconStyle }) {
   }
   return (
     <span className="flex items-center gap-1.5" aria-hidden="true">
-      <img src="/vehicle-icons/zet-tram.webp" alt="" className="h-5 w-auto max-w-none" draggable={false} />
-      <img src="/vehicle-icons/zet-bus.webp" alt="" className="h-4 w-auto max-w-none" draggable={false} />
+      <img src={VEHICLE_IMAGES.tram?.src} alt="" className="h-5 w-auto max-w-none" draggable={false} />
+      <img src={VEHICLE_IMAGES.bus?.src} alt="" className="h-4 w-auto max-w-none" draggable={false} />
     </span>
   );
 }

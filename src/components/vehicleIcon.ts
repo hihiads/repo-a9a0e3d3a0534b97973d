@@ -1,14 +1,23 @@
 import L from 'leaflet';
 import { Vehicle } from '../types';
 import { vehicleImagePose } from '../services/vehicleHeading';
+import { isPrague } from '../services/network';
 
-// Ikone vozila: slika ZET-ovog tramvaja/autobusa s brojem linije ispod.
+// Ikone vozila: slika tramvaja/autobusa/trolejbusa mreže (ZET ili PID) s brojem linije ispod.
 // Veličina se ne zapisuje u ikonu nego dolazi iz CSS varijable --vs na karti (vidi VehicleScaleController),
 // pa promjena zooma ne traži ponovno građenje stotina ikona.
-const VEHICLE_IMAGES = {
+type ImageType = 'tram' | 'bus' | 'trolleybus';
+type VehicleImage = { src: string; width: number; height: number };
+export const VEHICLE_IMAGES: Partial<Record<ImageType, VehicleImage>> = isPrague ? {
+  tram: { src: '/vehicle-icons/pid-tram.webp', width: 82, height: 21 },
+  bus: { src: '/vehicle-icons/pid-bus.webp', width: 60, height: 17 },
+  // Visina uključuje oduzimače struje iznad krova
+  trolleybus: { src: '/vehicle-icons/pid-trolleybus.webp', width: 60, height: 22 },
+} : {
   tram: { src: '/vehicle-icons/zet-tram.webp', width: 78, height: 24 },
   bus: { src: '/vehicle-icons/zet-bus.webp', width: 62, height: 16 },
-} as const;
+};
+const imageFor = (type: Vehicle['type']) => type === 'unknown' ? undefined : VEHICLE_IMAGES[type];
 const UNKNOWN_SIZE = 28;
 
 const SCALE_POINTS: [zoom: number, scale: number][] = [[11, 0.4], [12, 0.5], [13, 0.6], [14, 0.8], [15, 1], [16, 1.15]];
@@ -33,7 +42,7 @@ function escapeHtml(value: string) {
 }
 
 function baseSize(type: Vehicle['type']) {
-  return type === 'tram' || type === 'bus' ? VEHICLE_IMAGES[type] : { width: UNKNOWN_SIZE, height: UNKNOWN_SIZE };
+  return imageFor(type) ?? { width: UNKNOWN_SIZE, height: UNKNOWN_SIZE };
 }
 
 const iconCache = new Map<string, L.DivIcon>();
@@ -48,7 +57,7 @@ export function vehicleIcon(type: Vehicle['type'], line: string, rare = false) {
   const cached = iconCache.get(key);
   if (cached) return cached;
 
-  const image = type === 'tram' || type === 'bus' ? VEHICLE_IMAGES[type] : null;
+  const image = imageFor(type);
   const { width, height } = baseSize(type);
   const body = image
     ? `<img class="vehicle-marker-img" src="${image.src}" alt="" draggable="false" />`

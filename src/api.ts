@@ -1,4 +1,5 @@
 import { Stop, City, VehicleResponse, VehicleProfile, VehicleHistoryDay, StopsResponse, RoutesResponse, StopDeparturesResponse, SystemStatus, TransitShape } from './types';
+import { isPrague } from './services/network';
 import { API_ROOT } from './services/platform';
 import { t } from './services/i18n';
 
@@ -89,7 +90,8 @@ export const api = {
   },
 
   async getVehicleHistory(date: string, signal: AbortSignal): Promise<VehicleHistoryDay> {
-    const query = date ? `?date=${encodeURIComponent(date)}` : '';
+    const params = new URLSearchParams({ ...(date && { date }), ...(isPrague && { city: 'praha' }) }).toString();
+    const query = params ? `?${params}` : '';
     const res = await fetch(`${API_ROOT}/vehicle-history${query}`, { signal });
     if (!res.ok) throw new Error(t("Povijest vozila trenutačno nije dostupna."));
     return res.json();

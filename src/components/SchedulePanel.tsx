@@ -1,4 +1,5 @@
 import { t } from '../services/i18n';
+import { vehicleTypeColor, vehicleTypeLabel } from '../services/vehicleType';
 import { useState, useEffect } from 'react';
 import { Route, Stop, Departure } from '../types';
 import type { RouteDirection } from '../api';
@@ -288,12 +289,12 @@ export default function SchedulePanel({ cityId, initialStopId, onClose, onRequir
                 {shownDepartures.slice(0, 20).map((dep, idx) => (
                   <div key={`${dep.tripId}-${idx}`} className="flex items-center justify-between p-3 bg-white rounded-lg">
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold text-white ${dep.type === 'tram' ? 'bg-red-600' : 'bg-blue-600'}`}>
+                      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold text-white ${vehicleTypeColor(dep.type)}`}>
                         {dep.route}
                       </div>
                       <div className="min-w-0">
                         <div className="font-medium">{dep.direction}</div>
-                        <div className="text-xs text-gray-500">{dep.type === 'tram' ? t("Tramvaj") : dep.type === 'bus' ? t("Autobus") : t("Prijevoz")}</div>
+                        <div className="text-xs text-gray-500">{vehicleTypeLabel(dep.type, t("Prijevoz"))}</div>
                         <div className="text-sm text-gray-700">{dep.time}{dep.source !== 'scheduled' ? ` · za ${Math.max(1, Math.ceil((dep.timestamp - Date.now()) / 60000))} min` : ''}</div>
                         {dep.source !== 'scheduled' && dep.delaySeconds != null && (
                           <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -319,7 +320,7 @@ export default function SchedulePanel({ cityId, initialStopId, onClose, onRequir
         {activeTab === 'route' && chosenRoute && (
           <div className="mb-6 rounded-lg bg-gray-50 p-4">
             <div className="mb-3 flex items-center gap-3">
-              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold text-white ${chosenRoute.type === 'bus' ? 'bg-blue-600' : 'bg-red-600'}`}>{chosenRoute.shortName}</div>
+              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold text-white ${vehicleTypeColor(chosenRoute.type)}`}>{chosenRoute.shortName}</div>
               <h3 className="min-w-0 flex-1 font-semibold">{chosenRoute.longName}</h3>
               <button onClick={() => setSelectedRoute('')} className="min-h-11 px-2 text-sm text-primary underline">{t("Zatvori")}</button>
             </div>
@@ -374,14 +375,14 @@ export default function SchedulePanel({ cityId, initialStopId, onClose, onRequir
                     className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
                   >
                     <div className={`w-12 h-12 rounded-full flex items-center justify-center text-white font-bold ${
-                      route.type === 'bus' ? 'bg-blue-600' : 'bg-red-600'
+                      vehicleTypeColor(route.type)
                     }`}>
                       {route.shortName}
                     </div>
                     <div className="flex-1">
                       <div className="font-medium">{route.longName}</div>
                       <div className="text-sm text-gray-600">
-                        {route.type === 'bus' ? t("Autobus") : t("Tramvaj")}
+                        {vehicleTypeLabel(route.type)}
                       </div>
                     </div>
                   </button>

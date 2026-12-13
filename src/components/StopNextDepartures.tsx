@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { vehicleTypeColor } from '../services/vehicleType';
 import { api } from '../api';
 import { t } from '../services/i18n';
 import { Departure } from '../types';
@@ -20,7 +21,7 @@ function ArrivalAlertPanel({ departure, watch, stopId, stopName, onDone }: {
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const vehicle = departure.type === 'tram' ? t("tramvaj") : departure.type === 'bus' ? t("autobus") : t("vozilo");
+  const vehicle = departure.type === 'tram' ? t("tramvaj") : departure.type === 'bus' ? t("autobus") : departure.type === 'trolleybus' ? t("trolejbus") : t("vozilo");
   // Samo vremena koja su još pred nama (inače bi obavijest stigla odmah)
   const choices = ALERT_MINUTES.filter(minutes => departure.timestamp - Date.now() > minutes * 60_000);
 
@@ -118,7 +119,7 @@ export default function StopNextDepartures({ cityId, stopId, stopName }: { cityI
         return (
           <li key={`${departure.tripId}-${departure.timestamp}`}>
             <div className="flex items-center gap-3 px-3 py-2">
-              <span className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white ${departure.type === 'tram' ? 'bg-red-600' : 'bg-blue-600'}`}>{departure.route}</span>
+              <span className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white ${vehicleTypeColor(departure.type)}`}>{departure.route}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-slate-800">{departure.direction}</span>
                 <span className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">

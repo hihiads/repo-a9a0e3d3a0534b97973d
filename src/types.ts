@@ -5,7 +5,7 @@ export interface VehicleHistoryDay {
   available: boolean;
   vehicles: {
     zetId: string;
-    type: 'bus' | 'tram';
+    type: 'bus' | 'tram' | 'trolleybus';
     firstSeenAt: number;
     lines: { line: string; firstSeenAt: number }[];
   }[];
@@ -13,7 +13,7 @@ export interface VehicleHistoryDay {
 
 export interface Vehicle {
   id: string;
-  type: 'bus' | 'tram' | 'unknown';
+  type: 'bus' | 'tram' | 'trolleybus' | 'unknown';
   line: string;
   direction: string;
   lat: number;
@@ -53,7 +53,7 @@ export interface Route {
   id: string;
   shortName: string;
   longName: string;
-  type: 'bus' | 'tram';
+  type: 'bus' | 'tram' | 'trolleybus';
   color?: string | null;
   textColor?: string | null;
 }
@@ -68,7 +68,7 @@ export interface TransitShape {
 export interface Departure {
   timestamp: number;
   source: 'scheduled' | 'live' | 'estimated';
-  type: 'bus' | 'tram' | 'unknown';
+  type: 'bus' | 'tram' | 'trolleybus' | 'unknown';
   time: string;
   /** Vrijeme po voznom redu (kad se razlikuje od `time` zbog kašnjenja) */
   scheduledTime?: string;

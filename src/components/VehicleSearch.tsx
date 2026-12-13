@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { vehicleTypeLabel } from '../services/vehicleType';
 import { Search } from 'lucide-react';
 import RareVehicleFollows from './RareVehicleFollows';
 import { t } from '../services/i18n';
@@ -35,7 +36,7 @@ export default function VehicleSearch({ vehicles, stops = [], origin, onSelect, 
     <ul className="max-h-[35dvh] divide-y divide-slate-100 overflow-y-auto">
       {matches.slice(0, 24).map(({ vehicle }) => <li key={vehicle.id}>
         <button type="button" onClick={() => onSelect(vehicle)} className="block min-h-11 w-full rounded-lg px-3 py-2 text-left hover:bg-slate-100">
-          <span className="block text-sm font-bold">{t("Linija") + " "}{vehicle.line} · {vehicle.type === 'bus' ? t("Autobus") : vehicle.type === 'tram' ? t("Tramvaj") : t("Vozilo")}{vehicle.zetId && ` · ${vehicle.zetId}`}</span>
+          <span className="block text-sm font-bold">{t("Linija") + " "}{vehicle.line} · {vehicleTypeLabel(vehicle.type)}{vehicle.zetId && ` · ${vehicle.zetId}`}</span>
           <span className="block truncate text-xs text-slate-600">{vehicle.direction}{vehicle.rare && ` · ${t("Rijetko vozilo")}`}</span>
         </button>
       </li>)}

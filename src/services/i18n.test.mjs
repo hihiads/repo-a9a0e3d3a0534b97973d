@@ -10,13 +10,13 @@ const script = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true }
 }).outputText;
 
-function loadLanguage(cookie = '', protocol = 'https:') {
+function loadLanguage(cookie = '', protocol = 'https:', { prague = false, czech = {} } = {}) {
   const exports = {};
   const document = { cookie };
   let reloads = 0;
   runInNewContext(script, {
     exports,
-    require: () => english,
+    require: id => id === './cs.json' ? czech : id === './network' ? { isPrague: prague } : english,
     document,
     window: { location: { protocol, reload: () => { reloads++; } } }
   });
@@ -48,4 +48,17 @@ test('formats translated status messages and preserves names from transit feeds'
   assert.equal(t('· Linija {0} – {1}', 'Dugo Selo', 'Harmica'), '· Route Dugo Selo – Harmica');
   assert.equal(t('Maksimir'), 'Maksimir');
   assert.equal(t('toString'), 'toString');
+});
+
+test('Prague defaults to Czech, remembers it, and falls back to English where Czech is missing', () => {
+  const czech = { 'Pronađi vlakove': 'Najít vlaky' };
+  const prague = loadLanguage('', 'https:', { prague: true, czech });
+  assert.equal(prague.language, 'cs');
+  assert.equal(prague.locale, 'cs-CZ');
+  assert.equal(prague.t('Pronađi vlakove'), 'Najít vlaky');
+  assert.equal(prague.t('Linija'), english['Linija'], 'no Czech text: English, not Croatian');
+  assert.match(prague.document.cookie, /transitly-language=cs/);
+  assert.equal(loadLanguage('transitly-language=en', 'https:', { prague: true, czech }).language, 'en', 'a chosen language wins');
+  assert.equal(loadLanguage('transitly-language=cs', 'https:', { czech }).t('Pronađi vlakove'), 'Najít vlaky', 'pages outside /praha/ keep Czech');
+  assert.equal(loadLanguage('', 'https:', { czech }).document.cookie, '', 'Zagreb stores nothing until a language is chosen');
 });

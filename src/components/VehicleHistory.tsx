@@ -2,19 +2,22 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { locale, t } from '../services/i18n';
 import { zetTramModel } from '../services/zetTramModel';
+import { isPrague } from '../services/network';
+import { vehicleTypeLabel } from '../services/vehicleType';
 import type { VehicleHistoryDay } from '../types';
 import { VehiclePhotos } from './VehicleIdentifiers';
 
 const time = new Intl.DateTimeFormat(locale, {
   timeZone: 'Europe/Zagreb', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
 });
-const types = { all: 'Sve', bus: 'Autobusi', tram: 'Tramvaji' } as const;
+const types = { all: 'Sve', bus: 'Autobusi', tram: 'Tramvaji', ...(isPrague && { trolleybus: 'Trolejbusi' }) } as const;
 
 type HistoryVehicle = VehicleHistoryDay['vehicles'][number];
 type FleetEntry = { registrationNumber: string | null; depot: string | null; model: string | null };
 
 function VehicleDetails({ id, vehicle }: { id: string; vehicle: HistoryVehicle }) {
-  const bus = vehicle.type === 'bus';
+  // Registracije i modeli postoje samo za ZET (popis autobusa i rasponi brojeva tramvaja)
+  const bus = !isPrague && vehicle.type === 'bus';
   const [fleet, setFleet] = useState<FleetEntry | null>();
   useEffect(() => {
     if (!bus) return;
@@ -25,12 +28,12 @@ function VehicleDetails({ id, vehicle }: { id: string; vehicle: HistoryVehicle }
     return () => controller.abort();
   }, [bus, vehicle.zetId]);
 
-  const model = bus ? fleet?.model : zetTramModel(vehicle.zetId);
+  const model = isPrague ? null : bus ? fleet?.model : zetTramModel(vehicle.zetId);
   return (
     <div id={id} className="mt-2 space-y-3 rounded-xl bg-slate-50 p-3">
       <dl className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
         <div>
-          <dt className="text-xs text-slate-600">{t("ZET ID")}</dt>
+          <dt className="text-xs text-slate-600">{isPrague ? t("Garažni broj") : t("ZET ID")}</dt>
           <dd className="font-semibold">{vehicle.zetId}</dd>
         </div>
         {bus && <div>
@@ -46,7 +49,7 @@ function VehicleDetails({ id, vehicle }: { id: string; vehicle: HistoryVehicle }
           <dd className="font-semibold">{model}</dd>
         </div>}
       </dl>
-      <VehiclePhotos model={model ?? undefined} zetId={vehicle.zetId} />
+      {!isPrague && <VehiclePhotos model={model ?? undefined} zetId={vehicle.zetId} />}
       <div>
         <h2 className="mb-1 text-sm font-semibold">{t("Linije ovog dana")}</h2>
         <ul className="space-y-0.5 text-sm text-slate-700">
@@ -87,9 +90,9 @@ export default function VehicleHistory() {
   return (
     <main className="h-full overflow-y-auto bg-slate-50 px-4 py-5 text-slate-900 sm:py-8">
       <article className="mx-auto max-w-3xl">
-        <a href="/" className="text-sm font-semibold text-blue-800 underline">{t("← Natrag na Transitly")}</a>
+        <a href={isPrague ? '/praha/' : '/'} className="text-sm font-semibold text-blue-800 underline">{t("← Natrag na Transitly")}</a>
         <h1 className="mt-4 text-2xl font-bold">{t("Povijest vozila")}</h1>
-        <p className="mt-1 text-sm text-slate-600">{t("ZET vozila zabilježena od 00:00 do 23:59 po zagrebačkom vremenu.")}{' '}
+        <p className="mt-1 text-sm text-slate-600">{isPrague ? t("Vozila PID-a zabilježena od 00:00 do 23:59 po praškom vremenu.") : t("ZET vozila zabilježena od 00:00 do 23:59 po zagrebačkom vremenu.")}{' '}
           {t("Bilježenje traje dok je servis aktivan.")}</p>
 
         <div className="my-4 flex flex-wrap gap-3 rounded-xl border border-slate-200 bg-white p-3">
@@ -107,7 +110,7 @@ export default function VehicleHistory() {
             </select>
           </label>
           <label className="min-w-32 flex-1 text-sm font-medium">
-            {t("Broj linije ili ZET ID")}
+            {isPrague ? t("Broj linije ili garažni broj") : t("Broj linije ili ZET ID")}
             <input type="search" value={query} onChange={event => setQuery(event.target.value)}
               className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2 text-base" />
           </label>
@@ -124,13 +127,13 @@ export default function VehicleHistory() {
               {vehicles.map(vehicle => {
                 const key = `${vehicle.type}-${vehicle.zetId}`;
                 const open = openKey === key;
-                const tramModel = vehicle.type === 'tram' ? zetTramModel(vehicle.zetId) : null;
+                const tramModel = !isPrague && vehicle.type === 'tram' ? zetTramModel(vehicle.zetId) : null;
                 return <li key={key} className="py-2.5 text-sm">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                     <button type="button" aria-expanded={open} aria-controls={`vehicle-${key}`}
                       onClick={() => setOpenKey(open ? undefined : key)}
                       className="min-h-11 text-left font-semibold text-blue-800 underline">
-                      {t(vehicle.type === 'bus' ? "Autobus" : "Tramvaj")} · {vehicle.zetId}{tramModel ? ` · ${tramModel}` : ''}
+                      {vehicleTypeLabel(vehicle.type)} · {vehicle.zetId}{tramModel ? ` · ${tramModel}` : ''}
                     </button>
                     <span className="flex-1 text-slate-700">{t("Linije")} {vehicle.lines.map(({ line }) => line).join(', ')}</span>
                     <span className="text-slate-600">{t("Prvi put viđeno u {0}", time.format(vehicle.firstSeenAt))}</span>

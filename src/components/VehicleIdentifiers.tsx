@@ -3,6 +3,7 @@ import { api } from '../api';
 import { t } from '../services/i18n';
 import { safeHttpUrl } from '../services/safeUrl';
 import { vehicleTramModel } from '../services/zetTramModel';
+import { isPrague } from '../services/network';
 import type { Vehicle } from '../types';
 
 const VehiclePhotoGallery = lazy(() => import('./VehiclePhotoGallery'));
@@ -22,7 +23,8 @@ export function VehiclePhotos({ model, zetId }: { model?: string; zetId?: string
 export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { vehicle: Vehicle; showPhotos?: boolean }) {
   const { id: liveId, registrationNumber, source, type } = vehicle;
   const [lookup, setLookup] = useState<{ id: string; plate: string | null; depot: string | null; model: string | null }>();
-  const canLookUp = type === 'bus' && source === 'realtime';
+  // Registracije i modeli autobusa postoje samo za ZET (popis s autobusi.org)
+  const canLookUp = !isPrague && type === 'bus' && source === 'realtime';
 
   useEffect(() => {
     if (!canLookUp) return;
@@ -39,17 +41,17 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
   const result = canLookUp && lookup?.id === liveId ? lookup : undefined;
   const plate = registrationNumber || result?.plate;
   const id = vehicle.zetId || vehicle.garageNumber;
-  const catalogModel = type === 'tram' ? vehicleTramModel(vehicle) : result?.model;
+  const catalogModel = isPrague ? null : type === 'tram' ? vehicleTramModel(vehicle) : result?.model;
   const model = vehicle.model || catalogModel;
   const photoId = vehicle.zetId && /^\d{1,8}$/.test(vehicle.zetId) ? vehicle.zetId : undefined;
   return (
     <>
       <dl className="flex flex-wrap gap-x-3 gap-y-1.5 text-sm text-slate-900 md:gap-x-5 md:gap-y-2">
         <div>
-          <dt className="text-xs text-slate-600">{t("ZET ID")}</dt>
+          <dt className="text-xs text-slate-600">{isPrague ? t("Garažni broj") : t("ZET ID")}</dt>
           <dd className="font-semibold">{id || '—'}</dd>
         </div>
-        {vehicle.type === 'bus' && <div>
+        {vehicle.type === 'bus' && !isPrague && <div>
           <dt className="text-xs text-slate-600">{t("Registracija vozila")}</dt>
           <dd className="font-semibold" aria-live="polite">
             {plate || (canLookUp && !result ? t("Tražim registraciju…") : t("Nije dostupna"))}

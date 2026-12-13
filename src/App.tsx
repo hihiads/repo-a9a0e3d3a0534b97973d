@@ -1,4 +1,5 @@
 import { t } from './services/i18n';
+import { isPrague, networkCityId } from './services/network';
 import { lazy, Suspense, useState, useEffect, useMemo } from 'react';
 import MapView from './components/MapView';
 import SiteAnnouncement from './components/SiteAnnouncement';
@@ -85,7 +86,7 @@ function App() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const [selectedType, setSelectedType] = useState<'all' | 'bus' | 'tram'>('all');
+  const [selectedType, setSelectedType] = useState<'all' | 'bus' | 'tram' | 'trolleybus'>('all');
   const [selectedLine, setSelectedLine] = useState<string>('');
   const [vehicleIconStyle, setVehicleIconStyle] = useVehicleIconStyle();
   const { favorites, toggleLine: toggleFavoriteLine, toggleStop: toggleFavoriteStop } = useFavorites();
@@ -132,7 +133,7 @@ function App() {
     window.addEventListener('focus', refreshAuthStatus);
     api.getCities()
       .then(cities => {
-        const activeCity = cities.find(c => c.status === 'active');
+        const activeCity = cities.find(c => c.id === networkCityId && c.status === 'active');
         if (activeCity) setSelectedCity(activeCity);
         else setTransitDataLoading(false);
       })
@@ -165,7 +166,8 @@ function App() {
       return;
     }
 
-    setShowStops(selectedCity.id !== 'zagreb');
+    // Zagreb i Prag imaju tisuće stanica: prikazuju se tek na zahtjev
+    setShowStops(selectedCity.id !== 'zagreb' && !isPrague);
 
     // Učitaj vozila
     setTransitDataLoading(true);
@@ -421,7 +423,7 @@ function App() {
 
   const filterPanelProps = {
     vehicles, routes, selectedType, selectedLine,
-    onTypeChange: (type: 'all' | 'bus' | 'tram') => { setSelectedType(type); setSelectedLine(''); },
+    onTypeChange: (type: 'all' | 'bus' | 'tram' | 'trolleybus') => { setSelectedType(type); setSelectedLine(''); },
     onLineChange: setSelectedLine,
     favoriteLines: favorites.lines,
     favoriteStops: favorites.stops,
@@ -479,7 +481,7 @@ function App() {
         menuContent={<>
           <LanguageSelect />
           <button type="button" onClick={() => { setShowMapMenu(false); setShowSchedule('menu'); }} className="mb-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-semibold text-slate-800 shadow-sm">{t("Vozni red")}</button>
-          <a href="/vehicle-history" className="mb-2 flex min-h-11 items-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 shadow-sm">{t("Povijest vozila")}</a>
+          <a href={isPrague ? '/praha/vehicle-history' : '/vehicle-history'} className="mb-2 flex min-h-11 items-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 shadow-sm">{t("Povijest vozila")}</a>
           <button type="button" aria-pressed={darkMode} onClick={() => setDarkMode(enabled => !enabled)} className="mb-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-semibold text-slate-800 shadow-sm">{darkMode ? t("☀️ Svijetli način rada") : t("🌙 Tamni način rada")}</button>
           <VehicleIconPicker value={vehicleIconStyle} onChange={setVehicleIconStyle} />
           <details className="mb-2 rounded-xl border border-slate-200 bg-white p-2">

@@ -1,4 +1,5 @@
 import { t } from '../services/i18n';
+import { vehicleTypeLabel } from '../services/vehicleType';
 import { useEffect, useState } from 'react';
 import { Vehicle, VehicleProfile } from '../types';
 import VehicleIdentifiers from './VehicleIdentifiers';
@@ -45,7 +46,7 @@ export default function VehicleProfileModal({ vehicle, onClose }: VehicleProfile
   }, [vehicle.id]);
 
   const details = profile ?? vehicle;
-  const typeLabel = details.type === 'bus' ? t("Autobus") : details.type === 'tram' ? t("Tramvaj") : t("Vozilo");
+  const typeLabel = vehicleTypeLabel(details.type);
 
   return (
     <div className="fixed inset-0 z-[2000] flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-4">
