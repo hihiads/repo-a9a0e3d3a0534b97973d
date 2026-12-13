@@ -516,7 +516,8 @@ const knownCity = cityId => ['zagreb', 'hzpp', 'beograd', ...(prahaEnabled ? ['p
 const cityData = cityId => ({ hzpp: hzppData, beograd: beogradData, praha: prahaData })[cityId] ?? gtfsData;
 const cityLoaded = cityId => ({ hzpp: hzppLoaded, beograd: beogradLoaded, praha: prahaLoaded })[cityId] ?? gtfsLoaded;
 /** Vozila uživo za mrežu: ZET i Prag; ostale mreže nemaju podatke uživo. */
-const cityRealtime = cityId => cityId === 'zagreb' ? fetchRealtimeVehicles() : cityId === 'praha' && prahaEnabled ? prahaRealtime.get() : Promise.resolve(null);
+// Prag dok mu se vozni red još učitava nema vozila uživo, bez greške u logu za svaki zahtjev
+const cityRealtime = cityId => cityId === 'zagreb' ? fetchRealtimeVehicles() : cityId === 'praha' && prahaEnabled && prahaLoaded ? prahaRealtime.get() : Promise.resolve(null);
 
 /** Zadnji uspješni dohvat vrijedi 15 s; dok jedan traje, drugi zahtjevi čekaju isti; nakon greške 10 s pauze. */
 function createRealtimeCache(load) {
@@ -915,6 +916,9 @@ app.get('/api/vehicles/:cityId', (req, res, next) => {
 
   if ((await readDashboardSettings()).hideLiveVehicles) {
     return res.json({ status: 'unavailable', maintenance: true, vehicles: [], lastUpdate: Date.now() });
+  }
+  if (cityId === 'praha' && !prahaLoaded) {
+    return res.json({ status: 'unavailable', message: 'Vozni red za Prag se još učitava.', vehicles: [], lastUpdate: Date.now() });
   }
   const realtime = await cityRealtime(cityId);
 
