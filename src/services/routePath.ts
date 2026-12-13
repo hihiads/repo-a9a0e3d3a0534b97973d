@@ -63,6 +63,26 @@ export function pathAlongShape(shape: [number, number][], from: LatLon, to: LatL
   return [from, ...vertices, to];
 }
 
+// GPS do toliko daleko od trase crta se na trasi: vozilo je na cesti/tračnici, a ne u travi ili zgradi.
+// Dalje od toga (obilazak, garaža) ostaje stvarni GPS položaj.
+const SNAP_TO_ROUTE_METERS = 60;
+
+/** Najbliža točka trase ako je GPS do 60 m od nje, inače sama točka. */
+export function snapToShape(shape: [number, number][], point: LatLon): LatLon {
+  if (shape.length < 2) return point;
+  const cosLat = Math.cos((point.lat * Math.PI) / 180);
+  const p = toXY(point, cosLat);
+  let best = { off: Infinity, lat: point.lat, lon: point.lon };
+  for (let i = 1; i < shape.length; i++) {
+    const a = toXY({ lat: shape[i - 1][0], lon: shape[i - 1][1] }, cosLat), b = toXY({ lat: shape[i][0], lon: shape[i][1] }, cosLat);
+    const dx = b.x - a.x, dy = b.y - a.y, lengthSquared = dx * dx + dy * dy;
+    const f = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared));
+    const off = Math.hypot(p.x - (a.x + dx * f), p.y - (a.y + dy * f));
+    if (off < best.off) best = { off, lat: shape[i - 1][0] + (shape[i][0] - shape[i - 1][0]) * f, lon: shape[i - 1][1] + (shape[i][1] - shape[i - 1][1]) * f };
+  }
+  return best.off <= SNAP_TO_ROUTE_METERS ? { lat: best.lat, lon: best.lon } : point;
+}
+
 /** Točka na putu nakon `fraction` (0–1) ukupne duljine puta. */
 export function pointAlong(path: LatLon[], fraction: number): LatLon {
   if (fraction <= 0 || path.length < 2) return path[0];

@@ -11,7 +11,7 @@ function load(name) {
   runInNewContext(script, { exports, Number, Math, require: () => ({}) });
   return exports;
 }
-const { pathAlongShape, pointAlong } = load('routePath');
+const { pathAlongShape, pointAlong, snapToShape } = load('routePath');
 
 // Route turns a corner: east along lat 45.8 to lon 15.91, then north to lat 45.81
 const corner = [[45.8, 15.9], [45.8, 15.91], [45.81, 15.91]];
@@ -148,4 +148,17 @@ test('on a street the route runs both ways, a GPS fix nearer the return lane sti
   assert.ok(path, 'vehicle follows the route instead of moving straight');
   assert.ok(path.some(point => point.lon === 15.9075 && point.lat === 45.8), 'passes the outbound vertex');
   assert.ok(!path.some(point => point.lon === 15.92), 'does not detour around the far turnaround');
+});
+
+test('a GPS fix up to 60 m off the route is drawn on the route, a farther one where it is', () => {
+  const street = [[45.8, 15.9], [45.8, 15.91]]; // east-west street
+  const inTheGrass = { lat: 45.8003, lon: 15.905 }; // ~33 m north of the street
+  const snapped = snapToShape(street, inTheGrass);
+  assert.equal(snapped.lat, 45.8, 'moved onto the street');
+  assert.ok(Math.abs(snapped.lon - 15.905) < 1e-9, 'at the nearest point, not elsewhere along the street');
+  const detour = { lat: 45.801, lon: 15.905 }; // ~111 m away: a diversion or the depot, keep the real position
+  assert.deepEqual(snapToShape(street, detour), detour);
+  assert.deepEqual(snapToShape([[45.8, 15.9]], inTheGrass), inTheGrass, 'no route, no snapping');
+  const beyondTheEnd = snapToShape(street, { lat: 45.8001, lon: 15.9104 }); // past the last point, ~33 m
+  assert.deepEqual([beyondTheEnd.lat, beyondTheEnd.lon], [45.8, 15.91], 'clamped to the route end');
 });

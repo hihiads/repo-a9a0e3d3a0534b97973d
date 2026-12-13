@@ -4,7 +4,7 @@ import { Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { relativeUpdateTime, t } from '../services/i18n';
 import { moveMarker, stopMarker } from '../services/markerMotion';
-import { pathAlongShape } from '../services/routePath';
+import { pathAlongShape, snapToShape } from '../services/routePath';
 import { Vehicle } from '../types';
 import { applyVehiclePose, vehicleIcon } from './vehicleIcon';
 
@@ -21,8 +21,10 @@ interface VehicleMarkerProps {
 function VehicleMarker({ vehicle, bearing, shape, showPopup = false, onClick }: VehicleMarkerProps) {
   const map = useMap();
   const markerRef = useRef<L.Marker>(null);
+  // GPS blizu trase prikazuje se na trasi, pa vozilo ne stoji u travi ili zgradi
+  const shown = shape ? snapToShape(shape, { lat: vehicle.lat, lon: vehicle.lon }) : { lat: vehicle.lat, lon: vehicle.lon };
   // Pozicija koju Marker dobiva ostaje ista; dalje je glatko pomičemo sami (markerMotion)
-  const initialPosition = useRef<[number, number]>([vehicle.lat, vehicle.lon]);
+  const initialPosition = useRef<[number, number]>([shown.lat, shown.lon]);
   const icon = useMemo(
     () => vehicleIcon(vehicle.type, String(vehicle.line ?? ''), vehicle.rare),
     [vehicle.type, vehicle.line, vehicle.rare]
@@ -33,9 +35,9 @@ function VehicleMarker({ vehicle, bearing, shape, showPopup = false, onClick }: 
     if (!marker) return;
     const from = marker.getLatLng();
     // Bez trase, ili ako vozilo nije na njoj, pomak je ravan
-    const route = shape ? pathAlongShape(shape, { lat: from.lat, lon: from.lng }, { lat: vehicle.lat, lon: vehicle.lon }) ?? undefined : undefined;
-    moveMarker(marker, L.latLng(vehicle.lat, vehicle.lon), map.getBounds().pad(0.5), undefined, route);
-  }, [vehicle.lat, vehicle.lon, map]);
+    const route = shape ? pathAlongShape(shape, { lat: from.lat, lon: from.lng }, shown) ?? undefined : undefined;
+    moveMarker(marker, L.latLng(shown.lat, shown.lon), map.getBounds().pad(0.5), undefined, route);
+  }, [shown.lat, shown.lon, map]);
 
   useEffect(() => () => { if (markerRef.current) stopMarker(markerRef.current); }, []);
 
