@@ -1,15 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://sitemaps.org">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://transitly.eu/</loc>
-    <lastmod>2026-11-25</lastmod>
+    <lastmod>2026-12-13</lastmod>
   </url>
   <url>
     <loc>https://transitly.eu/hzpp/</loc>
-    <lastmod>2026-11-25</lastmod>
+    <lastmod>2026-12-13</lastmod>
+  </url>
+  <url>
+    <loc>https://transitly.eu/vehicle-history</loc>
+    <lastmod>2026-12-13</lastmod>
   </url>
   <url>
     <loc>https://transitly.eu/about/</loc>
-    <lastmod>2026-11-25</lastmod>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="hr" href="https://transitly.eu/about/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://transitly.eu/about/en/"/>
+  </url>
+  <url>
+    <loc>https://transitly.eu/about/en/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="hr" href="https://transitly.eu/about/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://transitly.eu/about/en/"/>
   </url>
 </urlset>

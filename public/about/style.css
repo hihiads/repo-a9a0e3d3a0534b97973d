@@ -62,3 +62,7 @@ dd { margin: 0; }
   nav { gap: .5rem 1rem; }
   dl div { grid-template-columns: 1fr; gap: .15rem; }
 }
+.story ul { margin: 0; padding-left: 1.2rem; }
+.story li { margin-block: .45rem; }
+/* Pitanja su duga: pitanje iznad odgovora */
+#pitanja dl div, #faq dl div { grid-template-columns: 1fr; gap: .2rem; }

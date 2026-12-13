@@ -11,12 +11,14 @@
   <script src="language.js" defer></script>
   <link rel="icon" href="favicon.png" type="image/png">
   <link rel="stylesheet" href="style.css">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "hr", "mainEntity": [{"@type": "Question", "name": "Kako pratiti ZET tramvaj ili autobus uživo?", "acceptedAnswer": {"@type": "Answer", "text": "Otvori transitly.eu i na karti odaberi liniju ili vozilo. Vidjet ćeš gdje je vozilo, koliko kasni, iduće stanice s procjenom dolaska i polaske sa svakog stajališta."}}, {"@type": "Question", "name": "Je li Transitly besplatan?", "acceptedAnswer": {"@type": "Answer", "text": "Da. Karta, polasci, vozni red i povijest vozila besplatni su i rade bez računa. Račun treba samo za omiljene linije i obavijesti o polascima."}}, {"@type": "Question", "name": "Koliko su točni položaji vozila?", "acceptedAnswer": {"@type": "Answer", "text": "Položaje objavljuje ZET otprilike svakih 10 sekundi, a Transitly ih prikazuje nekoliko sekundi nakon toga. Kad za vozilo nema podataka uživo, polazak je označen kao „Po rasporedu”."}}, {"@type": "Question", "name": "Je li Transitly službena aplikacija ZET-a?", "acceptedAnswer": {"@type": "Answer", "text": "Ne. Transitly je neovisan projekt koji koristi javne podatke ZET-a i HŽPP-a."}}, {"@type": "Question", "name": "Mogu li Transitly koristiti kao aplikaciju na mobitelu?", "acceptedAnswer": {"@type": "Answer", "text": "Da. Stranicu možeš dodati na početni zaslon mobitela (u izborniku: Instaliraj aplikaciju) i otvarati je kao aplikaciju."}}]}</script>
 </head>
 <body>
   <a class="skip" href="#sadrzaj">Preskoči na sadržaj</a>
   <header class="top wrap">
     <a class="brand" href="#sadrzaj"><img src="favicon.png" alt="" width="32" height="32"> O Transitlyju</a>
     <nav aria-label="Glavna navigacija">
+      <a href="#znacajke">Značajke</a>
       <a href="#izrada">Izrada</a>
       <a href="#prava">Autorska prava</a>
       <a href="/">ZET Zagreb uživo</a>
@@ -48,12 +50,40 @@
           <p>Za put vlakom otvori <a href="/hzpp/">pretragu HŽPP polazaka i dolazaka</a>. Odaberi stanice, datum i vrijeme. Kad HŽPP prijavi kašnjenje, Transitly prikazuje procjenu s uračunatim kašnjenjem i izvorno vrijeme polaska.</p>
         </div>
       </section>
+      <section id="znacajke">
+        <h2>Značajke</h2>
+        <div>
+          <ul>
+            <li><strong>ZET tramvaji i autobusi uživo</strong> na karti Zagreba, osvježeni nekoliko sekundi nakon što ih ZET objavi.</li>
+            <li><strong>Kašnjenje</strong> svakog vozila i procjena dolaska na iduće stanice.</li>
+            <li><strong>Polasci sa svakog stajališta</strong>, vozni red linije po smjerovima i trasa linije na karti.</li>
+            <li><strong>Najbliže stajalište</strong> prema tvojoj lokaciji.</li>
+            <li><strong>Podaci o vozilu</strong>: garažni broj, model, registracija autobusa i vozni red (npr. 234/2) te filtar niskopodnih vozila.</li>
+            <li><strong>Povijest vozila</strong>: koje je vozilo vozilo koju liniju u zadnjih 7 dana.</li>
+            <li><strong>Omiljene linije i stanice</strong>, praćenje polazaka i obavijest kad vozilo stiže.</li>
+            <li><strong>HŽPP vlakovi</strong>: polasci, dolasci, presjedanja i kašnjenja.</li>
+            <li>Besplatno, na hrvatskom i engleskom, sa svijetlim i tamnim načinom.</li>
+          </ul>
+        </div>
+      </section>
+      <section id="pitanja">
+        <h2>Česta pitanja</h2>
+        <div>
+          <dl>
+            <div><dt>Kako pratiti ZET tramvaj ili autobus uživo?</dt><dd>Otvori transitly.eu i na karti odaberi liniju ili vozilo. Vidjet ćeš gdje je vozilo, koliko kasni, iduće stanice s procjenom dolaska i polaske sa svakog stajališta.</dd></div>
+            <div><dt>Je li Transitly besplatan?</dt><dd>Da. Karta, polasci, vozni red i povijest vozila besplatni su i rade bez računa. Račun treba samo za omiljene linije i obavijesti o polascima.</dd></div>
+            <div><dt>Koliko su točni položaji vozila?</dt><dd>Položaje objavljuje ZET otprilike svakih 10 sekundi, a Transitly ih prikazuje nekoliko sekundi nakon toga. Kad za vozilo nema podataka uživo, polazak je označen kao „Po rasporedu”.</dd></div>
+            <div><dt>Je li Transitly službena aplikacija ZET-a?</dt><dd>Ne. Transitly je neovisan projekt koji koristi javne podatke ZET-a i HŽPP-a.</dd></div>
+            <div><dt>Mogu li Transitly koristiti kao aplikaciju na mobitelu?</dt><dd>Da. Stranicu možeš dodati na početni zaslon mobitela (u izborniku: Instaliraj aplikaciju) i otvarati je kao aplikaciju.</dd></div>
+          </dl>
+        </div>
+      </section>
       <section id="izrada">
         <h2>Što se događa iza karte</h2>
         <div>
           <p>Za autobuse i tramvaje u Zagrebu krećem od statičkog GTFS-a. U njemu su stanice, linije, trase i planirana vremena. GTFS Realtime donosi drugi sloj podataka. Kad izvor pošalje položaj vozila ili ažuriranje polaska, Transitly ga može povezati s linijom i prikazati u aplikaciji.</p>
           <p>Na karti je bitno razlikovati polazak označen kao <strong>„Po rasporedu”</strong> od onoga označenog kao <strong>„Uživo”</strong>. Prvi čitam iz voznog reda, drugi ima ažuriranje iz izvora. Ako podaci kasne, kasni i slika koju aplikacija može dati. Za promjene na terenu vrijedi pogledati obavijesti prijevoznika.</p>
-          <p>Sučelje je u Reactu i TypeScriptu. Kartu prikazujem Leafletom uz OpenStreetMap podlogu, a poslužiteljski dio radi na Node.js-u i Expressu. Za vlakove postoji zaseban pregled veza i presjedanja prema podacima HŽPP-a. Projekt vodim neovisno o ZET-u i HŽPP-u.</p>
+          <p>Sučelje je u Reactu i TypeScriptu. Kartu prikazujem Leafletom uz podlogu Stadia Maps izrađenu iz podataka OpenStreetMapa, a poslužiteljski dio radi na Node.js-u i Expressu. Za vlakove postoji zaseban pregled veza i presjedanja prema podacima HŽPP-a. Projekt vodim neovisno o ZET-u i HŽPP-u.</p>
         </div>
       </section>
       <section id="prava">
@@ -61,7 +91,7 @@
         <div>
           <p>Svoj izvorni kod, tekstove i grafiku za Transitly vodim odvojeno od vanjskih materijala. Povijest izmjena koda čuvam u Gitu, a izvore i napomene o licencama bilježim uz projekt. Za ponovno objavljivanje mojih materijala ili uporabu logotipa u tuđem projektu možeš mi se javiti.</p>
           <dl>
-            <div><dt>Karta</dt><dd>Na karti navodim <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. Tamo su i informacije o licenci i navođenju izvora.</dd></div>
+            <div><dt>Karta</dt><dd>Podlogu karte daje <a href="https://stadiamaps.com/">Stadia Maps</a> (© OpenMapTiles), iz podataka <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. Tamo su i informacije o licenci i navođenju izvora.</dd></div>
             <div><dt>Prijevoz</dt><dd>Vozni redovi i podaci o vozilima dolaze iz izvora prijevoznika. Za njihovu ponovnu uporabu provjeri uvjete pojedinog izvora.</dd></div>
             <div><dt>Biblioteke i ikone</dt><dd>Vanjske biblioteke, uključujući Leaflet i Lucide ikone, koristim pod njihovim licencama. Njihovi autori zadržavaju pripadajuća prava.</dd></div>
           </dl>

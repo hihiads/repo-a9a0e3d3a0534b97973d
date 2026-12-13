@@ -10,12 +10,14 @@
   <link rel="alternate" hreflang="en" href="https://transitly.eu/about/en/">
   <link rel="icon" href="../favicon.png" type="image/png">
   <link rel="stylesheet" href="../style.css">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "en", "mainEntity": [{"@type": "Question", "name": "How can I track a Zagreb ZET tram or bus live?", "acceptedAnswer": {"@type": "Answer", "text": "Open transitly.eu and pick a line or a vehicle on the map. You'll see where the vehicle is, how late it is, its next stops with estimated arrival times and the departures from every stop."}}, {"@type": "Question", "name": "Is Transitly free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The map, departures, timetables and vehicle history are free and work without an account. An account is only needed for favourite lines and departure alerts."}}, {"@type": "Question", "name": "How accurate are the vehicle positions?", "acceptedAnswer": {"@type": "Answer", "text": "ZET publishes positions about every 10 seconds and Transitly shows them a few seconds later. When a vehicle has no live data, its departure is marked as scheduled."}}, {"@type": "Question", "name": "Is Transitly the official ZET app?", "acceptedAnswer": {"@type": "Answer", "text": "No. Transitly is an independent project that uses public ZET and HŽPP data."}}, {"@type": "Question", "name": "Can I use Transitly as an app on my phone?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Add the site to your home screen (menu: Install app) and open it like an app."}}]}</script>
 </head>
 <body>
   <a class="skip" href="#sadrzaj">Skip to content</a>
   <header class="top wrap">
     <a class="brand" href="#sadrzaj"><img src="../favicon.png" alt="" width="32" height="32"> About Transitly</a>
     <nav aria-label="Main navigation">
+      <a href="#features">Features</a>
       <a href="#izrada">How it works</a>
       <a href="#prava">Copyright</a>
       <a href="/">Live ZET in Zagreb</a>
@@ -47,12 +49,40 @@
           <p>For train journeys, use the <a href="/hzpp/">HŽPP departure and arrival search</a>. Choose your stations, date and time. When HŽPP reports a delay, Transitly shows the estimate with the delay included and the original departure time.</p>
         </div>
       </section>
+      <section id="features">
+        <h2>Features</h2>
+        <div>
+          <ul>
+            <li><strong>Live ZET trams and buses</strong> on a map of Zagreb, updated a few seconds after ZET publishes them.</li>
+            <li><strong>Delay</strong> of every vehicle and estimated arrival at its next stops.</li>
+            <li><strong>Departures from every stop</strong>, line timetables by direction and the route on the map.</li>
+            <li><strong>Nearest stop</strong> from your location.</li>
+            <li><strong>Vehicle details</strong>: fleet number, model, bus registration and run number (e.g. 234/2), plus a low-floor filter.</li>
+            <li><strong>Vehicle history</strong>: which vehicle ran on which line in the last 7 days.</li>
+            <li><strong>Favourite lines and stops</strong>, tracked departures and an alert when the vehicle is near.</li>
+            <li><strong>HŽPP trains</strong>: departures, arrivals, connections and delays.</li>
+            <li>Free, in Croatian and English, with light and dark mode.</li>
+          </ul>
+        </div>
+      </section>
+      <section id="faq">
+        <h2>Frequently asked questions</h2>
+        <div>
+          <dl>
+            <div><dt>How can I track a Zagreb ZET tram or bus live?</dt><dd>Open transitly.eu and pick a line or a vehicle on the map. You'll see where the vehicle is, how late it is, its next stops with estimated arrival times and the departures from every stop.</dd></div>
+            <div><dt>Is Transitly free?</dt><dd>Yes. The map, departures, timetables and vehicle history are free and work without an account. An account is only needed for favourite lines and departure alerts.</dd></div>
+            <div><dt>How accurate are the vehicle positions?</dt><dd>ZET publishes positions about every 10 seconds and Transitly shows them a few seconds later. When a vehicle has no live data, its departure is marked as scheduled.</dd></div>
+            <div><dt>Is Transitly the official ZET app?</dt><dd>No. Transitly is an independent project that uses public ZET and HŽPP data.</dd></div>
+            <div><dt>Can I use Transitly as an app on my phone?</dt><dd>Yes. Add the site to your home screen (menu: Install app) and open it like an app.</dd></div>
+          </dl>
+        </div>
+      </section>
       <section id="izrada">
         <h2>What happens behind the map</h2>
         <div>
           <p>For Zagreb buses and trams, I start with static GTFS. It contains stops, routes, paths and scheduled times. GTFS Realtime supplies another layer. When the source sends a vehicle position or a departure update, Transitly can match it to the route and show it in the app.</p>
           <p>The map labels timetable departures <strong>Scheduled</strong> and departures with a source update <strong>Live</strong>. If the source data arrives late, the app's display will lag too. Check the operator's notices for service changes.</p>
-          <p>The interface uses React and TypeScript. I draw the map with Leaflet and OpenStreetMap tiles, and the server runs on Node.js and Express. A separate train view shows connections and transfers using data from HŽPP. I run the project independently of ZET and HŽPP.</p>
+          <p>The interface uses React and TypeScript. I draw the map with Leaflet and Stadia Maps tiles built from OpenStreetMap data, and the server runs on Node.js and Express. A separate train view shows connections and transfers using data from HŽPP. I run the project independently of ZET and HŽPP.</p>
         </div>
       </section>
       <section id="prava">
@@ -60,7 +90,7 @@
         <div>
           <p>I keep my original code, copy and graphics for Transitly separate from third-party materials. Git records changes to the code, and I keep notes on sources and licences with the project. Get in touch if you'd like to republish my work or use the logo in another project.</p>
           <dl>
-            <div><dt>Map</dt><dd>The map credits <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. That page also explains licensing and attribution.</dd></div>
+            <div><dt>Map</dt><dd>Map tiles come from <a href="https://stadiamaps.com/">Stadia Maps</a> (© OpenMapTiles), built from <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> data. That page also explains licensing and attribution.</dd></div>
             <div><dt>Transport</dt><dd>Timetables and vehicle data come from transport operators. Check each source's terms before reusing its data.</dd></div>
             <div><dt>Libraries and icons</dt><dd>I use third-party libraries such as Leaflet and Lucide icons under their licences. Their authors retain their respective rights.</dd></div>
           </dl>
