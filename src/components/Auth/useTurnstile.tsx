@@ -13,7 +13,6 @@ interface Turnstile {
     'expired-callback': () => void;
     'error-callback': () => void;
   }) => string;
-  ready: (callback: () => void) => void;
   reset: (widget: string) => void;
   remove: (widget: string) => void;
 }
@@ -37,9 +36,11 @@ function loadTurnstile() {
     }
     script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
     script.async = true;
+    // S render=explicit Turnstile je spreman čim se skripta učita. turnstile.ready() Cloudflare ne dopušta
+    // za async skripte: baca grešku, pa se widget nikad ne prikaže i prijava/registracija ostanu zaključane.
     script.onload = () => {
       const turnstile = window.turnstile;
-      if (turnstile) turnstile.ready(() => resolve(turnstile));
+      if (turnstile) resolve(turnstile);
       else fail();
     };
     script.onerror = fail;
