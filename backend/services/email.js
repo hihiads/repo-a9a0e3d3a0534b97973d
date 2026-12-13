@@ -103,9 +103,9 @@ export const sendParentalConsentEmail = (to, token, language) => send(
   `/confirm-parent#token=${encodeURIComponent(token)}`,
   pick(language, 'Potvrdi suglasnost', 'Give consent', 'Potvrdit souhlas'),
   language,
-  pick(language, 'Vaše dijete (10–15 godina) želi otvoriti Transitly račun. Račun se otvara tek kad roditelj ili skrbnik potvrdi suglasnost.',
-    'Your child (aged 10–15) would like to open a Transitly account. It opens only once a parent or guardian gives consent.',
-    'Vaše dítě (10–15 let) si chce založit účet Transitly. Účet se otevře až po souhlasu rodiče nebo zákonného zástupce.')
+  pick(language, 'Vaše dijete (13–15 godina) želi otvoriti Transitly račun. Račun se otvara tek kad roditelj ili skrbnik potvrdi suglasnost.',
+    'Your child (aged 13–15) would like to open a Transitly account. It opens only once a parent or guardian gives consent.',
+    'Vaše dítě (13–15 let) si chce založit účet Transitly. Účet se otevře až po souhlasu rodiče nebo zákonného zástupce.')
 );
 
 // Obavijest o prekidu usluge: šalje se s SMTP_FROM (no-reply) na OPS_ALERT_EMAIL

@@ -22,7 +22,7 @@ export async function getOAuthProviders(): Promise<OAuthProviders> {
 
 export interface RegistrationConsent {
   termsAccepted: boolean;
-  ageRange: '10-15' | '16+' | '';
+  ageRange: '13-15' | '16+' | '';
   guardianEmail: string;
 }
 

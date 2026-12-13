@@ -28,7 +28,8 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
-  ageRange: { type: String, enum: ['10-15', '16+'], default: null },
+  // '10-15' ostaje za račune otvorene prije granice od 13 godina (Google Play: publika 13+)
+  ageRange: { type: String, enum: ['10-15', '13-15', '16+'], default: null },
   guardianEmail: { type: String, default: null },
   guardianConsentAt: { type: Date, default: null },
   termsVersion: { type: String, default: null },

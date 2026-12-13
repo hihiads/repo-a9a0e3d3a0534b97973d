@@ -106,7 +106,7 @@
   "Registracija": "Registrace",
   "Dobna skupina": "Věková skupina",
   "Imam 16 ili više godina.": "Je mi 16 let nebo více.",
-  "Imam od 10 do 15 godina.": "Je mi 10 až 15 let.",
+  "Imam od 13 do 15 godina.": "Je mi 13 až 15 let.",
   "Email roditelja ili skrbnika": "E-mail rodiče nebo zákonného zástupce",
   "Račun se neće otvoriti dok roditelj ili skrbnik ne potvrdi suglasnost putem emaila. Nepotvrđeni zahtjev briše se nakon 7 dana.": "Účet nebude aktivní, dokud rodič nebo zákonný zástupce nepotvrdí souhlas e-mailem. Nepotvrzená žádost se smaže po 7 dnech.",
   "Prihvaćam": "Přijímám",
@@ -394,5 +394,6 @@
   "Da": "Ano",
   "Ne": "Ne",
   "Filteri": "Filtry",
-  "Sakrij filtere": "Skrýt filtry"
+  "Sakrij filtere": "Skrýt filtry",
+  "Račun mogu otvoriti osobe od navršenih 13 godina. Kartu, vozila i vozni red možeš koristiti i bez računa.": "Účet si mohou založit osoby od 13 let. Mapu, vozidla a jízdní řády můžeš používat i bez účtu."
 }

@@ -93,12 +93,13 @@ export default function RegisterForm({ onSuccess, onSocialSuccess, onSwitchToLog
             <span>{t("Imam 16 ili više godina.")}</span>
           </label>
           <label className="flex items-start gap-2 text-sm text-gray-800">
-            <input type="radio" name="ageRange" value="10-15" required checked={ageRange === '10-15'} onChange={() => setAgeRange('10-15')} disabled={loading} />
-            <span>{t("Imam od 10 do 15 godina.")}</span>
+            <input type="radio" name="ageRange" value="13-15" required checked={ageRange === '13-15'} onChange={() => setAgeRange('13-15')} disabled={loading} />
+            <span>{t("Imam od 13 do 15 godina.")}</span>
           </label>
+          <p className="text-xs text-gray-600">{t("Račun mogu otvoriti osobe od navršenih 13 godina. Kartu, vozila i vozni red možeš koristiti i bez računa.")}</p>
         </fieldset>
 
-        {ageRange === '10-15' && <div>
+        {ageRange === '13-15' && <div>
           <label htmlFor="guardianEmail" className="mb-1 block text-sm font-medium text-gray-800">{t("Email roditelja ili skrbnika")}</label>
           <input id="guardianEmail" type="email" autoComplete="email" value={guardianEmail} onChange={event => setGuardianEmail(event.target.value)} required maxLength={255} disabled={loading} className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-primary" />
           <p className="mt-1 text-xs leading-5 text-gray-700">{t("Račun se neće otvoriti dok roditelj ili skrbnik ne potvrdi suglasnost putem emaila. Nepotvrđeni zahtjev briše se nakon 7 dana.")}</p>

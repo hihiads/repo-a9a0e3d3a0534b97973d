@@ -24,7 +24,7 @@ const deliver = task => deliverEmail(task, { wait: isDev });
 
 const router = express.Router();
 const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
-const TERMS_VERSION = '2026-11-22-zet-hzpp';
+const TERMS_VERSION = '2026-12-13-age-13';
 const registrationMessage = 'Ako se račun može otvoriti ili treba dodatnu potvrdu, provjerite email.';
 const verificationLifetime = 24 * 60 * 60 * 1000;
 const [loginIpLimiter, loginEmailLimiter] = emailActionLimiter({ maxByIp: 5, maxByEmail: 5, skipSuccessfulRequests: true });
@@ -160,9 +160,9 @@ router.post('/oauth/:provider',
   oauthCallbackLimiter,
   body('idToken').isString().bail().isJWT(),
   body('intent').isString().bail().isIn(['login', 'register']),
-  body('ageRange').optional().isIn(['10-15', '16+']),
+  body('ageRange').optional().isIn(['13-15', '16+']),
   body('termsAccepted').optional().isBoolean(),
-  guardianEmailInput((value, { req }) => req.body?.intent === 'register' && req.body.ageRange === '10-15'),
+  guardianEmailInput((value, { req }) => req.body?.intent === 'register' && req.body.ageRange === '13-15'),
   async (req, res) => {
     const provider = req.params.provider;
     if (provider !== 'google') return res.status(404).json({ error: 'Nepoznata prijava.' });
@@ -204,15 +204,15 @@ router.post('/oauth/:provider',
 
       const intent = req.body.intent;
       const ageRange = intent === 'register' ? req.body.ageRange : '';
-      const guardianEmail = intent === 'register' && ageRange === '10-15' ? req.body.guardianEmail : '';
+      const guardianEmail = intent === 'register' && ageRange === '13-15' ? req.body.guardianEmail : '';
       const termsAccepted = intent === 'register' && req.body.termsAccepted === true;
-      if (intent === 'register' && (!termsAccepted || !['10-15', '16+'].includes(ageRange))) {
+      if (intent === 'register' && (!termsAccepted || !['13-15', '16+'].includes(ageRange))) {
         return res.status(400).json({ error: 'Prihvatite uvjete i odaberite dobnu skupinu.' });
       }
 
       failureStage = 'account lookup';
       const email = claims.email.toLowerCase();
-      if (ageRange === '10-15' && guardianEmail === email) return res.status(400).json({ error: 'Za roditeljsku potvrdu unesite email koji se razlikuje od Google emaila.' });
+      if (ageRange === '13-15' && guardianEmail === email) return res.status(400).json({ error: 'Za roditeljsku potvrdu unesite email koji se razlikuje od Google emaila.' });
       let user = await User.findOne({ googleSubject: claims.sub });
       const settings = getRuntimeSettings();
       if (user) {
@@ -229,7 +229,7 @@ router.post('/oauth/:provider',
         if (!email.endsWith('@gmail.com') && !(typeof claims.hd === 'string' && claims.hd)) {
           return res.status(403).json({ error: 'Za ovu adresu registrirajte se emailom i potvrdite poveznicu iz sandučića.' });
         }
-        if (ageRange === '10-15') {
+        if (ageRange === '13-15') {
           const result = await requestParentConsent({ email, guardianEmail, googleSubject: claims.sub, language: emailLanguage(req) });
           return res.json(result);
         }
@@ -287,8 +287,8 @@ router.post('/register',
   verifyTurnstile('register'),
   newPassword(),
   body('termsAccepted').custom(value => value === true).withMessage('Prihvatite uvjete korištenja za nastavak'),
-  body('ageRange').isString().bail().isIn(['10-15', '16+']).withMessage('Odaberite dobnu skupinu'),
-  guardianEmailInput((value, { req }) => req.body?.ageRange === '10-15'),
+  body('ageRange').isString().bail().isIn(['13-15', '16+']).withMessage('Odaberite dobnu skupinu'),
+  guardianEmailInput((value, { req }) => req.body?.ageRange === '13-15'),
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -296,7 +296,7 @@ router.post('/register',
     }
 
     const { email, password, ageRange, guardianEmail } = req.body;
-    if (ageRange === '10-15' && guardianEmail === email) {
+    if (ageRange === '13-15' && guardianEmail === email) {
       return res.status(400).json({ error: 'Email skrbnika mora se razlikovati od emaila djeteta.' });
     }
 
@@ -325,7 +325,7 @@ router.post('/register',
         return res.status(202).json({ message: registrationMessage });
       }
 
-      if (ageRange === '10-15') {
+      if (ageRange === '13-15') {
         const result = await requestParentConsent({ email, guardianEmail, passwordHash, language: emailLanguage(req) });
         return res.status(202).json(result);
       }
@@ -457,7 +457,7 @@ router.post('/parent-consent', requireRegistration, actionToken(), body('consent
       passwordHash: pending.passwordHash || await hashPassword(randomBytes(48).toString('hex')),
       ...(pending.googleSubject ? { googleSubject: pending.googleSubject } : {}),
       emailVerified: Boolean(pending.googleSubject),
-      ageRange: '10-15',
+      ageRange: '13-15',
       guardianEmail: pending.guardianEmail,
       guardianConsentAt: new Date(),
       termsVersion: pending.termsVersion,
