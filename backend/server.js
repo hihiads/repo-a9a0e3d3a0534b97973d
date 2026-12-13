@@ -80,7 +80,7 @@ const cspDirectives = {
   styleSrc: ["'self'", 'https://accounts.google.com/gsi/style'],
   styleSrcAttr: ["'unsafe-inline'"],
   // Jedini vanjski izvor slika su OpenStreetMap pločice karte; bilo koji drugi HTTPS izvor ne treba
-  imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org', 'https://*.tile.openstreetmap.org'],
+  imgSrc: ["'self'", 'data:', 'blob:', 'https://tiles.stadiamaps.com'],
   connectSrc: ["'self'", 'accounts.google.com', 'challenges.cloudflare.com'],
   frameSrc: ["'self'", 'challenges.cloudflare.com', 'accounts.google.com'],
   fontSrc: ["'self'", 'data:'],

@@ -8,6 +8,7 @@ import VehicleMarker from './VehicleMarker';
 import { vehicleScale } from './vehicleIcon';
 import { setMotionPaused } from '../services/markerMotion';
 import { VehicleIconStyle } from '../services/vehicleIconStyle';
+import { isNativeApp } from '../services/platform';
 
 interface MapViewProps {
   vehicles: Vehicle[];
@@ -207,6 +208,11 @@ function VehicleMarkers({ vehicles, headings, shapes, selectedId, onClick }: {
   );
 }
 
+// Stadia Maps umjesto OSM-ovih volonterskih servera, koji aplikacije s većim prometom blokiraju ("Access blocked").
+// Stranicu Stadia prepoznaje po domeni (upisanoj u Stadia računu); aplikacija nema domenu pa šalje ključ.
+const stadiaKey = isNativeApp() ? import.meta.env.VITE_STADIA_API_KEY?.trim() : undefined;
+const tileUrl = `https://tiles.stadiamaps.com/tiles/osm_bright/{z}/{x}/{y}{r}.png${stadiaKey ? `?api_key=${encodeURIComponent(stadiaKey)}` : ''}`;
+
 export default function MapView({
   vehicles,
   stops,
@@ -243,8 +249,9 @@ export default function MapView({
       <VehicleScaleController />
       <VehicleStyleController style={vehicleIconStyle} />
       <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        attribution='&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        url={tileUrl}
+        maxZoom={20}
       />
 
       {userLocation && <CircleMarker center={userLocation} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }}><Popup>{t("Vaša lokacija")}</Popup></CircleMarker>}
