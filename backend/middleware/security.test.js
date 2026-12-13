@@ -159,7 +159,10 @@ test('a contributor needs their own TOTP and can insert only into the rare vehic
   const base = '/api/admin/dashboard/rare-vehicles';
   for (const [method, path] of [
     ['GET', base], ['PUT', base + '/42'], ['DELETE', base + '/42'], ['POST', base + '/42/restore'],
-    ['GET', '/api/admin/settings'], ['GET', '/api/admin/sessions'], ['POST', '/api/admin/system/refresh-live']
+    ['GET', '/api/admin/settings'], ['GET', '/api/admin/sessions'], ['POST', '/api/admin/system/refresh-live'],
+    // Admin-only data added later: the bus fleet import, the outage list and removing a photo
+    ['GET', '/api/admin/dashboard/bus-fleet'], ['POST', '/api/admin/dashboard/bus-fleet'], ['GET', '/api/admin/dashboard/outages'],
+    ['DELETE', '/api/admin/vehicle-photo-uploads/photos/554/11111111-1111-4111-8111-111111111111']
   ]) {
     assert.equal((await send(path, { headers, method })).statusCode, 403);
   }
@@ -184,7 +187,7 @@ test('a contributor needs their own TOTP and can insert only into the rare vehic
     delete mongoose.connection.readyState;
     mongoose.connection.db = oldDb;
   });
-  const body = { id: '1200', type: 'tram', model: 'Test vehicle', rare: false };
+  const body = { id: '1200', type: 'bus', model: 'Test vehicle', rare: false };
   assert.equal((await send(base, { headers, body: { ...body, source: 'http://transitly.test/source' } })).statusCode, 400);
   assert.equal((await send(base, { headers, body })).statusCode, 201);
   assert.equal(vehicles.get('1200').rare, true);

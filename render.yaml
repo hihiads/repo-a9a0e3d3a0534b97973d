@@ -18,7 +18,10 @@ services:
         value: --max-old-space-size=256
       - key: MALLOC_ARENA_MAX
         value: "2"
-      # Prague live vehicles (api.golemio.cz)
+      # Prague (/praha/) stays off until the plan has room: loading PID takes ~47 CPU-seconds (~8 min at 0.1 CPU)
+      # and the three feeds together reach ~480-510 MB RSS. Set PRAHA_ENABLED=true and GOLEMIO_API_KEY to turn it on.
+      - key: PRAHA_ENABLED
+        value: "false"
       - key: GOLEMIO_API_KEY
         sync: false
       - key: SESSION_SECRET

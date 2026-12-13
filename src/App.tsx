@@ -35,6 +35,8 @@ import { isStepFree } from './services/lowFloor';
 function App() {
   const { user } = useAuth();
   const [selectedCity, setSelectedCity] = useState<City | null>(null);
+  // PID se nudi u izborniku samo kad ga server poslužuje (PRAHA_ENABLED)
+  const [pragueAvailable, setPragueAvailable] = useState(isPrague);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [routes, setRoutes] = useState<Route[]>([]);
   const [stops, setStops] = useState<Stop[]>([]);
@@ -134,6 +136,7 @@ function App() {
     api.getCities()
       .then(cities => {
         const activeCity = cities.find(c => c.id === networkCityId && c.status === 'active');
+        setPragueAvailable(cities.some(c => c.id === 'praha'));
         if (activeCity) setSelectedCity(activeCity);
         else setTransitDataLoading(false);
       })
@@ -460,6 +463,7 @@ function App() {
         loginEnabled={authStatus.loginEnabled}
         registrationEnabled={authStatus.registrationEnabled}
         authReady={authReady}
+        pragueAvailable={pragueAvailable}
         menuOpen={showMapMenu}
         onMenuToggle={() => { setShowMapMenu(!showMapMenu); setShowVehicleSearch(false); }}
         searchOpen={showVehicleSearch}

@@ -479,6 +479,8 @@ async function loadBeogradData() {
 }
 
 // Prag (PID): gradski tramvaji, autobusi i trolejbusi; vlakovi, metro i regionalne linije se ne učitavaju
+// Prag je uključen samo s PRAHA_ENABLED=true: na besplatnom Renderu (512 MB, 0,1 CPU) učitavanje traje ~8 min
+const prahaEnabled = process.env.PRAHA_ENABLED === 'true';
 const prahaStaticUrl = process.env.PID_GTFS_URL || 'https://data.pid.cz/PID_GTFS.zip';
 const golemioOrigin = new URL(process.env.GOLEMIO_API_URL || 'https://api.golemio.cz').origin;
 const prahaRouteTypes = new Map([[0, 'tram'], [3, 'bus'], [11, 'trolleybus']]);
@@ -510,11 +512,11 @@ async function loadPrahaData() {
 }
 
 // Vozni red i stanje učitavanja po mreži (gtfsData se pri osvježavanju zamjenjuje, pa se čita pri pozivu)
-const knownCity = cityId => ['zagreb', 'hzpp', 'beograd', 'praha'].includes(cityId);
+const knownCity = cityId => ['zagreb', 'hzpp', 'beograd', ...(prahaEnabled ? ['praha'] : [])].includes(cityId);
 const cityData = cityId => ({ hzpp: hzppData, beograd: beogradData, praha: prahaData })[cityId] ?? gtfsData;
 const cityLoaded = cityId => ({ hzpp: hzppLoaded, beograd: beogradLoaded, praha: prahaLoaded })[cityId] ?? gtfsLoaded;
 /** Vozila uživo za mrežu: ZET i Prag; ostale mreže nemaju podatke uživo. */
-const cityRealtime = cityId => cityId === 'zagreb' ? fetchRealtimeVehicles() : cityId === 'praha' ? prahaRealtime.get() : Promise.resolve(null);
+const cityRealtime = cityId => cityId === 'zagreb' ? fetchRealtimeVehicles() : cityId === 'praha' && prahaEnabled ? prahaRealtime.get() : Promise.resolve(null);
 
 /** Zadnji uspješni dohvat vrijedi 15 s; dok jedan traje, drugi zahtjevi čekaju isti; nakon greške 10 s pauze. */
 function createRealtimeCache(load) {
@@ -613,6 +615,7 @@ async function loadZagrebData() {
 // HŽPP vozni red isto učitaj pri pokretanju i osvježi dnevno; inače ga tek prvi zahtjev učita.
 // Prag (najveći feed) tek kad su Zagreb i HŽPP učitani, a osvježava se dnevno od tog trenutka.
 void Promise.all([loadZagrebData().then(monitorVehicles), loadHzppData()]).then(async () => {
+  if (!prahaEnabled) return;
   await loadPrahaData();
   setInterval(() => void loadPrahaData(), 24 * 60 * 60 * 1000).unref();
 });
@@ -636,7 +639,7 @@ if (process.env.MONGODB_URI) {
     services: [
       { name: 'ZET vozni red', critical: true, healthy: () => gtfsLoaded },
       { name: 'HŽPP vozni red', healthy: () => hzppLoaded },
-      { name: 'PID vozni red (Praha)', healthy: () => prahaLoaded },
+      ...(prahaEnabled ? [{ name: 'PID vozni red (Praha)', healthy: () => prahaLoaded }] : []),
       { name: 'ZET vozila uživo', healthy: () => rtFeedStatus === 'active' || rtFeedStatus === 'unknown' }
     ],
     failAfterMs: 10 * 60_000,
@@ -902,7 +905,7 @@ app.get('/api/vehicles/:cityId', (req, res, next) => {
 
   if (cityId === 'hzpp') return res.json({ status: 'unavailable', message: 'HŽPP objavljuje statički vozni red; live lokacije nisu dostupne.', vehicles: [], lastUpdate: Date.now(), source: 'HŽPP GTFS' });
   if (cityId === 'beograd') return res.json({ status: 'unavailable', message: 'Dostupan je službeni statički GTFS vozni red Beograda. Javni GTFS-Realtime feed vozila nije pronađen.', vehicles: [], lastUpdate: beogradLastUpdate?.getTime() ?? Date.now(), source: 'Beograd GTFS Static' });
-  if (cityId !== 'zagreb' && cityId !== 'praha') {
+  if (cityId !== 'zagreb' && !(cityId === 'praha' && prahaEnabled)) {
     return res.json({
       status: 'unavailable',
       message: 'Podaci za ovaj grad nisu dostupni',
@@ -1099,7 +1102,7 @@ app.get('/api/cities', (req, res) => {
     status: 'active',
     hasRealtime: true,
     supportedTypes: ['bus', 'tram']
-  }, {
+  }, ...(!prahaEnabled ? [] : [{
     id: 'praha',
     name: 'Praha',
     operator: 'PID',
@@ -1108,7 +1111,7 @@ app.get('/api/cities', (req, res) => {
     status: 'active',
     hasRealtime: true,
     supportedTypes: ['bus', 'tram', 'trolleybus']
-  }]);
+  }])]);
 });
 
 // Stajališta s barem jednim polaskom u voznom redu u idućih 14 dana; ostala se ne prikazuju.
@@ -1710,6 +1713,7 @@ app.get(['/', '/index.html'], redirectAdminHome);
 // osim ako je u izborniku sam odabrao mrežu (kolačić transitly-network)
 app.get(['/', '/index.html'], (req, res, next) => {
   if (/(?:^|;\s*)transitly-network=/.test(req.get('cookie') ?? '')) return next();
+  if (!prahaEnabled) return next();
   if (req.get('cf-ipcountry') !== 'CZ' && !/^cs(?:[-;,]|$)/i.test(req.get('accept-language') ?? '')) return next();
   res.set({ 'Cache-Control': 'no-store', Vary: 'Accept-Language, Cookie' }).redirect(302, '/praha/');
 });
@@ -1721,6 +1725,8 @@ app.get('/', (req, res) => {
   }
   res.sendFile(indexPath);
 });
+// Dok Prag nije uključen, njegove stranice vode na Zagreb
+app.get(['/praha', '/praha/', '/praha/vehicle-history'], (req, res, next) => prahaEnabled ? next() : res.redirect(302, '/'));
 app.get(['/verify-email', '/reset-password', '/confirm-parent', '/privacy', '/terms', '/cookies', '/delete-account', '/status', '/feedback', '/vehicle-history', '/praha', '/praha/', '/praha/vehicle-history'], (req, res) => {
   const indexPath = join(frontendDist, 'index.html');
   if (!existsSync(indexPath)) return res.status(503).send('Frontend nije izgrađen. Pokrenite npm run build.');

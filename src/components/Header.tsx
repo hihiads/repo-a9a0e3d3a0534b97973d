@@ -17,6 +17,7 @@ interface HeaderProps {
   menuOpen: boolean;
   onMenuToggle: () => void;
   menuContent: ReactNode;
+  pragueAvailable?: boolean;
   searchOpen: boolean;
   onSearchToggle: () => void;
   searchContent: ReactNode;
@@ -33,6 +34,7 @@ export default function Header({
   menuOpen,
   onMenuToggle,
   menuContent,
+  pragueAvailable = false,
   searchOpen,
   onSearchToggle,
   searchContent
@@ -71,7 +73,7 @@ export default function Header({
               <select id="transit-provider" aria-label={t("Odaberi prijevoznika")} defaultValue={isPrague ? 'praha' : 'zet'} onChange={event => openNetwork(event.target.value)} className="min-h-8 max-w-[5.5rem] rounded-lg border border-white/20 bg-[#19364a] px-2 text-xs font-bold text-white outline-none hover:bg-[#25475d] focus-visible:ring-2 focus-visible:ring-[#a9f0d1]">
                 <option className="text-slate-900" value="zet">ZET</option>
                 <option className="text-slate-900" value="hzpp">HŽPP</option>
-                <option className="text-slate-900" value="praha">PID</option>
+                {pragueAvailable && <option className="text-slate-900" value="praha">PID</option>}
               </select>
               <span className={`hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex ${status.style}`}>
                 <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />{status.label}

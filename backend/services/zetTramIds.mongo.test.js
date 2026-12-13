@@ -116,7 +116,7 @@ test('after the move the app matches tram 10482 and bus 482 correctly', { skip }
   // The public photo routes serve the tram photo under 10482, and nothing under the bus number 482.
   assert.equal((await fetch(`${photosUrl}/482`)).status, 404);
   const meta = await (await fetch(`${photosUrl}/10482`)).json();
-  assert.deepEqual(meta, { model: 'Tatra T4YU', revision: '11111111-1111-4111-8111-111111111111' });
+  assert.deepEqual(meta, { model: 'Tatra T4YU', revision: '11111111-1111-4111-8111-111111111111', revisions: ['11111111-1111-4111-8111-111111111111'] });
   const image = await fetch(`${photosUrl}/10482/${meta.revision}.webp`);
   assert.equal(image.status, 200);
   assert.ok(Buffer.from(await image.arrayBuffer()).equals(tramPhoto));
