@@ -865,5 +865,7 @@
   "Da": "Yes",
   "Ne": "No",
   "Mreža": "Network",
-  "Evidencijski broj": "Fleet number"
+  "Evidencijski broj": "Fleet number",
+  "Filteri": "Filters",
+  "Sakrij filtere": "Hide filters"
 }

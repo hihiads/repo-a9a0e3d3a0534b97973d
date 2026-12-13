@@ -111,6 +111,20 @@ function LinePicker({ lines, selectedLine, favoriteLines, favoriteStops, onLineC
   );
 }
 
+const collapsedKey = 'transit-filters-collapsed';
+/**
+ * Filteri na mobitelu kreću sklopljeni kad bi zauzeli velik dio karte: uvećan tekst (pristupačnost/zoom)
+ * ili nizak ekran. Izbor korisnika (sklopi/otvori) pamti se i ima prednost.
+ */
+function startCollapsed() {
+  try {
+    const saved = localStorage.getItem(collapsedKey);
+    if (saved !== null) return saved === '1';
+  } catch { /* bez pohrane odlučuje ekran */ }
+  const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  return rootFontSize > 18 || window.innerHeight < 600;
+}
+
 export default function FilterPanel({
   vehicles,
   routes,
@@ -129,6 +143,12 @@ export default function FilterPanel({
   compact = false
 }: FilterPanelProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(startCollapsed);
+  function toggleCollapsed(next: boolean) {
+    setCollapsed(next);
+    setPickerOpen(false);
+    try { localStorage.setItem(collapsedKey, next ? '1' : '0'); } catch { /* privatni način: vrijedi do zatvaranja */ }
+  }
   const routeLines = routes
     .filter(route => selectedType === 'all' || route.type === selectedType)
     .map(route => route.shortName);
@@ -164,6 +184,19 @@ export default function FilterPanel({
     onOnlyFavoritesChange(!onlyFavorites);
   }
 
+  if (compact && collapsed) {
+    const active = [selectedType !== 'all' && compactTypeOptions.find(option => option.value === selectedType)?.label,
+      selectedLine && `${t("Linija")} ${selectedLine}`, onlyLowFloor && '♿', favoritesActive && '★'].filter(Boolean).join(' · ');
+    return (
+      <div className="flex justify-end">
+        <button type="button" aria-expanded={false} onClick={() => toggleCollapsed(false)}
+          className="min-h-10 max-w-full truncate rounded-xl border border-white/70 bg-white px-3 text-xs font-semibold text-slate-800 shadow-[0_8px_30px_rgba(22,45,58,0.14)]">
+          {t("Filteri")}{active && `: ${active}`} ▾
+        </button>
+      </div>
+    );
+  }
+
   if (compact) {
     return (
       <div className="rounded-2xl border border-white/70 bg-white p-2 shadow-[0_8px_30px_rgba(22,45,58,0.14)] backdrop-blur">
@@ -189,6 +222,8 @@ export default function FilterPanel({
             className={`min-h-10 min-w-0 flex-1 rounded-xl px-2 text-xs font-semibold transition-colors min-[400px]:flex-none min-[400px]:shrink-0 ${selectedLine ? chipOn : chipOff}`}>
             {selectedLine ? `${t("Linija")} ${selectedLine}` : t("Linije")} {pickerOpen ? '▴' : '▾'}
           </button>
+          <button type="button" onClick={() => toggleCollapsed(true)} aria-label={t("Sakrij filtere")} title={t("Sakrij filtere")}
+            className={`grid size-10 shrink-0 place-items-center rounded-xl text-base ${chipOff}`}>▴</button>
         </div>
         {pickerOpen && (
           <div className="mt-2 border-t border-slate-200 pt-2">
