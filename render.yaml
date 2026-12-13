@@ -13,6 +13,14 @@ services:
         value: production
       - key: TRUST_PROXY_HOPS
         value: "1"
+      # 512 MB plan: keep the heap collected and glibc from holding freed memory (ZET + Prague measured ~350 MB RSS, ~430 MB peak)
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=256
+      - key: MALLOC_ARENA_MAX
+        value: "2"
+      # Prague live vehicles (api.golemio.cz)
+      - key: GOLEMIO_API_KEY
+        sync: false
       - key: SESSION_SECRET
         generateValue: true
       - key: PASSWORD_PEPPER
