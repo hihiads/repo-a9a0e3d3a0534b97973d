@@ -35,7 +35,7 @@ export function renderEmail({ language = 'hr', title, intro, button, note }) {
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 8px 30px rgba(22,45,58,0.10)">
         <tr><td style="background:#102638;padding:20px 32px">
           <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-            <td style="width:36px;height:36px;background:#a9f0d1;border-radius:10px;text-align:center;vertical-align:middle;font-size:18px;line-height:36px">🚋</td>
+            <td style="width:40px;vertical-align:middle"><img src="https://transitly.eu/icons/icon-192.png" width="40" height="40" alt="Transitly" style="display:block;width:40px;height:40px;border:0;border-radius:10px"></td>
             <td style="padding-left:12px;color:#ffffff"><div style="font-size:18px;font-weight:700">Transitly</div><div style="font-size:12px;color:#a9f0d1">${escapeHtml(tagline)}</div></td>
           </tr></table>
         </td></tr>
