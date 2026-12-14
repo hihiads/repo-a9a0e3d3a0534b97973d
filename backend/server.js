@@ -519,7 +519,7 @@ const cityLoaded = cityId => ({ hzpp: hzppLoaded, beograd: beogradLoaded, praha:
 // Prag dok mu se vozni red još učitava nema vozila uživo, bez greške u logu za svaki zahtjev
 const cityRealtime = cityId => cityId === 'zagreb' ? fetchRealtimeVehicles() : cityId === 'praha' && prahaEnabled && prahaLoaded ? prahaRealtime.get() : Promise.resolve(null);
 
-/** Zadnji uspješni dohvat vrijedi 5 s; dok jedan traje, drugi zahtjevi čekaju isti; nakon greške 10 s pauze. */
+/** Zadnji uspješni dohvat vrijedi 5 s; dok jedan traje, drugi zahtjevi čekaju isti; nakon greške 10 s pauze uz zadnje dobre podatke. */
 function createRealtimeCache(load) {
   const state = { cache: null, time: 0, pending: null, retryAfter: 0, error: null };
   return {
@@ -529,7 +529,9 @@ function createRealtimeCache(load) {
       const now = Date.now();
       if (state.cache && now - state.time < 5_000) return state.cache;
       if (state.pending) return state.pending;
-      if (now < state.retryAfter) return null;
+      // Kao za ZET: tijekom kratkog prekida vrijede zadnji dobri podaci do 60 s
+      const lastGood = () => state.cache && Date.now() - state.time < 60_000 ? state.cache : null;
+      if (now < state.retryAfter) return lastGood();
       state.pending = load().then(result => {
         state.error = null;
         Object.assign(state, { cache: result, time: Date.now(), retryAfter: 0 });
@@ -538,7 +540,7 @@ function createRealtimeCache(load) {
         state.error = error.message;
         state.retryAfter = Date.now() + 10_000;
         console.error(`[Golemio] ✗ ${error.message}`);
-        return null;
+        return lastGood();
       }).finally(() => { state.pending = null; });
       return state.pending;
     }
@@ -667,24 +669,30 @@ if (process.env.MONGODB_URI) {
 }
 
 // Dohvati GTFS-Realtime vozila
+// Kratak prekid ZET feeda (timeout, odbijen zahtjev) ne briše vozila s karte: do 60 s vrijede zadnji dobri podaci
+const STALE_REALTIME_MS = 60_000;
+const lastGoodRealtime = () => realtimeCache && Date.now() - realtimeCacheTime < STALE_REALTIME_MS ? realtimeCache : null;
+
 async function fetchRealtimeVehicles() {
   const now = Date.now();
-  // Svježi položaji: ZET feed se mijenja svakih ~10 s, pa ga dohvaćamo najviše svakih 5 s (dijeljeno za sve korisnike)
-  if (realtimeCache && now - realtimeCacheTime < 5_000) return realtimeCache;
+  // ZET feed se mijenja svakih ~10 s; češći dohvat ne donosi ništa novo, a ZET ga povremeno odbije
+  if (realtimeCache && now - realtimeCacheTime < 10_000) return realtimeCache;
   if (realtimeFetchPromise) return realtimeFetchPromise;
-  if (now < realtimeRetryAfter) return null;
+  if (now < realtimeRetryAfter) return lastGoodRealtime();
 
-  realtimeFetchPromise = fetchRealtimeVehiclesFromZet();
-  try {
-    const result = await realtimeFetchPromise;
+  realtimeFetchPromise = (async () => {
+    const result = await fetchRealtimeVehiclesFromZet();
     if (result) {
       realtimeCache = result;
       realtimeCacheTime = Date.now();
       realtimeRetryAfter = 0;
-    } else {
-      realtimeRetryAfter = Date.now() + 10_000;
+      return result;
     }
-    return result;
+    realtimeRetryAfter = Date.now() + 10_000;
+    return lastGoodRealtime();
+  })();
+  try {
+    return await realtimeFetchPromise;
   } finally {
     realtimeFetchPromise = null;
   }
