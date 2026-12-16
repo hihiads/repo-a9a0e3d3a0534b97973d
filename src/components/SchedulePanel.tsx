@@ -14,11 +14,14 @@ import TransitLoadingAnimation from './TransitLoadingAnimation';
 interface SchedulePanelProps {
   cityId: string;
   initialStopId?: string;
+  /** Aplikacija: otvara se na zadanoj kartici, bez gumba za zatvaranje, iznad donje trake */
+  initialTab?: 'route' | 'stop';
+  embedded?: boolean;
   onClose: () => void;
   onRequireLogin: () => void;
 }
 
-export default function SchedulePanel({ cityId, initialStopId, onClose, onRequireLogin }: SchedulePanelProps) {
+export default function SchedulePanel({ cityId, initialStopId, initialTab, embedded = false, onClose, onRequireLogin }: SchedulePanelProps) {
   const { user } = useAuth();
   const [routes, setRoutes] = useState<Route[]>([]);
   const [stops, setStops] = useState<Stop[]>([]);
@@ -33,7 +36,7 @@ export default function SchedulePanel({ cityId, initialStopId, onClose, onRequir
   const [departuresError, setDeparturesError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<'route' | 'stop'>(initialStopId ? 'stop' : 'route');
+  const [activeTab, setActiveTab] = useState<'route' | 'stop'>(initialTab ?? (initialStopId ? 'stop' : 'route'));
   const [tracked, setTracked] = useState<string[]>([]);
   const [favoriteRoutes, setFavoriteRoutes] = useState<string[]>([]);
   const [favoriteStops, setFavoriteStops] = useState<string[]>([]);
@@ -220,22 +223,22 @@ export default function SchedulePanel({ cityId, initialStopId, onClose, onRequir
   }
 
   return (
-    <div className="fixed inset-0 bg-white z-[1500] overflow-hidden flex flex-col">
+    <div className={`fixed inset-x-0 top-0 flex flex-col overflow-hidden bg-white ${embedded ? 'native-tab-page z-[1100]' : 'bottom-0 z-[1500]'}`}>
       {/* Header */}
-      <div className="bg-slate-800 text-white p-4 flex items-center justify-between">
+      <div className={`bg-slate-800 text-white p-4 flex items-center justify-between ${embedded ? 'pt-[calc(env(safe-area-inset-top)+1rem)]' : ''}`}>
         <h2 className="text-xl font-bold">{t("Linije i polasci")}</h2>
-        <button
+        {!embedded && <button
           onClick={onClose}
           className="text-white hover:text-gray-300 transition-colors"
         >
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
-        </button>
+        </button>}
       </div>
 
-      {/* Tabs */}
-      <div className="flex border-b border-gray-200">
+      {/* Tabs (u aplikaciji ih zamjenjuje donja traka) */}
+      {!embedded && <div className="flex border-b border-gray-200">
         <button
           onClick={() => setActiveTab('route')}
           className={`flex-1 py-3 px-4 text-center font-medium transition-colors ${
@@ -252,7 +255,7 @@ export default function SchedulePanel({ cityId, initialStopId, onClose, onRequir
               : 'text-gray-600 hover:text-gray-800'
           }`}
         >{t("Stanice")}</button>
-      </div>
+      </div>}
 
       {/* Content */}
       <div className="flex-1 overflow-y-auto p-4">

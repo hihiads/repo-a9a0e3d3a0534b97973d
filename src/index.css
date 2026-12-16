@@ -153,3 +153,11 @@ html[data-theme='dark'] .text-rose-800 { color:#fda4af !important; }
 .rare-marker .vehicle-marker-img { filter: drop-shadow(0 0 2px #d97706) drop-shadow(0 0 4px #d97706) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45)); }
 .rare-marker .vehicle-marker-line { background: #b45309; border-color: #fff; }
 .rare-marker .vehicle-marker-unknown { outline: 3px solid #d97706; outline-offset: 2px; filter: none; }
+
+/* Aplikacija (Android/iOS): donja traka i stranice kartica iznad nje, uz rubove ekrana (notch, gesture traka) */
+.native-app { --tabbar-h: calc(4rem + env(safe-area-inset-bottom)); }
+.native-tabbar { padding-bottom: env(safe-area-inset-bottom); }
+.native-tab-page { bottom: var(--tabbar-h); }
+/* Kartice vozila i stanice otvaraju se iznad donje trake */
+.native-app .native-sheet-offset { bottom: var(--tabbar-h) !important; }
+.native-app .leaflet-control-zoom { display: none; }

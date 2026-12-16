@@ -54,7 +54,7 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
   };
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-[1000] max-h-[44dvh] overflow-y-auto rounded-t-2xl bg-white text-slate-900 shadow-2xl md:bottom-4 md:left-auto md:right-4 md:max-h-[80dvh] md:w-96 md:rounded-2xl">
+    <div className="native-sheet-offset fixed bottom-0 left-0 right-0 z-[1000] max-h-[44dvh] overflow-y-auto rounded-t-2xl bg-white text-slate-900 shadow-2xl md:bottom-4 md:left-auto md:right-4 md:max-h-[80dvh] md:w-96 md:rounded-2xl">
       <div className="px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] md:px-4 md:pt-4 md:pb-4">
         <div className="mb-2 flex items-start justify-between gap-2 md:mb-3">
           <div>
