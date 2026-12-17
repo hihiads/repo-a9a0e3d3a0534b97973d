@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseServiceAlerts } from './serviceAlerts.js';
+import { cancelledTripIds, parseServiceAlerts } from './serviceAlerts.js';
 
 const now = Date.parse('2026-12-01T10:00:00Z');
 const at = iso => String(Math.floor(Date.parse(iso) / 1000));
@@ -62,17 +62,12 @@ test('limits the number and length of alerts and ignores duplicates', () => {
   assert.deepEqual(parseServiceAlerts(undefined), []);
 });
 
-test('ZET cancelled trips with machine headers become one readable bulletin per line', () => {
-  const cancelled = (id, start, routeId = '172') => ({ id, alert: {
-    activePeriod: [{ start: at(start), end: at('2026-12-01T11:00:00Z') }], effect: 1,
-    informedEntity: [{ trip: { tripId: 't' + id, routeId, scheduleRelationship: 3 } }],
+test('ZET cancelled trips with machine headers are not bulletins but cancel their trips', () => {
+  const cancelled = (id, effect = 1) => ({ id, alert: {
+    activePeriod: [{ start: at('2026-12-01T09:50:00Z'), end: at('2026-12-01T11:00:00Z') }], effect,
+    informedEntity: [{ trip: { tripId: 't' + id, routeId: '172', scheduleRelationship: 3 } }],
     headerText: { translation: [{ text: '172/10361,172/10382,172/10441,' }] }, descriptionText: { translation: [{ text: '' }] } } });
-  const alerts = parseServiceAlerts([
-    cancelled('c1', '2026-12-01T09:50:00Z'), cancelled('c2', '2026-12-01T09:20:00Z'),
-    { id: 'junk', alert: { effect: 4, headerText: { translation: [{ text: '106/10233,106/10234,' }] } } }
-  ], { now, routesById });
-  assert.equal(alerts.length, 1);
-  assert.equal(alerts[0].line, '172');
-  assert.equal(alerts[0].text, 'Otkazani polasci: 10:20, 10:50');
-  assert.equal(alerts[0].textEn, 'Cancelled departures: 10:20, 10:50');
+  const entities = [cancelled('c1'), cancelled('c2'), cancelled('detour', 4)];
+  assert.deepEqual(parseServiceAlerts(entities, { now, routesById }), []);
+  assert.deepEqual(cancelledTripIds(entities), ['tc1', 'tc2']);
 });

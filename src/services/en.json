@@ -716,6 +716,7 @@
   "Uvjeti se mogu izmijeniti kada se promijene funkcije aplikacije ili primjenjiva pravila. Uz tekst je naveden datum zadnjeg ažuriranja. Za pitanja o voznom redu, kartama, kašnjenjima ili pravima prijevoza obratite se izravno ZET-u ili HŽPP-u.": "These terms may change when the app or applicable rules change. The latest update date is shown above. Contact ZET or HŽPP directly for questions about timetables, tickets, delays or passenger rights.",
   "Uz polaske oznaka „Po rasporedu” označava polazak iz voznog reda, „Uživo” polazak za koji je izvor poslao stvarno-vremensku informaciju, a „Procjena uživo” vrijeme koje je Transitly izračunao kada upotrebljiv stvarno-vremenski podatak nije bio dostupan. Procjena je orijentacijska. Ako je uz kartu prikazano „Demo podaci”, lokacije se ne smiju tumačiti kao potvrđeni položaji vozila uživo.": "“Scheduled” means the departure comes from the timetable. “Live” means the source sent a real-time update. “Live estimate” means Transitly calculated an estimated time when usable real-time data was unavailable. Estimates are approximate. If the map says “Demo data”, the locations should not be treated as confirmed live positions.",
   "Uživo": "Live",
+  "Neće doći": "Cancelled",
   "Vanjski sadržaj": "External content",
   "Vaša lokacija": "Your location",
   "važeće tarife i propise": "current fares and regulations",

@@ -23,7 +23,7 @@ import { sendStaticJson } from './services/staticJson.js';
 import { simplifyShape } from './services/simplifyShape.js';
 import { staticOptions } from './services/staticAssets.js';
 import { buildHzppQuery, hzppReply } from './services/hzppProxy.js';
-import { parseServiceAlerts } from './services/serviceAlerts.js';
+import { cancelledTripIds, parseServiceAlerts } from './services/serviceAlerts.js';
 import { tripDelaySeconds } from './services/tripDelay.js';
 import { resolveServiceDay, tripStopEtas } from './services/tripEta.js';
 import { MAX_WATCHES_PER_DEVICE, checkArrivalWatches, watchExpiry, validEndpoint, validWatchRequest, vapidPublicKey, watchCollection } from './services/arrivalAlerts.js';
@@ -858,6 +858,7 @@ async function fetchRealtimeVehiclesFromZet() {
       });
 
     const alerts = parseServiceAlerts(feed.entity, { routesById });
+    for (const tripId of cancelledTripIds(feed.entity)) cancelledTrips.add(tripId);
 
     await markRareVehicles(vehicles).catch(error => console.error('[Rare vehicles]', error.name));
     staleVehiclesDropped = staleCount;
@@ -1013,7 +1014,7 @@ app.post('/api/push/watches', requireTrustedOrigin, rateLimit({ ...pushLimit, li
   const result = await computeStopDepartures('zagreb', request.stopId);
   if (result.error) return res.status(result.status).json({ error: result.error });
   const now = Date.now();
-  const departure = result.body.departures.find(item => item.tripId === request.tripId && item.route === request.route);
+  const departure = result.body.departures.find(item => item.tripId === request.tripId && item.route === request.route && !item.cancelled);
   if (!departure || departure.timestamp > now + 2 * 60 * 60 * 1000) return res.status(422).json({ error: 'Ovaj polazak više nije u voznom redu stanice.' });
   if (departure.timestamp - now <= request.minutes * 60_000) return res.status(422).json({ error: 'Vozilo je već bliže od odabranog vremena.' });
 
@@ -1057,7 +1058,7 @@ setInterval(() => {
   if (!gtfsLoaded) return;
   void checkArrivalWatches(async stopId => {
     const result = await computeStopDepartures('zagreb', stopId);
-    return result.error ? null : result.body.departures;
+    return result.error ? null : result.body.departures.filter(departure => !departure.cancelled);
   }).catch(error => console.error('[Arrival alerts]', error.name));
 }, 30_000).unref();
 
@@ -1481,7 +1482,7 @@ async function computeStopDepartures(cityId, stopId) {
       });
       if (scheduledAt > now + 24 * 60 * 60 * 1000) continue;
       const tripId = String(st.trip_id);
-      if (realtime?.cancelledTrips.has(tripId)) continue;
+      const cancelled = Boolean(realtime?.cancelledTrips.has(tripId));
       const route = routesById.get(String(trip.route_id));
       const routeType = Number(route?.route_type);
       const type = ({ 0: 'tram', 3: 'bus', 11: 'trolleybus' })[routeType] ?? 'unknown';
@@ -1492,7 +1493,7 @@ async function computeStopDepartures(cityId, stopId) {
       let source = 'scheduled';
       // Ista vožnja može biti u voznom redu i danas i jučer (isti trip_id); podatak uživo pripada samo
       // primjerku čije je planirano vrijeme blizu predviđenog, inače bi jučerašnji primjerak dobio "kašnjenje" od 24 h
-      if (stopUpdate && stopUpdate.scheduleRelationship !== 7) {
+      if (!cancelled && stopUpdate && stopUpdate.scheduleRelationship !== 7) {
         if (stopUpdate.timestamp !== null && Number.isFinite(stopUpdate.timestamp)) {
           if (Math.abs(stopUpdate.timestamp - scheduledAt) <= LIVE_MATCH_WINDOW_MS) {
             timestamp = stopUpdate.timestamp;
@@ -1504,7 +1505,7 @@ async function computeStopDepartures(cityId, stopId) {
         }
       }
 
-      const vehicle = source === 'scheduled' ? realtime?.vehiclesByTrip.get(tripId) : null;
+      const vehicle = source === 'scheduled' && !cancelled ? realtime?.vehiclesByTrip.get(tripId) : null;
       const stopSequence = Number(st.stop_sequence);
       if (vehicle && stopSequence > 0 && scheduledAt >= now - 3 * 60 * 1000 && scheduledAt <= now + 12 * 60 * 1000 &&
           Date.now() - vehicle.lastUpdate <= 2 * 60 * 1000 &&
@@ -1532,7 +1533,9 @@ async function computeStopDepartures(cityId, stopId) {
         type,
         route: route?.route_short_name || 'N/A',
         direction: trip.trip_headsign || 'Nepoznato',
-        tripId
+        tripId,
+        // Otkazana vožnja ostaje na popisu da putnik vidi da neće doći
+        ...(cancelled ? { cancelled: true } : {})
       });
     }
   }

@@ -10,7 +10,6 @@ const FALLBACK_LIFETIME_MS = 30 * 60_000;
 const EFFECT_NO_SERVICE = 1;
 // ZET otkazane vožnje šalje kao alert čiji je naslov strojni popis "linija/stajalište," bez ljudskog teksta
 const MACHINE_TEXT = /^[\d\s\/,;_-]*$/;
-const clock = new Intl.DateTimeFormat('hr-HR', { timeZone: 'Europe/Zagreb', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 function translated(value, language) {
   const list = Array.isArray(value?.translation) ? value.translation : [];
@@ -35,7 +34,6 @@ function join(header, description) {
 export function parseServiceAlerts(entities, { now = Date.now(), routesById = new Map() } = {}) {
   const alerts = [];
   const seen = new Set();
-  const cancelledByLine = new Map();
   for (const entity of entities ?? []) {
     const alert = entity?.alert;
     if (!alert) continue;
@@ -53,15 +51,8 @@ export function parseServiceAlerts(entities, { now = Date.now(), routesById = ne
 
     const header = translated(alert.headerText, 'hr');
     const text = join(header, translated(alert.descriptionText, 'hr'));
-    if (MACHINE_TEXT.test(text)) {
-      if (Number(alert.effect) !== EFFECT_NO_SERVICE || lines.length !== 1 || !current?.start) continue;
-      const entry = cancelledByLine.get(lines[0]) ?? { times: new Set(), start: current.start, end: 0 };
-      entry.times.add(clock.format(current.start));
-      entry.start = Math.min(entry.start, current.start);
-      entry.end = Math.max(entry.end, current.end || now + FALLBACK_LIFETIME_MS);
-      cancelledByLine.set(lines[0], entry);
-      continue;
-    }
+    // Otkazane vožnje prikazuju se uz polaske na stanici (cancelledTripIds), ne kao obavijest svima
+    if (MACHINE_TEXT.test(text)) continue;
     const textEn = join(translated(alert.headerText, 'en'), translated(alert.descriptionText, 'en'));
 
     const id = `rt-${String(entity.id || alerts.length)}`;
@@ -83,15 +74,14 @@ export function parseServiceAlerts(entities, { now = Date.now(), routesById = ne
     });
     if (alerts.length >= MAX_ALERTS) break;
   }
-  for (const [line, { times, start, end }] of cancelledByLine) {
-    if (alerts.length >= MAX_ALERTS) break;
-    const list = [...times].sort().join(', ');
-    alerts.push({
-      _id: `rt-cancelled-${line}`, kind: 'announcement', audience: 'zet', level: 'warning', line, lines: [line],
-      text: `${times.size > 1 ? 'Otkazani polasci' : 'Otkazan polazak'}: ${list}`,
-      textEn: `${times.size > 1 ? 'Cancelled departures' : 'Cancelled departure'}: ${list}`,
-      startsAt: new Date(start), expiresAt: new Date(end), source: 'zet-feed'
-    });
-  }
   return alerts;
+}
+
+/** trip_id vožnji koje ZET u alertima javlja kao otkazane (NO_SERVICE za konkretnu vožnju). */
+export function cancelledTripIds(entities) {
+  return (entities ?? [])
+    .filter(entity => Number(entity?.alert?.effect) === EFFECT_NO_SERVICE)
+    .flatMap(entity => Array.isArray(entity.alert.informedEntity) ? entity.alert.informedEntity : [])
+    .map(informed => String(informed?.trip?.tripId || '').trim())
+    .filter(Boolean);
 }

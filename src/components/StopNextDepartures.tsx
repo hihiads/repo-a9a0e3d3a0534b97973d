@@ -123,12 +123,14 @@ export default function StopNextDepartures({ cityId, stopId, stopName }: { cityI
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-slate-800">{departure.direction}</span>
                 <span className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
-                  {departure.time}
+                  <span className={departure.cancelled ? 'line-through' : undefined}>{departure.time}</span>
                   {departure.source !== 'scheduled' && <DelayBadge seconds={departure.delaySeconds} approximate={departure.source === 'estimated'} />}
                 </span>
               </span>
-              <span className="shrink-0 text-right text-base font-bold text-slate-800">{minutes <= 0 ? t("sada") : t("{0} min", minutes)}</span>
-              {support !== 'unsupported' && (
+              {departure.cancelled
+                ? <span className="shrink-0 text-right text-sm font-bold text-red-700">{t("Neće doći")}</span>
+                : <span className="shrink-0 text-right text-base font-bold text-slate-800">{minutes <= 0 ? t("sada") : t("{0} min", minutes)}</span>}
+              {support !== 'unsupported' && !departure.cancelled && (
                 <button type="button" aria-expanded={open} onClick={() => { setNotice(''); setOpenAlert(open ? null : departure.tripId); }}
                   aria-label={watch ? t("Obavijest za liniju {0} je uključena", departure.route) : t("Obavijesti me kad linija {0} stiže", departure.route)}
                   title={watch ? t("Obavijest je uključena") : t("Obavijesti me kad stiže")}

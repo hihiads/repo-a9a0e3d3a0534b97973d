@@ -77,6 +77,8 @@ export interface Departure {
   route: string;
   direction: string;
   tripId: string;
+  /** ZET je otkazao vožnju: vozilo neće doći */
+  cancelled?: boolean;
 }
 
 export interface City {
