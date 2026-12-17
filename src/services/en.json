@@ -876,5 +876,8 @@
   "Moja praćenja": "My alerts",
   "Trenutačno nema obavijesti.": "No notices right now.",
   "{0} min prije dolaska": "{0} min before arrival",
-  "Nemaš uključenih obavijesti o dolasku. Uključi ih zvoncem uz polazak na stanici.": "You have no arrival alerts. Turn one on with the bell next to a departure at a stop."
+  "Nemaš uključenih obavijesti o dolasku. Uključi ih zvoncem uz polazak na stanici.": "You have no arrival alerts. Turn one on with the bell next to a departure at a stop.",
+  "Traži": "Search",
+  "Svijetli način rada": "Light mode",
+  "Tamni način rada": "Dark mode"
 }

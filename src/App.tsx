@@ -493,7 +493,7 @@ function App() {
           <button type="button" onClick={() => { setShowMapMenu(false); setShowSchedule('menu'); }} className="mb-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-semibold text-slate-800 shadow-sm">{t("Vozni red")}</button>
           <button type="button" onClick={() => { setShowMapMenu(false); setShowNotifications(true); }} className="mb-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-semibold text-slate-800 shadow-sm">{t("Obavijesti")}</button>
           <a href={isPrague ? '/praha/vehicle-history' : '/vehicle-history'} className="mb-2 flex min-h-11 items-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 shadow-sm">{t("Povijest vozila")}</a>
-          <button type="button" aria-pressed={darkMode} onClick={() => setDarkMode(enabled => !enabled)} className="mb-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-semibold text-slate-800 shadow-sm">{darkMode ? t("☀️ Svijetli način rada") : t("🌙 Tamni način rada")}</button>
+          <button type="button" aria-pressed={darkMode} onClick={() => setDarkMode(enabled => !enabled)} className="mb-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-semibold text-slate-800 shadow-sm">{darkMode ? t("Svijetli način rada") : t("Tamni način rada")}</button>
           <VehicleIconPicker value={vehicleIconStyle} onChange={setVehicleIconStyle} />
           <details className="mb-2 rounded-xl border border-slate-200 bg-white p-2">
             <summary className="cursor-pointer rounded-lg px-2 py-2 text-sm font-semibold">{t("Postavke karte")}</summary>
@@ -611,20 +611,20 @@ function App() {
           <div className="pointer-events-none absolute inset-x-0 top-0 z-[999] space-y-2 px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
             <div className="pointer-events-auto flex items-center gap-2">
               <button type="button" onClick={() => setShowVehicleSearch(true)}
-                className="flex min-h-12 flex-1 items-center gap-3 rounded-2xl bg-white px-4 text-left text-sm text-slate-500 shadow-[0_8px_30px_rgba(22,45,58,0.18)]">
+                className="ui-float flex min-h-12 flex-1 items-center gap-3 rounded-2xl bg-white px-4 text-left text-sm text-slate-500 shadow-[0_8px_30px_rgba(22,45,58,0.18)]">
                 <SearchIcon size={18} aria-hidden="true" />{t("Linija, ZET ID ili stajalište")}
               </button>
-              <span className="flex min-h-12 items-center gap-1.5 rounded-2xl bg-white px-3 text-xs font-bold tabular-nums text-slate-800 shadow-[0_8px_30px_rgba(22,45,58,0.18)]">
+              <span className="ui-float flex min-h-12 items-center gap-1.5 rounded-2xl bg-white px-3 text-xs font-bold tabular-nums text-slate-800 shadow-[0_8px_30px_rgba(22,45,58,0.18)]">
                 <span className={`size-2 rounded-full ${statusDot}`} aria-hidden="true" />{filteredVehicles.length}
               </span>
             </div>
             <div className="pointer-events-auto"><FilterPanel compact {...filterPanelProps} /></div>
           </div>
           <button type="button" onClick={findMyLocation} disabled={locating} aria-label={t("Moja lokacija")}
-            className="absolute bottom-4 right-3 z-[999] grid size-12 place-items-center rounded-2xl bg-white text-teal-700 shadow-[0_8px_30px_rgba(22,45,58,0.18)] disabled:opacity-60">
+            className="ui-float absolute bottom-4 right-3 z-[999] grid size-12 place-items-center rounded-2xl bg-white text-teal-700 shadow-[0_8px_30px_rgba(22,45,58,0.18)] disabled:opacity-60">
             <LocateFixed size={22} aria-hidden="true" />
           </button>
-          {locationMessage && tab === 'map' && <p role="status" className="absolute bottom-20 left-3 right-3 z-[999] rounded-xl bg-white p-3 text-sm text-slate-700 shadow-lg">{locationMessage}</p>}
+          {locationMessage && tab === 'map' && <p role="status" className="ui-float absolute bottom-20 left-3 right-3 z-[999] rounded-xl bg-white p-3 text-sm text-slate-700 shadow-lg">{locationMessage}</p>}
         </div>
 
         {(tab === 'lines' || tab === 'stops') && (
@@ -691,13 +691,13 @@ function App() {
         onKeyDownCapture={event => {
           if (['Enter', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '+', '-', '=', 'Escape'].includes(event.key)) reportActivity(event.nativeEvent);
         }}>
-        <aside className="hidden w-80 shrink-0 overflow-y-auto border-r border-slate-200/80 bg-[#f3f7f6] p-4 lg:w-[352px] lg:p-5 md:block">
+        <aside className="ui-rail hidden w-80 shrink-0 overflow-y-auto border-r-2 border-[color:var(--ink)] bg-[color:var(--paper)] p-4 lg:w-[352px] lg:p-5 md:block">
           <FilterPanel {...filterPanelProps} />
         </aside>
+        <div className="relative z-[1000] shrink-0 border-b-2 border-[color:var(--ink)] bg-[color:var(--paper)] md:hidden">
+          <FilterPanel compact {...filterPanelProps} />
+        </div>
         <div className="relative min-h-0 flex-1">
-          <div className="absolute left-14 right-3 top-2 z-[999] md:hidden">
-            <FilterPanel compact {...filterPanelProps} />
-          </div>
         {mapArea}
         </div>
       </div>

@@ -211,7 +211,7 @@ function VehicleMarkers({ vehicles, headings, shapes, selectedId, onClick }: {
 // Stadia Maps umjesto OSM-ovih volonterskih servera, koji aplikacije s većim prometom blokiraju ("Access blocked").
 // Stranicu Stadia prepoznaje po domeni (upisanoj u Stadia računu); aplikacija nema domenu pa šalje ključ.
 const stadiaKey = isNativeApp() ? import.meta.env.VITE_STADIA_API_KEY?.trim() : undefined;
-const tileUrl = `https://tiles.stadiamaps.com/tiles/osm_bright/{z}/{x}/{y}{r}.png${stadiaKey ? `?api_key=${encodeURIComponent(stadiaKey)}` : ''}`;
+const tileUrl = `https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png${stadiaKey ? `?api_key=${encodeURIComponent(stadiaKey)}` : ''}`;
 
 export default function MapView({
   vehicles,

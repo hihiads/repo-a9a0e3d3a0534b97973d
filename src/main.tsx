@@ -20,6 +20,8 @@ const VehicleHistory = React.lazy(() => import('./components/VehicleHistory'));
 
 localizeDocument();
 registerAlertWorker();
+// Minimalistički izgled za sve javne stranice; admin panel zadržava svoj
+if (window.location.pathname !== '/admin') document.documentElement.classList.add('ui-min');
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

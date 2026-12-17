@@ -161,3 +161,76 @@ html[data-theme='dark'] .text-rose-800 { color:#fda4af !important; }
 /* Kartice vozila i stanice otvaraju se iznad donje trake */
 .native-app .native-sheet-offset { bottom: var(--tabbar-h) !important; }
 .native-app .leaflet-control-zoom { display: none; }
+
+/* ── Minimalistički izgled (html.ui-min, sve osim /admin) ──────────────────────────────────────────
+   Papir i tinta, jedna signalna boja, oštri rubovi, bez sjena; brojevi i oznake u monospace fontu.
+   Radi kao i tamni način: sloj preko postojećih Tailwind klasa, pa komponente ne treba prepisivati. */
+html.ui-min {
+  --paper: #f2f1ec; --surface: #ffffff; --ink: #111111; --muted: #5d5c56; --line: #d3d0c6;
+  --signal: #ffd60a; --stop: #c8211b;
+  --sans: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+html.ui-min[data-theme='dark'] { --paper: #0d0d0c; --surface: #171716; --ink: #f2f1ec; --muted: #a9a79f; --line: #34332f; }
+html.ui-min body, html.ui-min #root { background: var(--paper); color: var(--ink); font-family: var(--sans); }
+
+/* Oblik: bez zaobljenja (osim sitnih točkica statusa), sjena i zamućenja */
+html.ui-min [class*="rounded"]:not(.size-2):not(.size-1\.5):not(.h-1\.5):not(.h-2):not(.size-4):not(.size-6) { border-radius: 0 !important; }
+html.ui-min [class*="shadow"] { box-shadow: none !important; }
+html.ui-min [class*="backdrop-blur"] { backdrop-filter: none !important; }
+
+/* Tipografija: brojevi, oznake i statusi u monospace */
+html.ui-min .tabular-nums, html.ui-min .uppercase, html.ui-min .ui-mono { font-family: var(--mono); letter-spacing: 0.04em; }
+html.ui-min .tabular-nums { letter-spacing: 0; }
+
+/* Površine */
+html.ui-min .bg-white { background-color: var(--surface) !important; }
+html.ui-min .bg-gray-50, html.ui-min .bg-slate-50, html.ui-min [class*="bg-[#f3f7f6]"] { background-color: var(--paper) !important; }
+html.ui-min .border-slate-100, html.ui-min .border-slate-200, html.ui-min .border-slate-300, html.ui-min .border-gray-200,
+html.ui-min [class*="border-white/"], html.ui-min [class*="border-slate-200/"] { border-color: var(--line) !important; }
+html.ui-min .divide-slate-100 > * + *, html.ui-min .divide-slate-200 > * + * { border-color: var(--line) !important; }
+
+/* Tinta umjesto plavo-zelenih naglasaka */
+html.ui-min [class*="bg-[#102638]"], html.ui-min [class*="bg-[#071a2b]"], html.ui-min .bg-slate-800, html.ui-min .bg-slate-900,
+html.ui-min .bg-teal-700, html.ui-min .bg-primary { background-color: var(--ink) !important; color: var(--paper) !important; }
+html.ui-min .text-primary, html.ui-min .text-teal-700, html.ui-min .text-teal-800, html.ui-min .text-slate-900,
+html.ui-min .text-slate-800, html.ui-min .text-gray-900, html.ui-min .text-gray-800 { color: var(--ink) !important; }
+html.ui-min .text-slate-600, html.ui-min .text-slate-500, html.ui-min .text-gray-600, html.ui-min .text-gray-500 { color: var(--muted) !important; }
+html.ui-min .border-teal-600, html.ui-min .border-teal-700 { border-color: var(--ink) !important; }
+html.ui-min .bg-teal-50, html.ui-min .bg-teal-100 { background-color: transparent !important; box-shadow: inset 0 0 0 1px var(--ink) !important; }
+
+/* Tipke i čipovi: neaktivni s tankim okvirom, aktivni tintom, omiljeni signalnom bojom */
+html.ui-min .bg-gray-100, html.ui-min .bg-slate-100 { background-color: var(--surface) !important; box-shadow: inset 0 0 0 1px var(--line) !important; }
+html.ui-min [class~="hover:bg-slate-200"]:hover, html.ui-min [class~="hover:bg-slate-100"]:hover, html.ui-min [class~="hover:bg-gray-50"]:hover { background-color: var(--paper) !important; box-shadow: inset 0 0 0 1px var(--ink) !important; }
+html.ui-min .bg-amber-400, html.ui-min [class*="bg-[#a9f0d1]"] { background-color: var(--signal) !important; color: #111 !important; }
+html.ui-min .bg-amber-200 { background-color: var(--surface) !important; box-shadow: inset 0 0 0 2px var(--signal) !important; color: var(--ink) !important; }
+html.ui-min .text-red-700, html.ui-min .text-red-800 { color: var(--stop) !important; }
+
+/* Kartice vozila i stanice: list papira s debelom linijom na vrhu */
+html.ui-min .native-sheet-offset { border: 0 !important; border-top: 2px solid var(--ink) !important; }
+
+/* Karta */
+html.ui-min .leaflet-control-zoom { border: 1px solid var(--ink) !important; border-radius: 0 !important; box-shadow: none !important; }
+html.ui-min .leaflet-control-zoom a { border-radius: 0 !important; color: var(--ink) !important; background: var(--surface) !important; }
+html.ui-min .leaflet-control-attribution { border-radius: 0; font-family: var(--mono); font-size: 10px; }
+html.ui-min .vehicle-marker-line { border-radius: 0; background: #111; border: 1px solid #fff; font-family: var(--mono); font-weight: 700; box-shadow: none; }
+html.ui-min .rare-marker .vehicle-marker-line { background: var(--signal); color: #111; border-color: #111; }
+html.ui-min .vehicle-marker-img { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
+html.ui-min .leaflet-popup-content-wrapper, html.ui-min .leaflet-popup-tip { border-radius: 0; box-shadow: none; border: 1px solid var(--ink); }
+
+html.ui-min :where(a, button, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 4px var(--signal) !important; }
+/* Kontrole koje plutaju nad kartom: okvir tintom da se odvoje od podloge */
+html.ui-min .ui-float { border: 1px solid var(--ink) !important; }
+/* Kompaktni filteri na webu stoje u traci ispod zaglavlja, ne nad kartom */
+html.ui-min .md\:hidden > .space-y-2 > .ui-float, html.ui-min .md\:hidden > .ui-float { border: 0 !important; }
+/* Bočni stupac na desktopu: filteri bez vlastite kartice, stupac je već uokviren */
+html.ui-min .ui-rail > div { border: 0 !important; background: transparent !important; padding: 0 !important; }
+/* Plavi naglasci (odabrana kartica, primarne tipke, istaknute stavke) postaju tinta */
+html.ui-min .border-primary, html.ui-min .border-blue-600 { border-color: var(--ink) !important; }
+html.ui-min .bg-blue-700, html.ui-min [class~="hover:bg-blue-800"]:hover { background-color: var(--ink) !important; color: var(--paper) !important; }
+html.ui-min .bg-blue-50, html.ui-min .bg-blue-100 { background-color: var(--surface) !important; box-shadow: inset 0 0 0 1px var(--ink) !important; }
+html.ui-min .text-blue-800, html.ui-min .text-blue-900 { color: var(--ink) !important; }
+/* Tražilica: okvir tintom; fokus pokazuje okvir polja, ne dvostruki obrub */
+html.ui-min #vehicle-search { border-color: var(--ink) !important; }
+html.ui-min [class*="ring-teal"] { --tw-ring-color: var(--ink) !important; }
+html.ui-min #vehicle-search input:focus-visible { outline: none; box-shadow: none !important; }
