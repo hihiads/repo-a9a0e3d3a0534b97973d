@@ -32,6 +32,7 @@ import { useFavorites } from './services/favorites';
 import { useVehicleIconStyle } from './services/vehicleIconStyle';
 import VehicleIconPicker from './components/VehicleIconPicker';
 import StopNextDepartures from './components/StopNextDepartures';
+import NotificationsPanel from './components/NotificationsPanel';
 import { distanceMeters, walkingMinutes } from './services/geo';
 import { isStepFree } from './services/lowFloor';
 
@@ -55,6 +56,7 @@ function App() {
   const [showSchedule, setShowSchedule] = useState<false | 'stop' | 'menu'>(false);
   const [showVehicleSearch, setShowVehicleSearch] = useState(false);
   const [showMapMenu, setShowMapMenu] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
   const [darkMode, setDarkMode] = useState(() => readTheme() === 'dark');
   const [loading, setLoading] = useState(true);
   const [transitDataLoading, setTransitDataLoading] = useState(true);
@@ -489,6 +491,7 @@ function App() {
   const settingsContent = (<>
           <LanguageSelect />
           <button type="button" onClick={() => { setShowMapMenu(false); setShowSchedule('menu'); }} className="mb-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-semibold text-slate-800 shadow-sm">{t("Vozni red")}</button>
+          <button type="button" onClick={() => { setShowMapMenu(false); setShowNotifications(true); }} className="mb-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-semibold text-slate-800 shadow-sm">{t("Obavijesti")}</button>
           <a href={isPrague ? '/praha/vehicle-history' : '/vehicle-history'} className="mb-2 flex min-h-11 items-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 shadow-sm">{t("Povijest vozila")}</a>
           <button type="button" aria-pressed={darkMode} onClick={() => setDarkMode(enabled => !enabled)} className="mb-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-semibold text-slate-800 shadow-sm">{darkMode ? t("☀️ Svijetli način rada") : t("🌙 Tamni način rada")}</button>
           <VehicleIconPicker value={vehicleIconStyle} onChange={setVehicleIconStyle} />
@@ -588,6 +591,8 @@ function App() {
           onRequireLogin={() => setShowAuthModal(true)}
         /></Suspense>
       )}
+
+      {showNotifications && <NotificationsPanel onClose={() => setShowNotifications(false)} />}
 
       {showAuthModal && (
         <Suspense fallback={null}><AuthModal onClose={() => setShowAuthModal(false)} loginEnabled={authStatus.loginEnabled} registrationEnabled={authStatus.registrationEnabled} /></Suspense>

@@ -399,5 +399,10 @@
   "Račun mogu otvoriti osobe od navršenih 13 godina. Kartu, vozila i vozni red možeš koristiti i bez računa.": "Účet si mohou založit osoby od 13 let. Mapu, vozidla a jízdní řády můžeš používat i bez účtu.",
   "Ja": "Já",
   "Glavna navigacija": "Hlavní navigace",
-  "Prijava trenutačno nije dostupna.": "Přihlášení teď není dostupné."
+  "Prijava trenutačno nije dostupna.": "Přihlášení teď není dostupné.",
+  "Obavijesti": "Oznámení",
+  "Moja praćenja": "Moje sledování",
+  "Trenutačno nema obavijesti.": "Momentálně nejsou žádná oznámení.",
+  "{0} min prije dolaska": "{0} min před příjezdem",
+  "Nemaš uključenih obavijesti o dolasku. Uključi ih zvoncem uz polazak na stanici.": "Nemáš zapnutá upozornění na příjezd. Zapni je zvonečkem u odjezdu na zastávce."
 }

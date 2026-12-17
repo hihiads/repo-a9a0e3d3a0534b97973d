@@ -871,5 +871,10 @@
   "Sakrij filtere": "Hide filters",
   "Račun mogu otvoriti osobe od navršenih 13 godina. Kartu, vozila i vozni red možeš koristiti i bez računa.": "Accounts are for ages 13 and up. You can use the map, vehicles and timetables without an account.",
   "Ja": "Me",
-  "Glavna navigacija": "Main navigation"
+  "Glavna navigacija": "Main navigation",
+  "Obavijesti": "Notifications",
+  "Moja praćenja": "My alerts",
+  "Trenutačno nema obavijesti.": "No notices right now.",
+  "{0} min prije dolaska": "{0} min before arrival",
+  "Nemaš uključenih obavijesti o dolasku. Uključi ih zvoncem uz polazak na stanici.": "You have no arrival alerts. Turn one on with the bell next to a departure at a stop."
 }
