@@ -1,3 +1,4 @@
+import { designAccess, createDesignCheckout } from '../services/designPayments.js';
 import { isDev } from '../config/env.js';
 import rateLimit from 'express-rate-limit';
 import { dashboardCollection } from '../services/dashboard.js';
@@ -113,6 +114,11 @@ router.use((req, res, next) => {
 router.use(requireTrustedOrigin);
 
 router.get('/status', (req, res) => res.json({ ...getRuntimeSettings(), authenticationActive: isAuthenticationEnabled() }));
+router.get('/design-access', (req, res, next) => req.session?.userId ? requireAuth(req, res, next) : next(), asyncRoute(designAccess));
+router.post('/design-checkout', requireLogin, requireAuth, rateLimit({
+  windowMs: 60_000, limit: 5, keyGenerator: req => req.session.userId, standardHeaders: true, legacyHeaders: false
+}), asyncRoute(createDesignCheckout));
+
 
 router.post('/activity', asyncRoute(async (req, res) => {
   await recordActivity(req.ip, req.session);

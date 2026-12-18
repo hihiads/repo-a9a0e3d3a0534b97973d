@@ -47,3 +47,16 @@ html[data-theme='dark'] .stop-row { color:#a7bac8; }
 html[data-theme='dark'] .stop-row b { color:#4fd1d9; }
 html[data-theme='dark'] .card-footer { color:#a7bac8; }
 html[data-theme='dark'] .stop-details small { color:#a7bac8; }
+
+.rail-direct-option{display:flex;align-items:center;gap:8px;margin:12px 22px 0;font-size:13px;font-weight:650;}
+.rail-direct-option input{width:18px;height:18px;accent-color:#007f87;}
+.site-menu .transit-menu-row{display:flex;align-items:center;gap:10px;min-height:44px;background:transparent;text-align:left;}
+.site-menu .transit-menu-row span{flex:1;}
+.site-menu .transit-help-links a{font-size:12px;padding:8px;}
+html.ui-min .app-shell{background:var(--paper);color:var(--ink);}
+html.ui-min .topbar{background:var(--paper);color:var(--ink);border-bottom:2px solid var(--ink);box-shadow:none;}
+html.ui-min :is(.top-action,.brand-group select,.side-panel,.route-form,.departure-card,.nearest-button,.search-button,.journey-filters input,.site-menu){border:1px solid var(--ink);border-radius:0;box-shadow:none;background:var(--surface);color:var(--ink);}
+html.ui-min :is(.network-status,.user-email){color:var(--muted);}
+html.ui-min .brand-icon{background:var(--signal);color:#111;border-radius:0;}
+html.ui-min .search-button{background:var(--ink);color:var(--paper);}
+@media(max-width:600px){.rail-direct-option{margin-inline:13px;}}

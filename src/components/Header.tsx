@@ -6,7 +6,7 @@ import DeleteAccountDialog from './DeleteAccountDialog';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 
-interface HeaderProps {
+export interface HeaderProps {
   vehicleCount: number;
   totalVehicles: number;
   dataStatus: 'demo' | 'live' | 'unavailable';

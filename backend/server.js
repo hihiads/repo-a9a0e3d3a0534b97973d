@@ -1,3 +1,4 @@
+import { stripeDesignWebhook } from './services/designPayments.js';
 import { hasStrongAdminPassword, isDev } from './config/env.js';
 import express from 'express';
 import mongoose from 'mongoose';
@@ -113,6 +114,7 @@ app.use(['/api', '/hzpp-api'], (req, res, next) => {
   callback(null, { origin: allow ? origin : false, credentials: allow && isApi && /^\/auth(?:\/|$)/i.test(req.path) });
 }));
 
+app.post('/api/payments/stripe', express.raw({ type: 'application/json', limit: '256kb' }), stripeDesignWebhook);
 app.use('/api/admin', adminRoutes);
 // Zatvorena stranica (admin: Održavanje i status) — ispod admin rute, pa admin API ostaje dostupan
 app.use(createSiteClosedGate({ readSettings: readDashboardSettings, adminHost: process.env.ADMIN_HOST ?? '' }));

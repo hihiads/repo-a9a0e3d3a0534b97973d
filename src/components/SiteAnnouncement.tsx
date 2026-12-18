@@ -20,7 +20,7 @@ export function AnnouncementBanner({ text, level, onDismiss }: Pick<Announcement
   );
 }
 
-interface VehicleNotice {
+export interface VehicleNotice {
   id: string;
   type: 'bus' | 'tram';
   line: string;
@@ -44,6 +44,13 @@ export interface Bulletin {
 }
 
 export const bulletinKinds = { announcement: 'Najava', detour: 'Obilazak', stop: 'Preskočeno stajalište', replacement: 'Zamjenski autobus' };
+
+export const bulletinText = (entry: Bulletin) =>
+  (entry.line ? `${t("Linija")} ${entry.line} · ${t(bulletinKinds[entry.kind])} · ` : entry.lines?.length ? `${t("Linije")} ${entry.lines.join(', ')} · ` : '') + (language === 'en' && entry.textEn ? entry.textEn : entry.text);
+
+export const vehicleNoticeText = ({ line, type, count, reason }: VehicleNotice) => reason === 'breakdown'
+  ? t("{0} korisnika prijavilo je kvar na liniji {1} · {2}.", count, line, type === 'bus' ? t("Autobus") : t("Tramvaj"))
+  : t("{0} korisnika prijavilo je kašnjenje na liniji {1} · {2}.", count, line, type === 'bus' ? t("Autobus") : t("Tramvaj"));
 
 export default function SiteAnnouncement({ audience = 'zet', line = '' }: { audience?: 'zet' | 'hzpp'; line?: string }) {
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
@@ -82,17 +89,13 @@ export default function SiteAnnouncement({ audience = 'zet', line = '' }: { audi
   return <>
     {relevant.length > 0 && <section aria-label={t("Obavijesti o prometu")} className="max-h-[22dvh] shrink-0 overflow-y-auto">
       {relevant.map(entry => <AnnouncementBanner key={entry._id} level={entry.level}
-        text={(entry.line ? `${t("Linija")} ${entry.line} · ${t(bulletinKinds[entry.kind])} · ` : entry.lines?.length ? `${t("Linije")} ${entry.lines.join(', ')} · ` : '') + (language === 'en' && entry.textEn ? entry.textEn : entry.text)} />)}
+        text={bulletinText(entry)} />)}
     </section>}
     {announcement && announcement.updatedAt !== dismissedAt && <AnnouncementBanner {...announcement} onDismiss={() => setDismissedAt(announcement.updatedAt)} />}
     {vehicleNotices.length > 0 && <section aria-label={t("Dojave putnika")} className="max-h-[22dvh] shrink-0 overflow-y-auto border-b border-amber-300 bg-amber-100 px-3 py-2 text-sm text-amber-950">
       <h2 className="text-xs font-bold">{t("Dojave putnika")}</h2>
       <ul className="divide-y divide-amber-200">
-        {vehicleNotices.map(({ id, line, type, count, reason }) => <li key={id} className="py-1">
-          {reason === 'breakdown'
-            ? t("{0} korisnika prijavilo je kvar na liniji {1} · {2}.", count, line, type === 'bus' ? t("Autobus") : t("Tramvaj"))
-            : t("{0} korisnika prijavilo je kašnjenje na liniji {1} · {2}.", count, line, type === 'bus' ? t("Autobus") : t("Tramvaj"))}
-        </li>)}
+        {vehicleNotices.map(notice => <li key={notice.id} className="py-1">{vehicleNoticeText(notice)}</li>)}
       </ul>
     </section>}
   </>;

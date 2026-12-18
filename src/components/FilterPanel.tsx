@@ -190,7 +190,7 @@ export default function FilterPanel({
     return (
       <div className="flex justify-end">
         <button type="button" aria-expanded={false} onClick={() => toggleCollapsed(false)}
-          className="min-h-10 max-w-full truncate rounded-xl border border-white/70 bg-white px-3 text-xs font-semibold text-slate-800 shadow-[0_8px_30px_rgba(22,45,58,0.14)]">
+          className="ui-float min-h-10 max-w-full truncate rounded-xl border border-white/70 bg-white px-3 text-xs font-semibold text-slate-800 shadow-[0_8px_30px_rgba(22,45,58,0.14)]">
           {t("Filteri")}{active && `: ${active}`} ▾
         </button>
       </div>
@@ -199,7 +199,7 @@ export default function FilterPanel({
 
   if (compact) {
     return (
-      <div className="rounded-2xl border border-white/70 bg-white p-2 shadow-[0_8px_30px_rgba(22,45,58,0.14)] backdrop-blur">
+      <div className="ui-float rounded-2xl border border-white/70 bg-white p-2 shadow-[0_8px_30px_rgba(22,45,58,0.14)] backdrop-blur">
         <div className="flex flex-wrap items-center gap-1.5">
           <div role="group" aria-label={t("Vrsta vozila")} className="flex w-full min-w-0 gap-1 min-[400px]:w-auto min-[400px]:flex-1">
             {compactTypeOptions.map(option => (

@@ -5,6 +5,18 @@ const rareVehicleFollowSchema = new mongoose.Schema({
   language: { type: String, enum: ['hr', 'en'], required: true }
 }, { _id: false });
 
+const designCheckoutAttemptSchema = new mongoose.Schema({
+  id: { type: String, required: true },
+  priceId: { type: String, required: true },
+  email: { type: String, required: true },
+  origin: { type: String, required: true },
+  liveMode: { type: Boolean, required: true },
+  createdAt: { type: Date, required: true },
+  requestJson: { type: String, required: true },
+  sessionId: { type: String, default: null },
+  status: { type: String, enum: ['creating', 'open', 'processing', 'expired', 'failed', 'paid'], required: true }
+}, { _id: false });
+
 const userSchema = new mongoose.Schema({
   email: {
     type: String,
@@ -37,6 +49,9 @@ const userSchema = new mongoose.Schema({
   rareVehicleFollows: { type: [rareVehicleFollowSchema], default: undefined, select: false },
   rareAlertDay: { type: new mongoose.Schema({ date: String, vehicles: [String] }, { _id: false }), select: false },
   vehicleReportsBlockedUntil: { type: Date, select: false },
+  premiumDesignPurchasedAt: { type: Date, default: null, select: false },
+  premiumDesignCheckoutAttempt: { type: designCheckoutAttemptSchema, default: null, select: false },
+  premiumDesignPaymentId: { type: String, default: null, select: false },
   sessionVersion: {
     type: Number,
     default: 0
