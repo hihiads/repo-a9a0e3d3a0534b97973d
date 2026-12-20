@@ -6,12 +6,21 @@ import User from '../models/User.js';
 
 const localDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Zagreb', dateStyle: 'short' });
 const dayMs = 24 * 60 * 60 * 1000;
+const HISTORY_DAYS = 30;
+const LIVE_WINDOW_MS = 5 * 60 * 1000;
 const schema = new mongoose.Schema({
   _id: String,
   day: { type: String, required: true, index: true },
+  platform: { type: String, enum: ['mobile', 'desktop', 'app'], required: true },
   expiresAt: { type: Date, required: true, expires: 0 }
 }, { versionKey: false });
-const DailyIpActivity = mongoose.model('DailyIpActivity', schema);
+// Jedan dokument po uređaju i danu; uređaj = IP (IPv6 po /64) + preglednik, pa se mobiteli iza iste
+// mreže operatera (CGNAT) broje zasebno. Oznaka se mijenja svaki dan i ništa se ne sprema na uređaj.
+const DailyVisitor = mongoose.model('DailyVisitor', schema);
+// Uređaji aktivni u zadnjih 5 minuta (samo u memoriji poslužitelja)
+const liveVisitors = new Map();
+// Pretraživači, pregledi linkova i automatski alati ne broje se kao posjetitelji
+const AUTOMATED_AGENT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|python|curl|wget|httpclient|java\/|go-http|axios|node-fetch|scrapy|phantom|selenium|puppeteer|playwright/i;
 
 export function recentZagrebDays(now, count) {
   const today = Date.parse(`${localDate.format(now)}T00:00:00Z`);
@@ -28,23 +37,35 @@ function ipv6Prefix64(address) {
   return `${groups.slice(0, 4).map(group => (parseInt(group, 16) || 0).toString(16)).join(':')}::/64`;
 }
 
-export function dailyIpKey(day, ip, secret) {
+export function visitorPlatform(agent, nativeApp) {
+  if (nativeApp) return 'app';
+  return /Mobi|Android|iPhone|iPad|iPod/i.test(agent) ? 'mobile' : 'desktop';
+}
+
+export function isAutomatedAgent(agent) {
+  return !agent || AUTOMATED_AGENT.test(agent);
+}
+
+export function dailyIpKey(day, ip, secret, agent = '') {
   const normalized = isIP(ip) === 6 ? SocketAddress.parse(`[${ip}]:0`)?.address : ip;
   let address = normalized?.replace(/^::ffff:/, '');
   if (!isIP(address || '')) return null;
   if (isIP(address) === 6) address = ipv6Prefix64(address);
-  const hash = createHmac('sha256', secret).update(`transitly-activity:${day}:${address}`).digest('hex');
-  return `${day}:ip:${hash}`;
+  const hash = createHmac('sha256', secret).update(`transitly-activity:${day}:${address}:${agent.slice(0, 300)}`).digest('hex');
+  return `${day}:v:${hash}`;
 }
 
-export async function recordActivity(ip, session, now = new Date()) {
+export async function recordActivity(ip, session, { agent = '', nativeApp = false } = {}, now = new Date()) {
   const secret = process.env.SESSION_SECRET;
   const day = localDate.format(now);
-  const ipKey = secret && dailyIpKey(day, ip, secret);
-  if (!process.env.MONGODB_URI || !ipKey) return;
+  if (isAutomatedAgent(agent)) return;
+  const visitorKey = secret && dailyIpKey(day, ip, secret, agent);
+  if (!process.env.MONGODB_URI || !visitorKey) return;
+  liveVisitors.set(visitorKey, now.getTime());
+  if (liveVisitors.size > 50_000) liveVisitors.clear();
   await connectDatabase();
-  const expiresAt = new Date(Date.parse(`${day}T00:00:00Z`) + 30 * dayMs);
-  await DailyIpActivity.updateOne({ _id: ipKey }, { $setOnInsert: { day, expiresAt } }, { upsert: true }).catch(error => {
+  const expiresAt = new Date(Date.parse(`${day}T00:00:00Z`) + HISTORY_DAYS * dayMs);
+  await DailyVisitor.updateOne({ _id: visitorKey }, { $setOnInsert: { day, platform: visitorPlatform(agent, nativeApp), expiresAt } }, { upsert: true }).catch(error => {
     if (error.code !== 11000) throw error;
   });
   if (mongoose.isObjectIdOrHexString(session?.userId)) {
@@ -58,29 +79,36 @@ export async function recordActivity(ip, session, now = new Date()) {
   }
 }
 
+export function liveVisitorCount(now = Date.now()) {
+  for (const [key, seenAt] of liveVisitors) if (now - seenAt > LIVE_WINDOW_MS) liveVisitors.delete(key);
+  return liveVisitors.size;
+}
+
 export async function usageSummary(now = new Date()) {
-  const days = recentZagrebDays(now, 7);
-  const [ips, activeUsers, firstActivity] = await Promise.all([
-    DailyIpActivity.aggregate([
+  const days = recentZagrebDays(now, HISTORY_DAYS);
+  const accountDays = new Set(days.slice(0, 7));
+  const [visitors, activeUsers, firstActivity] = await Promise.all([
+    DailyVisitor.aggregate([
       { $match: { day: { $in: days } } },
-      { $group: { _id: '$day', count: { $sum: 1 } } }
+      { $group: { _id: { day: '$day', platform: '$platform' }, count: { $sum: 1 } } }
     ]),
-    User.find({ activeDays: { $in: days } }).select('email activeDays -_id').sort('email').lean(),
-    DailyIpActivity.findOne().sort('day').select('day -_id').lean()
+    User.find({ activeDays: { $in: [...accountDays] } }).select('email activeDays -_id').sort('email').lean(),
+    DailyVisitor.findOne().sort('day').select('day -_id').lean()
   ]);
   const firstObservedDay = firstActivity?.day || days[0];
   const totals = new Map(days.map(day => [day, 0]));
   const recentAccounts = activeUsers.map(({ email, activeDays }) => {
-    const measuredDays = activeDays.filter(day => totals.has(day));
+    const measuredDays = activeDays.filter(day => accountDays.has(day));
     for (const day of measuredDays) totals.set(day, totals.get(day) + 1);
     return { email, days: measuredDays.length, activeToday: measuredDays.includes(days[0]) };
   }).sort((a, b) => b.days - a.days);
+  const countFor = (day, platform) => visitors.find(row => row._id.day === day && row._id.platform === platform)?.count || 0;
   return {
-    days: days.filter(day => day >= firstObservedDay).map(day => ({
-      day,
-      uniqueIps: ips.find(row => row._id === day)?.count || 0,
-      activeAccounts: totals.get(day)
-    })),
+    liveNow: liveVisitorCount(now.getTime()),
+    days: days.filter(day => day >= firstObservedDay).map(day => {
+      const mobile = countFor(day, 'mobile'), desktop = countFor(day, 'desktop'), app = countFor(day, 'app');
+      return { day, visitors: mobile + desktop + app, mobile, desktop, app, activeAccounts: accountDays.has(day) ? totals.get(day) : null };
+    }),
     recentAccounts
   };
 }

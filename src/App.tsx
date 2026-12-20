@@ -30,7 +30,7 @@ import { Bell, CalendarDays, ChevronRight, Gem, History, LocateFixed, MapPin, Se
 import { alertsAllowed, showAlert } from './services/alerts';
 import InstallAppPrompt from './components/InstallAppPrompt';
 import TransitLoadingAnimation from './components/TransitLoadingAnimation';
-import { reportActivity } from './services/activity';
+import { reportActivity, startPresenceReports } from './services/activity';
 import { useFavorites } from './services/favorites';
 import { useVehicleIconStyle } from './services/vehicleIconStyle';
 import VehicleIconPicker from './components/VehicleIconPicker';
@@ -110,6 +110,8 @@ function App() {
   const { favorites, toggleLine: toggleFavoriteLine, toggleStop: toggleFavoriteStop } = useFavorites();
   const [onlyFavorites, setOnlyFavorites] = useState(() => localStorage.getItem('transit-only-favorites') === '1');
   const [onlyLowFloor, setOnlyLowFloor] = useState(() => localStorage.getItem('transit-only-low-floor') === '1');
+
+  useEffect(() => startPresenceReports(), []);
 
   useEffect(() => {
     const checkTrackedDepartures = () => {

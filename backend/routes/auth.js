@@ -121,7 +121,7 @@ router.post('/design-checkout', requireLogin, requireAuth, rateLimit({
 
 
 router.post('/activity', asyncRoute(async (req, res) => {
-  await recordActivity(req.ip, req.session);
+  await recordActivity(req.ip, req.session, { agent: req.get('user-agent') || '', nativeApp: isNativeAppOrigin(req.get('origin')) });
   res.sendStatus(204);
 }));
 

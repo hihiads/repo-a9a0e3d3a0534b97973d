@@ -5,8 +5,12 @@ import { locale, t } from '../services/i18n';
 
 interface UsageDay {
   day: string;
-  uniqueIps: number;
-  activeAccounts: number;
+  visitors: number;
+  mobile: number;
+  desktop: number;
+  app: number;
+  /** Samo za zadnjih 7 dana (računi pamte 7 dana korištenja) */
+  activeAccounts: number | null;
 }
 
 interface Campaign {
@@ -27,6 +31,7 @@ interface EmailStatus {
 
 interface Overview {
   signedIn: { email: string; sessions: number }[];
+  liveNow: number;
   days: UsageDay[];
   recentAccounts: { email: string; days: number; activeToday: boolean }[];
   email: EmailStatus;
@@ -76,19 +81,17 @@ export default function AdminOverview({ request }: { request: AdminRequest }) {
       </>}
     </section>
     {overview && <>
+      <Visitors overview={overview} />
       <section className={card}>
-        <h2 className="text-lg font-semibold">{t("Dnevna aktivnost")}</h2>
-        <p className="mt-2 text-sm text-slate-600">{t("Prikaz obuhvaća do sedam dana. Korištenje karte ili voznog reda bilježi se jednom dnevno po IP-u i jednom po prijavljenom računu, prema zagrebačkom vremenu. Više osoba na istoj mreži može dijeliti IP.")}</p>
+        <h2 className="text-lg font-semibold">{t("Prijavljeni računi po danu")}</h2>
         <table className="mt-4 w-full text-left text-sm tabular-nums">
           <thead className="bg-slate-50 text-slate-700"><tr>
             <th scope="col" className="px-2 py-2">{t("Dan")}</th>
-            <th scope="col" className="px-2 py-2 text-right">{t("Jedinstveni IP-jevi")}</th>
             <th scope="col" className="px-2 py-2 text-right">{t("Aktivni računi")}</th>
           </tr></thead>
-          <tbody className="divide-y divide-slate-100">{overview.days.map((day, index) => <tr key={day.day}>
+          <tbody className="divide-y divide-slate-100">{overview.days.filter(day => day.activeAccounts !== null).map((day, index) => <tr key={day.day}>
             <th scope="row" className="px-2 py-2 font-medium">{index === 0 ? t("Danas") : dayFormat.format(new Date(day.day))}</th>
-            <td className="px-2 py-2 text-right">{count.format(day.uniqueIps)}</td>
-            <td className="px-2 py-2 text-right">{count.format(day.activeAccounts)}</td>
+            <td className="px-2 py-2 text-right">{count.format(day.activeAccounts ?? 0)}</td>
           </tr>)}</tbody>
         </table>
         {overview.recentAccounts.length > 0 && <details className="mt-4 rounded-lg border border-slate-200 px-3 py-2 text-sm">
@@ -169,5 +172,66 @@ function AnnouncementForm({ request, status }: { request: AdminRequest; status: 
       <button className={button} disabled={busy || sending || !email.emailConfigured || !email.recipients || !subject.trim() || !text.trim()}>{busy ? t("Spremam…") : t("Pošalji obavijest")}</button>
       {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
     </form>
+  </section>;
+}
+
+function Visitors({ overview }: { overview: Overview }) {
+  const days = overview.days;
+  const week = days.slice(0, 7);
+  const average = week.length ? Math.round(week.reduce((sum, day) => sum + day.visitors, 0) / week.length) : 0;
+  const peak = days.reduce<UsageDay | null>((best, day) => !best || day.visitors > best.visitors ? day : best, null);
+  const max = Math.max(1, ...days.map(day => day.visitors));
+  const tiles: [string, number, string?][] = [
+    [t("Sada na stranici"), overview.liveNow, t("zadnjih 5 min")],
+    [t("Danas"), days[0]?.visitors ?? 0],
+    [t("Jučer"), days[1]?.visitors ?? 0],
+    [t("Prosjek 7 dana"), average],
+    [t("Najviše"), peak?.visitors ?? 0, peak ? dayFormat.format(new Date(peak.day)) : undefined]
+  ];
+  return <section className={card} aria-labelledby="visitors-title">
+    <h2 id="visitors-title" className="text-lg font-semibold">{t("Posjetitelji")}</h2>
+    <p className="mt-2 text-sm text-slate-600">{t("Broje se uređaji koji su otvorili kartu ili vozni red, jednom dnevno po uređaju (IP i preglednik), prema zagrebačkom vremenu. Pretraživači i automatski alati se ne broje. Isti mobitel na WiFi-ju i mobilnim podacima može se brojati dvaput.")}</p>
+    <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+      {tiles.map(([label, value, note]) => <div key={label} className="rounded-xl border border-slate-200 p-3">
+        <dt className="text-xs font-semibold uppercase text-slate-600">{label}</dt>
+        <dd className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{count.format(value)}</dd>
+        {note && <dd className="text-xs text-slate-600">{note}</dd>}
+      </div>)}
+    </dl>
+    <figure className="mt-5">
+      <figcaption className="mb-2 flex flex-wrap gap-3 text-xs text-slate-600">
+        <span>{t("Zadnjih {0} dana", days.length)}</span>
+        <span><span className="mr-1 inline-block size-2.5 bg-blue-600 align-middle" />{t("Mobitel")}</span>
+        <span><span className="mr-1 inline-block size-2.5 bg-slate-700 align-middle" />{t("Računalo")}</span>
+        <span><span className="mr-1 inline-block size-2.5 bg-emerald-600 align-middle" />{t("Aplikacija")}</span>
+      </figcaption>
+      <div className="flex h-40 items-end gap-1 border-b border-slate-300" aria-hidden="true">
+        {[...days].reverse().map(day => <div key={day.day} title={`${dayFormat.format(new Date(day.day))}: ${day.visitors}`}
+          className="flex min-w-0 flex-1 flex-col-reverse" style={{ height: `${day.visitors / max * 100}%` }}>
+          {(['mobile', 'desktop', 'app'] as const).map(platform => day[platform] > 0 && <div key={platform}
+            className={platform === 'mobile' ? 'bg-blue-600' : platform === 'desktop' ? 'bg-slate-700' : 'bg-emerald-600'}
+            style={{ height: `${day[platform] / day.visitors * 100}%` }} />)}
+        </div>)}
+      </div>
+    </figure>
+    <details className="mt-4 rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      <summary className="cursor-pointer font-semibold">{t("Tablica po danima")}</summary>
+      <table className="mt-2 w-full text-left text-sm tabular-nums">
+        <thead className="bg-slate-50 text-slate-700"><tr>
+          <th scope="col" className="px-2 py-2">{t("Dan")}</th>
+          <th scope="col" className="px-2 py-2 text-right">{t("Ukupno")}</th>
+          <th scope="col" className="px-2 py-2 text-right">{t("Mobitel")}</th>
+          <th scope="col" className="px-2 py-2 text-right">{t("Računalo")}</th>
+          <th scope="col" className="px-2 py-2 text-right">{t("Aplikacija")}</th>
+        </tr></thead>
+        <tbody className="divide-y divide-slate-100">{days.map((day, index) => <tr key={day.day}>
+          <th scope="row" className="px-2 py-2 font-medium">{index === 0 ? t("Danas") : dayFormat.format(new Date(day.day))}</th>
+          <td className="px-2 py-2 text-right font-semibold">{count.format(day.visitors)}</td>
+          <td className="px-2 py-2 text-right">{count.format(day.mobile)}</td>
+          <td className="px-2 py-2 text-right">{count.format(day.desktop)}</td>
+          <td className="px-2 py-2 text-right">{count.format(day.app)}</td>
+        </tr>)}</tbody>
+      </table>
+    </details>
   </section>;
 }

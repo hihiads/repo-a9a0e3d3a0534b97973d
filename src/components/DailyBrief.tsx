@@ -12,7 +12,7 @@ function previousDay(day: string) {
 }
 
 /** Dnevni pregled: aktivnost iz dnevne statistike i brojke vozila iz povijesti vozila, danas i jučer. */
-export default function DailyBrief({ request, days }: { request: AdminRequest; days: { activeAccounts: number; uniqueIps: number }[] }) {
+export default function DailyBrief({ request, days }: { request: AdminRequest; days: { activeAccounts: number | null; visitors: number }[] }) {
   const [today, setToday] = useState<DayBrief>();
   const [yesterday, setYesterday] = useState<DayBrief>();
   const [unavailable, setUnavailable] = useState(false);
@@ -41,8 +41,8 @@ export default function DailyBrief({ request, days }: { request: AdminRequest; d
   useEffect(() => { void load(); }, [request]);
 
   const rows: [string, number | undefined, number | undefined][] = [
-    [t("Aktivni računi"), days[0]?.activeAccounts, days[1]?.activeAccounts],
-    [t("Jedinstveni IP-jevi"), days[0]?.uniqueIps, days[1]?.uniqueIps],
+    [t("Aktivni računi"), days[0]?.activeAccounts ?? undefined, days[1]?.activeAccounts ?? undefined],
+    [t("Posjetitelji"), days[0]?.visitors, days[1]?.visitors],
     [t("Vozila viđena"), today?.vehicles, yesterday?.vehicles],
     [t("Autobusi"), today?.buses, yesterday?.buses],
     [t("Tramvaji"), today?.trams, yesterday?.trams],

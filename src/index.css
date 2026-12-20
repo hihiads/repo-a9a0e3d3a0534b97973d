@@ -326,3 +326,7 @@ html.ui-min .transit-web-locate button { background:var(--surface);color:var(--i
   .transit-compact-actions .transit-map-action-primary{padding:0 12px;border-radius:8px;}
   html.ui-min .transit-compact-actions .transit-map-action-primary{border-radius:0;}
 }
+
+/* Vozilo izvan svoje trase (moguć obilazak): narančasta oznaka linije */
+.vehicle-marker-offroute .vehicle-marker-line { background: #c2410c !important; color: #fff !important; }
+.vehicle-marker-offroute .vehicle-marker-glyph { outline: 3px dashed #c2410c; outline-offset: 2px; }

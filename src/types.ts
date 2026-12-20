@@ -24,6 +24,8 @@ export interface Vehicle {
   registrationNumber?: string | null;
   model?: string;
   rare?: boolean;
+  /** Vozilo je potvrđeno daleko od trase svoje vožnje: vjerojatno vozi obilaznim putem */
+  offRoute?: boolean;
   /** Smjer kretanja u stupnjevima (0 = sjever, 90 = istok), ako ga feed šalje */
   bearing?: number | null;
   /** Kašnjenje vožnje u sekundama (pozitivno = kasni), ako ga feed objavljuje */

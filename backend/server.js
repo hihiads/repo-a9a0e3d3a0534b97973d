@@ -39,6 +39,7 @@ import { sendOpsAlert } from './services/email.js';
 import { alertRareVehicleFollowers } from './services/rareVehicleAlerts.js';
 import { createVehicleHistory, historyDates, readVehicleHistory, recordVehicleHistory } from './services/vehicleHistory.js';
 import { createPlusRecorder, validDay, validZetId } from './services/plusData.js';
+import { createOffRouteTracker } from './services/offRoute.js';
 import { plusFree } from './services/designPayments.js';
 import { readAnnouncement } from './services/siteAnnouncement.js';
 import { startAnnouncementWorker } from './services/announcements.js';
@@ -790,6 +791,7 @@ async function recordPrahaHistory() {
 setInterval(() => void recordPrahaHistory().catch(error => console.error('[Praha history]', error.name)), 60_000).unref();
 
 const plusData = createPlusRecorder();
+const markOffRoute = createOffRouteTracker();
 let monitoringVehicles = false;
 async function monitorVehicles() {
   if (!process.env.MONGODB_URI || monitoringVehicles) return;
@@ -941,6 +943,7 @@ async function fetchRealtimeVehiclesFromZet() {
           registrationNumber: type === 'bus' ? vehicle.vehicle?.licensePlate || null : null };
       });
 
+    markOffRoute(vehicles, gtfsData.shapeResponse?.shapes);
     const alerts = parseServiceAlerts(feed.entity, { routesById });
     for (const tripId of cancelledTripIds(feed.entity)) cancelledTrips.add(tripId);
 

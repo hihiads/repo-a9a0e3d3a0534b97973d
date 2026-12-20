@@ -456,5 +456,20 @@
   "Novi dizajn, moja ploča polazaka, točnost linija i reprodukcija vožnje.": "Nový design, moje tabule odjezdů, přesnost linek a přehrání jízdy.",
   "Dan": "Den",
   "Transitly Plus je trenutačno besplatan. Nakon nekog vremena bit će dostupan uz jednokratnu kupnju od 5,99 €.": "Transitly Plus je zatím zdarma. Později bude dostupný za jednorázový nákup 5,99 €.",
-  "Besplatno zasad": "Zatím zdarma"
+  "Besplatno zasad": "Zatím zdarma",
+  "Kada koristite kartu ili vozni red, Transitly na poslužitelju izračunava dnevnu oznaku iz IP adrese, identifikatora preglednika (user agent) i tajnog ključa. Oznaka služi brojanju posjetitelja po danu i vrsti uređaja (mobitel, računalo, aplikacija), mijenja se svaki dan, ne sprema se na vaš uređaj i čuva se do 30 dana. Iz nje se ne može saznati IP adresa. Prijavljenim računima spremamo datume do sedam posljednjih dana korištenja. Datumi se brišu s računom. Administratori mogu vidjeti dnevne zbrojeve i učestalost korištenja po računu u zadnjih sedam dana.": "Když používáte mapu nebo jízdní řád, server Transitly vypočítá z IP adresy, identifikátoru prohlížeče (user agent) a tajného klíče denní označení. Slouží k počítání návštěvníků podle dne a typu zařízení (telefon, počítač, aplikace), mění se každý den, neukládá se do vašeho zařízení a uchovává se až 30 dní. Z označení nelze zjistit IP adresu. U přihlášených účtů ukládáme data až sedmi posledních dnů používání. Data se mažou spolu s účtem. Administrátoři vidí denní součty a četnost používání podle účtu za posledních sedm dní.",
+  "Posjetitelji": "Návštěvníci",
+  "Sada na stranici": "Právě na webu",
+  "zadnjih 5 min": "posledních 5 min",
+  "Prosjek 7 dana": "Průměr 7 dní",
+  "Najviše": "Maximum",
+  "Broje se uređaji koji su otvorili kartu ili vozni red, jednom dnevno po uređaju (IP i preglednik), prema zagrebačkom vremenu. Pretraživači i automatski alati se ne broje. Isti mobitel na WiFi-ju i mobilnim podacima može se brojati dvaput.": "Počítají se zařízení, která otevřela mapu nebo jízdní řád, jednou denně na zařízení (IP a prohlížeč), podle záhřebského času. Vyhledávače a automatické nástroje se nepočítají. Stejný telefon na Wi-Fi a mobilních datech se může započítat dvakrát.",
+  "Zadnjih {0} dana": "Posledních {0} dní",
+  "Mobitel": "Telefon",
+  "Računalo": "Počítač",
+  "Aplikacija": "Aplikace",
+  "Tablica po danima": "Tabulka po dnech",
+  "Ukupno": "Celkem",
+  "Prijavljeni računi po danu": "Přihlášené účty po dnech",
+  "Vozi izvan uobičajene trase. Moguć je obilazak, pa neke stanice možda preskače.": "Jede mimo obvyklou trasu. Může jet objížďkou a některé zastávky vynechat."
 }

@@ -32,7 +32,6 @@
   "Slanje prethodne obavijesti još je u tijeku.": "The previous announcement is still sending.",
   "Zadnje ažurirano 29. studenoga 2026.": "Last updated 29 November 2026.",
   "Dnevna aktivnost i servisne obavijesti": "Daily activity and service announcements",
-  "Kada koristite kartu ili vozni red, Transitly na poslužitelju izračunava dnevnu oznaku iz IP adrese i tajnog ključa. Oznaka služi brojanju jedinstvenih IP adresa, mijenja se svaki dan i čuva se do 30 dana. Prijavljenim računima spremamo datume do sedam posljednjih dana korištenja. Datumi se brišu s računom. Administratori mogu vidjeti dnevne zbrojeve i učestalost korištenja po računu u zadnjih sedam dana.": "When you use the map or timetable, Transitly uses your IP address and a secret key to calculate a daily identifier on the server. The identifier counts unique IP addresses, changes each day and is kept for up to 30 days. For signed-in accounts we store the last seven dates you used the app. These dates are deleted with the account. Administrators can view daily totals and account activity over the last seven days.",
   "Transitly može slati servisne obavijesti na potvrđene adrese. Pružatelj slanja Resend obrađuje adresu primatelja i sadržaj poruke.": "Transitly may send service announcements to verified addresses. Resend processes the recipient address and message contents.",
   "Transitly koristi nužne kolačiće za prijavu i lokalnu pohranu za postavke. Dnevnu aktivnost mjerimo na poslužitelju bez dodatnih kolačića.": "Transitly uses essential sign-in cookies and local storage for preferences. We measure daily usage on the server without extra cookies.",
   "Možete izbrisati kolačiće i lokalnu pohranu kroz postavke preglednika. Brisanje kolačića sesije odjavit će vas. Dnevnu aktivnost mjerimo na poslužitelju bez dodatnih kolačića ili analitičkih SDK-ova. Google, Cloudflare i drugi vanjski pružatelji mogu koristiti vlastite tehnologije prema svojim pravilima privatnosti.": "You can clear cookies and local storage in your browser settings. Clearing the session cookie signs you out. We measure daily usage on the server without extra cookies or analytics SDKs. Google, Cloudflare and other third-party providers may use their own technologies under their privacy policies.",
@@ -927,5 +926,18 @@
   "Otključaj za 5,99 €": "Unlock for €5.99",
   "Novi dizajn, moja ploča polazaka, točnost linija i reprodukcija vožnje.": "New design, my departure board, line punctuality and trip replay.",
   "Transitly Plus je trenutačno besplatan. Nakon nekog vremena bit će dostupan uz jednokratnu kupnju od 5,99 €.": "Transitly Plus is free for now. Later it will be available with a one-time €5.99 purchase.",
-  "Besplatno zasad": "Free for now"
+  "Besplatno zasad": "Free for now",
+  "Kada koristite kartu ili vozni red, Transitly na poslužitelju izračunava dnevnu oznaku iz IP adrese, identifikatora preglednika (user agent) i tajnog ključa. Oznaka služi brojanju posjetitelja po danu i vrsti uređaja (mobitel, računalo, aplikacija), mijenja se svaki dan, ne sprema se na vaš uređaj i čuva se do 30 dana. Iz nje se ne može saznati IP adresa. Prijavljenim računima spremamo datume do sedam posljednjih dana korištenja. Datumi se brišu s računom. Administratori mogu vidjeti dnevne zbrojeve i učestalost korištenja po računu u zadnjih sedam dana.": "When you use the map or timetable, Transitly's server derives a daily tag from your IP address, browser identifier (user agent) and a secret key. The tag is used to count visitors per day and device type (phone, computer, app), changes every day, is not stored on your device and is kept for up to 30 days. Your IP address cannot be recovered from it. For signed-in accounts we store the dates of up to the last seven days of use. The dates are deleted with the account. Administrators can see daily totals and per-account usage frequency for the last seven days.",
+  "Posjetitelji": "Visitors",
+  "Sada na stranici": "On the site now",
+  "zadnjih 5 min": "last 5 min",
+  "Prosjek 7 dana": "7-day average",
+  "Najviše": "Peak",
+  "Broje se uređaji koji su otvorili kartu ili vozni red, jednom dnevno po uređaju (IP i preglednik), prema zagrebačkom vremenu. Pretraživači i automatski alati se ne broje. Isti mobitel na WiFi-ju i mobilnim podacima može se brojati dvaput.": "Devices that opened the map or timetable are counted once a day per device (IP and browser), in Zagreb time. Search engines and automated tools are not counted. The same phone on Wi-Fi and mobile data may be counted twice.",
+  "Zadnjih {0} dana": "Last {0} days",
+  "Aplikacija": "App",
+  "Tablica po danima": "Table by day",
+  "Ukupno": "Total",
+  "Prijavljeni računi po danu": "Signed-in accounts per day",
+  "Vozi izvan uobičajene trase. Moguć je obilazak, pa neke stanice možda preskače.": "Running off its usual route. It may be on a detour and skip some stops."
 }

@@ -57,6 +57,13 @@ function VehicleMarker({ vehicle, bearing, shape, selected = false, onClick }: V
     return () => element.classList.remove('vehicle-marker-selected');
   }, [selected, icon]);
 
+  useEffect(() => {
+    const element = markerRef.current?.getElement();
+    if (!element) return;
+    element.classList.toggle('vehicle-marker-offroute', Boolean(vehicle.offRoute));
+    return () => element.classList.remove('vehicle-marker-offroute');
+  }, [vehicle.offRoute, icon]);
+
   const typeLabel = vehicleTypeLabel(vehicle.type);
 
   return (

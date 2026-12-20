@@ -92,6 +92,7 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
         </div>
 
         <div className="space-y-2 md:space-y-3">
+          {vehicle.offRoute && <p role="status" className="border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">{t("Vozi izvan uobičajene trase. Moguć je obilazak, pa neke stanice možda preskače.")}</p>}
           <NextStops vehicle={vehicle} />
           <VehicleIdentifiers vehicle={vehicle} />
           {vehicle.rare && vehicle.zetId && <RareVehicleFollows vehicleId={vehicle.zetId} onRequireLogin={onRequireLogin} />}
