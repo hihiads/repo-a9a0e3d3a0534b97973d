@@ -5,12 +5,12 @@ import { reportVehicle } from '../services/auth';
 import DelayBadge from './DelayBadge';
 import RareVehicleFollows from './RareVehicleFollows';
 import NextStops from './NextStops';
-import VehicleIdentifiers from './VehicleIdentifiers';
 import { relativeUpdateTime, t } from '../services/i18n';
 import { Vehicle } from '../types';
 import { vehicleLowFloor } from '../services/lowFloor';
 import { zetRunNumber } from '../services/runNumber';
 import { isNativeApp } from '../services/platform';
+import { Share2 } from 'lucide-react';
 
 interface VehicleCardProps {
   vehicle: Vehicle;
@@ -81,6 +81,10 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
             <p className="mt-0.5 text-sm font-medium leading-snug text-slate-700">{vehicle.direction}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+          {vehicle.zetId && <button type="button" onClick={() => void shareRide()} title={t("Podijeli vožnju")}
+            className="flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-gray-600 hover:bg-slate-100">
+            <Share2 size={18} aria-hidden="true" />{t("Podijeli")}
+          </button>}
           {onToggleFavoriteLine && vehicle.line && (
             <button
               type="button"
@@ -108,7 +112,6 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
         <div className="space-y-2 md:space-y-3">
           {vehicle.offRoute && <p role="status" className="border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">{t("Vozi izvan uobičajene trase. Moguć je obilazak, pa neke stanice možda preskače.")}</p>}
           <NextStops vehicle={vehicle} />
-          <VehicleIdentifiers vehicle={vehicle} />
           {vehicle.rare && vehicle.zetId && <RareVehicleFollows vehicleId={vehicle.zetId} onRequireLogin={onRequireLogin} />}
 
           {lowFloor && (
@@ -149,8 +152,6 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
             onClick={onViewProfile}
             className="min-h-10 flex-1 rounded-lg bg-primary px-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 md:text-sm"
           >{t("Otvori puni profil")}</button>
-          {vehicle.zetId && <button type="button" onClick={() => void shareRide()}
-            className="min-h-10 flex-1 rounded-lg border border-slate-300 px-2 text-xs font-semibold md:text-sm">{t("Podijeli vožnju")}</button>}
           {onReplay && vehicle.zetId && <button type="button" onClick={onReplay}
             className="min-h-10 flex-1 rounded-lg border border-slate-300 px-2 text-xs font-semibold md:text-sm">{t("Reprodukcija vožnje")}</button>}
           </div>

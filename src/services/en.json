@@ -944,5 +944,6 @@
   "Link je kopiran. Zalijepi ga u poruku.": "Link copied. Paste it into a message.",
   "Link: {0}": "Link: {0}",
   "Podijeli vožnju": "Share ride",
-  "Podijeljeno vozilo trenutačno nije na liniji.": "The shared vehicle is not in service right now."
+  "Podijeljeno vozilo trenutačno nije na liniji.": "The shared vehicle is not in service right now.",
+  "Podijeli": "Share"
 }
