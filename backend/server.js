@@ -38,6 +38,7 @@ import { startOutageWatch } from './services/outageWatch.js';
 import { sendOpsAlert } from './services/email.js';
 import { alertRareVehicleFollowers } from './services/rareVehicleAlerts.js';
 import { createVehicleHistory, historyDates, readVehicleHistory, recordVehicleHistory } from './services/vehicleHistory.js';
+import { createPlusRecorder, validDay, validZetId } from './services/plusData.js';
 import { readAnnouncement } from './services/siteAnnouncement.js';
 import { startAnnouncementWorker } from './services/announcements.js';
 import secondLookRoutes from './routes/secondlook.js';
@@ -787,6 +788,7 @@ async function recordPrahaHistory() {
 }
 setInterval(() => void recordPrahaHistory().catch(error => console.error('[Praha history]', error.name)), 60_000).unref();
 
+const plusData = createPlusRecorder();
 let monitoringVehicles = false;
 async function monitorVehicles() {
   if (!process.env.MONGODB_URI || monitoringVehicles) return;
@@ -796,6 +798,7 @@ async function monitorVehicles() {
     const realtime = Date.now() - realtimeCacheTime < 55_000 ? realtimeCache : await fetchRealtimeVehicles();
     if (!realtime) return;
     await recordVehicleHistory(realtime.vehicles).catch(error => console.error('[Vehicle history]', error.name));
+    await plusData.record(realtime.vehicles).catch(error => console.error('[Plus data]', error.name));
     if (!getRuntimeSettings().loginEnabled) return;
     const catalog = await dashboardCollection('dashboard_rare_vehicles');
     const currentEntries = await catalog.find({ rare: true }, { projection: { type: 1, model: 1 }, maxTimeMS: 2000 }).toArray();
@@ -1047,6 +1050,27 @@ const reportLimit = {
   standardHeaders: true,
   legacyHeaders: false
 };
+// Transitly Plus: otključava se jednokratnom kupnjom (designPayments.js) na potvrđenom računu
+async function requirePlus(req, res, next) {
+  try {
+    const user = await User.findById(req.session.userId).select('emailVerified +premiumDesignPurchasedAt').lean();
+    if (!user?.emailVerified || !user.premiumDesignPurchasedAt) return res.status(403).json({ error: 'Transitly Plus nije otključan.' });
+    res.set('Cache-Control', 'no-store');
+    next();
+  } catch (error) { next(error); }
+}
+
+app.get('/api/plus/punctuality', useAuthSession, requireAuth, requirePlus, asyncRoute(async (req, res) => {
+  res.json(await plusData.readPunctuality());
+}));
+
+app.get('/api/plus/track/:zetId', useAuthSession, requireAuth, requirePlus, asyncRoute(async (req, res) => {
+  const { zetId } = req.params;
+  const day = String(req.query.day ?? '');
+  if (!validZetId(zetId) || !validDay(day)) return res.status(400).json({ error: 'Neispravan ZET ID ili datum.' });
+  res.json(await plusData.readTrack(zetId, day));
+}));
+
 app.post('/api/auth/vehicle-reports', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();

@@ -217,6 +217,8 @@ STRIPE_WEBHOOK_SECRET=
 APP_BASE_URL=https://transitly.eu
 ```
 
+Ista kupnja otključava i Transitly Plus (moja ploča polazaka, točnost linija, reprodukcija vožnje). Podaci za Plus bilježe se jednom u minuti u kolekcije `plus_line_punctuality` (7 dana) i `plus_vehicle_tracks` (3 dana), a rute `/api/plus/*` traže prijavu i kupnju.
+
 Stripeov webhook je `/api/payments/stripe`. Pretplatite odredište na događaje `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded` i `checkout.session.async_payment_failed`, zatim njegov signing secret postavite kao `STRIPE_WEBHOOK_SECRET`. Tajni API ključ i signing secret ostaju na poslužitelju. Checkout je Stripeova hostana stranica i ne traži Stripe publishable key u frontend kodu.
 
 Sandbox i produkcija imaju odvojene ključeve, proizvode, cijene, webhook tajne i baze. Za lokalni test koristite `NODE_ENV=development` i sandbox ključ; povrat URL-a može biti `http://localhost:3001`. Stripe CLI može proslijediti sandbox webhooks na lokalnu rutu. U produkciji koristite live ključ, live Price ID i HTTPS adresu. Prije aktivacije stvarne naplate provjerite testnu uplatu, potvrdu webhooka, prikaz kupljenog dizajna nakon ponovne prijave te uvjete kupnje.

@@ -15,6 +15,7 @@ import VehicleCard from './components/VehicleCard';
 const VehicleProfileModal = lazy(() => import('./components/VehicleProfileModal'));
 const SchedulePanel = lazy(() => import('./components/SchedulePanel'));
 const AuthModal = lazy(() => import('./components/Auth/AuthModal'));
+const PlusPanel = lazy(() => import('./components/PlusPanel'));
 import { api, AuthStatus } from './api';
 import { useAuth } from './contexts/AuthContext';
 import { Vehicle, City, Route, Stop, TransitShape } from './types';
@@ -25,7 +26,7 @@ import { getDevicePosition } from './services/deviceLocation';
 import { API_ROOT, isNativeApp } from './services/platform';
 import NativeTabBar, { type NativeTab } from './components/NativeTabBar';
 import DeleteAccountDialog from './components/DeleteAccountDialog';
-import { Bell, CalendarDays, ChevronRight, History, LocateFixed, MapPin, Search as SearchIcon } from 'lucide-react';
+import { Bell, CalendarDays, ChevronRight, Gem, History, LocateFixed, MapPin, Search as SearchIcon } from 'lucide-react';
 import { alertsAllowed, showAlert } from './services/alerts';
 import InstallAppPrompt from './components/InstallAppPrompt';
 import TransitLoadingAnimation from './components/TransitLoadingAnimation';
@@ -61,6 +62,8 @@ function App() {
   const [showSettings, setShowSettings] = useState(() => new URLSearchParams(location.search).has('design-purchase'));
   const appearance = useSiteDesign();
   const [showNotifications, setShowNotifications] = useState(false);
+  // Transitly Plus panel; zetId otvara reprodukciju tog vozila
+  const [plus, setPlus] = useState<{ zetId: string } | null>(null);
   const [darkMode, setDarkMode] = useState(() => readTheme() === 'dark');
   const [loading, setLoading] = useState(true);
   const [transitDataLoading, setTransitDataLoading] = useState(true);
@@ -500,6 +503,9 @@ function App() {
   const menuContent = (
     <nav aria-label={t("Izbornik")} className="grid gap-1">
       <SettingsEntry onClick={openSettings} />
+      <button type="button" className="transit-menu-row" onClick={() => { setShowMapMenu(false); setPlus({ zetId: '' }); }}>
+        <Gem size={19} aria-hidden="true" /><span>Transitly Plus</span><ChevronRight size={17} aria-hidden="true" />
+      </button>
       <button type="button" className="transit-menu-row" onClick={() => { setShowMapMenu(false); setShowNotifications(true); }}>
         <Bell size={19} aria-hidden="true" /><span>{t("Obavijesti")}</span><ChevronRight size={17} aria-hidden="true" />
       </button>
@@ -550,6 +556,7 @@ function App() {
           isFavoriteLine={favorites.lines.includes(selectedVehicle.line)}
           onToggleFavoriteLine={() => toggleFavoriteLine(selectedVehicle.line)}
           onClose={() => setSelectedVehicle(null)}
+          onReplay={appearance.unlocked && selectedCity.id === 'zagreb' ? () => { setPlus({ zetId: selectedVehicle.zetId ?? '' }); setSelectedVehicle(null); } : undefined}
           onViewProfile={() => {
             setProfileVehicle(selectedVehicle);
             setSelectedVehicle(null);
@@ -617,6 +624,9 @@ function App() {
         onThemeToggle={() => setDarkMode(enabled => !enabled)} appearance={appearance} mapSettings={mapSettings}
         onRequireLogin={authReady && (authStatus.loginEnabled || authStatus.registrationEnabled) ? () => { setShowSettings(false); setShowAuthModal(true); } : undefined} />}
       {showNotifications && <NotificationsPanel onClose={() => setShowNotifications(false)} />}
+      {plus && <Suspense fallback={null}><PlusPanel key={plus.zetId} onClose={() => setPlus(null)} unlocked={appearance.unlocked} cityId={selectedCity.id}
+        favoriteStops={favorites.stops} initialZetId={plus.zetId} minimal={appearance.design === 'minimal'}
+        onUnlock={() => { setPlus(null); setShowSettings(true); }} /></Suspense>}
 
       {showAuthModal && (
         <Suspense fallback={null}><AuthModal onClose={() => setShowAuthModal(false)} loginEnabled={authStatus.loginEnabled} registrationEnabled={authStatus.registrationEnabled} /></Suspense>

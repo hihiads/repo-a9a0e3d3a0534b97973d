@@ -87,7 +87,7 @@ export default function SettingsDialog({ onClose, darkMode, onThemeToggle, appea
             {purchaseReturn === 'complete' && <p role="status" className="mt-3 text-sm text-slate-600">{appearance.unlocked ? t("Pristup je otključan. Možeš odabrati novi dizajn.") : appearance.checkoutStatus === 'expired' || appearance.checkoutStatus === 'failed' ? t("Plaćanje nije dovršeno. Pokušaj ponovno.") : t("Plaćanje se obrađuje.")}</p>}
             {purchaseReturn === 'cancelled' && !appearance.unlocked && <p role="status" className="mt-3 text-sm text-slate-600">{t("Plaćanje nije dovršeno. Pokušaj ponovno.")}</p>}
             {!appearance.unlocked && <div className="transit-design-offer">
-              <div><h3>{t("Trajni pristup novom dizajnu")}</h3><p>{t("Jednokratno plaćanje, bez mjesečne obnove.")}</p></div>
+              <div><h3>Transitly Plus</h3><p>{t("Novi dizajn, moja ploča polazaka, točnost linija i reprodukcija vožnje.")} {t("Jednokratno plaćanje, bez mjesečne obnove.")}</p></div>
               <strong>1,99 €</strong>
               {appearance.review ? <>
                 <button type="button" className="transit-purchase" disabled>{t("Kupi za 1,99 €")}</button>

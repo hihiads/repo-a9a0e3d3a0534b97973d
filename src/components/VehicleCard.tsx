@@ -18,9 +18,11 @@ interface VehicleCardProps {
   onRequireLogin?: () => void;
   isFavoriteLine?: boolean;
   onToggleFavoriteLine?: () => void;
+  /** Transitly Plus: otvara reprodukciju današnje vožnje ovog vozila */
+  onReplay?: () => void;
 }
 
-export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequireLogin, isFavoriteLine = false, onToggleFavoriteLine }: VehicleCardProps) {
+export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequireLogin, isFavoriteLine = false, onToggleFavoriteLine, onReplay }: VehicleCardProps) {
   const { user } = useAuth();
   const [showReport, setShowReport] = useState(false);
   const [reason, setReason] = useState<'breakdown' | 'delay'>('breakdown');
@@ -132,6 +134,8 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
             onClick={onViewProfile}
             className="min-h-10 flex-1 rounded-lg bg-primary px-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 md:text-sm"
           >{t("Otvori puni profil")}</button>
+          {onReplay && vehicle.zetId && <button type="button" onClick={onReplay}
+            className="min-h-10 flex-1 rounded-lg border border-slate-300 px-2 text-xs font-semibold md:text-sm">{t("Reprodukcija vožnje")}</button>}
           </div>
           {message && <p role="status" className="text-sm text-slate-700">{message}</p>}
         </div>
