@@ -81,21 +81,22 @@ export default function SettingsDialog({ onClose, darkMode, onThemeToggle, appea
               </button>
               <button type="button" aria-pressed={appearance.design === 'minimal'} disabled={!appearance.unlocked && !appearance.review} onClick={() => appearance.selectDesign('minimal')} className="transit-design-card">
                 <DesignSample minimal /><span>{t("Novi dizajn")}{appearance.design === 'minimal' ? <Check size={17} aria-hidden="true" /> : !appearance.unlocked && <LockKeyhole size={15} aria-hidden="true" />}</span>
-                <small>{appearance.unlocked ? t("Otključano") : "1,99 €"}</small>
+                <small>{appearance.free ? t("Besplatno zasad") : appearance.unlocked ? t("Otključano") : "5,99 €"}</small>
               </button>
             </div>
+            {appearance.free && <p role="note" className="mt-3 text-sm text-slate-600">{t("Transitly Plus je trenutačno besplatan. Nakon nekog vremena bit će dostupan uz jednokratnu kupnju od 5,99 €.")}</p>}
             {purchaseReturn === 'complete' && <p role="status" className="mt-3 text-sm text-slate-600">{appearance.unlocked ? t("Pristup je otključan. Možeš odabrati novi dizajn.") : appearance.checkoutStatus === 'expired' || appearance.checkoutStatus === 'failed' ? t("Plaćanje nije dovršeno. Pokušaj ponovno.") : t("Plaćanje se obrađuje.")}</p>}
             {purchaseReturn === 'cancelled' && !appearance.unlocked && <p role="status" className="mt-3 text-sm text-slate-600">{t("Plaćanje nije dovršeno. Pokušaj ponovno.")}</p>}
             {!appearance.unlocked && <div className="transit-design-offer">
               <div><h3>Transitly Plus</h3><p>{t("Novi dizajn, moja ploča polazaka, točnost linija i reprodukcija vožnje.")} {t("Jednokratno plaćanje, bez mjesečne obnove.")}</p></div>
-              <strong>1,99 €</strong>
+              <strong>5,99 €</strong>
               {appearance.review ? <>
-                <button type="button" className="transit-purchase" disabled>{t("Kupi za 1,99 €")}</button>
+                <button type="button" className="transit-purchase" disabled>{t("Kupi za 5,99 €")}</button>
                 <p className="col-span-2 text-sm text-slate-600">{t("Ovo je pregled. Kupnja još nije aktivna; isprobaj oba izgleda iznad.")}</p>
               </> :
                 isNativeApp() ? <p className="col-span-2 text-sm text-slate-600">{t("Kupnja je dostupna na web-stranici Transitlyja.")}</p> :
                 <button type="button" disabled={busy || !appearance.checkoutEnabled || (!user && !onRequireLogin)} onClick={() => void purchase()} className="transit-purchase">
-                  {busy ? t("Učitavam…") : !appearance.checkoutEnabled ? t("Kupnja trenutačno nije dostupna") : user ? t("Kupi za 1,99 €") : t("Prijavi se za kupnju")}
+                  {busy ? t("Učitavam…") : !appearance.checkoutEnabled ? t("Kupnja trenutačno nije dostupna") : user ? t("Kupi za 5,99 €") : t("Prijavi se za kupnju")}
                 </button>}
               {!isNativeApp() && (appearance.checkoutEnabled || appearance.review) && <p className="col-span-2 text-sm text-slate-600">{t("Google Pay dostupan je na podržanim uređajima.")}</p>}
               {error && <p role="alert" className="col-span-2 text-sm text-red-700">{t("Kupnju nije moguće pokrenuti. Pokušajte kasnije.")}</p>}

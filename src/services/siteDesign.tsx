@@ -4,12 +4,13 @@ import { API_ROOT, isNativeApp } from './platform';
 
 export type SiteDesign = 'classic' | 'minimal';
 type CheckoutStatus = 'creating' | 'open' | 'processing' | 'expired' | 'failed' | 'paid' | null;
-type DesignAccess = { unlocked: boolean; checkoutEnabled: boolean; checkoutStatus: CheckoutStatus };
+// free: Plus je privremeno besplatan svima (i bez prijave)
+type DesignAccess = { unlocked: boolean; free?: boolean; checkoutEnabled: boolean; checkoutStatus: CheckoutStatus };
 const standardAccess: DesignAccess = { unlocked: false, checkoutEnabled: false, checkoutStatus: null };
 const review = import.meta.env.MODE === 'review';
 
-function key(userId: string) {
-  return `transitly-design:${userId}`;
+function key(userId: string | null) {
+  return `transitly-design:${userId ?? 'guest'}`;
 }
 
 function useDesignState() {
@@ -34,9 +35,7 @@ function useDesignState() {
     setAccess(standardAccess);
     setCheckedUser(null);
     setChosen('classic');
-    if (id) {
-      try { setChosen(localStorage.getItem(key(id)) === 'minimal' ? 'minimal' : 'classic'); } catch { /* storage unavailable */ }
-    }
+    try { setChosen(localStorage.getItem(key(id)) === 'minimal' ? 'minimal' : 'classic'); } catch { /* storage unavailable */ }
     const returning = new URLSearchParams(location.search).get('design-purchase') === 'complete';
     let interval: number | undefined;
     let refreshing = false;
@@ -71,7 +70,7 @@ function useDesignState() {
     };
   }, [user?.id, loading]);
 
-  const unlocked = !!user && checkedUser === user.id && access.unlocked;
+  const unlocked = checkedUser === (user?.id ?? null) && access.unlocked && (!!user || !!access.free);
   const design: SiteDesign = preview || (unlocked && chosen === 'minimal') ? 'minimal' : 'classic';
 
   useEffect(() => {
@@ -88,12 +87,10 @@ function useDesignState() {
     }
     setPreview(false);
     setChosen(next);
-    if (user) {
-      try { localStorage.setItem(key(user.id), next); } catch { /* selection applies for this visit */ }
-    }
+    try { localStorage.setItem(key(user?.id ?? null), next); } catch { /* selection applies for this visit */ }
   }
 
-  return { design, unlocked, checkoutEnabled: access.checkoutEnabled, checkoutStatus: access.checkoutStatus, review, selectDesign };
+  return { design, unlocked, free: !!access.free, checkoutEnabled: access.checkoutEnabled, checkoutStatus: access.checkoutStatus, review, selectDesign };
 }
 
 const SiteDesignContext = createContext<ReturnType<typeof useDesignState> | null>(null);

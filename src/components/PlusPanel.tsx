@@ -185,8 +185,8 @@ function Replay({ initialZetId, minimal }: { initialZetId: string; minimal: bool
   </div>;
 }
 
-export default function PlusPanel({ onClose, unlocked, cityId, favoriteStops, initialZetId = '', minimal, onUnlock }: {
-  onClose: () => void; unlocked: boolean; cityId: string; favoriteStops: Stop[]; initialZetId?: string; minimal: boolean; onUnlock: () => void;
+export default function PlusPanel({ onClose, unlocked, free = false, cityId, favoriteStops, initialZetId = '', minimal, onUnlock }: {
+  onClose: () => void; unlocked: boolean; free?: boolean; cityId: string; favoriteStops: Stop[]; initialZetId?: string; minimal: boolean; onUnlock: () => void;
 }) {
   const [tab, setTab] = useState<Tab>(initialZetId ? 'replay' : 'board');
   const tabs: [Tab, string][] = [['board', t("Moja ploča")], ['punctuality', t("Točnost linija")], ['replay', t("Reprodukcija vožnje")]];
@@ -202,12 +202,13 @@ export default function PlusPanel({ onClose, unlocked, cityId, favoriteStops, in
             className={`min-h-12 shrink-0 px-4 text-sm font-bold ${tab === value ? 'border-b-2 border-slate-800 text-slate-900' : 'text-slate-600'}`}>{label}</button>)}
         </div>
         <div className="flex-1 overflow-y-auto p-4">
+          {free && <p role="note" className="mb-4 border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">{t("Transitly Plus je trenutačno besplatan. Nakon nekog vremena bit će dostupan uz jednokratnu kupnju od 5,99 €.")}</p>}
           {tab === 'board' && <DepartureBoard cityId={cityId} stops={favoriteStops} />}
           {tab === 'punctuality' && <Punctuality />}
           {tab === 'replay' && <Replay initialZetId={initialZetId} minimal={minimal} />}
         </div>
       </> : <div className="flex-1 overflow-y-auto p-4">
-        <p className="mb-4 text-sm text-slate-700">{t("Jednokratna kupnja od 1,99 € trajno otključava na tvom računu:")}</p>
+        <p className="mb-4 text-sm text-slate-700">{t("Jednokratna kupnja od 5,99 € trajno otključava na tvom računu:")}</p>
         <ul className="mb-5 divide-y divide-slate-200 border border-slate-300">
           {[[t("Moja ploča"), t("Polasci sa svih omiljenih stanica na jednom zaslonu, osvježeni svakih 30 sekundi.")],
             [t("Točnost linija"), t("Koliko svaka linija kasni danas i ovaj tjedan, te koje su najtočnije, a koje najviše kasne.")],
@@ -215,7 +216,7 @@ export default function PlusPanel({ onClose, unlocked, cityId, favoriteStops, in
             [t("Novi dizajn"), t("Minimalistički izgled Transitlyja.")]].map(([title, text]) =>
             <li key={title} className="px-3 py-3"><p className="text-sm font-bold">{title}</p><p className="text-sm text-slate-600">{text}</p></li>)}
         </ul>
-        <button type="button" onClick={onUnlock} className="min-h-12 w-full bg-slate-800 px-4 text-sm font-bold text-white">{t("Otključaj za 1,99 €")}</button>
+        <button type="button" onClick={onUnlock} className="min-h-12 w-full bg-slate-800 px-4 text-sm font-bold text-white">{t("Otključaj za 5,99 €")}</button>
       </div>}
     </div>
   );

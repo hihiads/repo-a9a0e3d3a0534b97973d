@@ -39,6 +39,7 @@ import { sendOpsAlert } from './services/email.js';
 import { alertRareVehicleFollowers } from './services/rareVehicleAlerts.js';
 import { createVehicleHistory, historyDates, readVehicleHistory, recordVehicleHistory } from './services/vehicleHistory.js';
 import { createPlusRecorder, validDay, validZetId } from './services/plusData.js';
+import { plusFree } from './services/designPayments.js';
 import { readAnnouncement } from './services/siteAnnouncement.js';
 import { startAnnouncementWorker } from './services/announcements.js';
 import secondLookRoutes from './routes/secondlook.js';
@@ -1052,19 +1053,23 @@ const reportLimit = {
 };
 // Transitly Plus: otključava se jednokratnom kupnjom (designPayments.js) na potvrđenom računu
 async function requirePlus(req, res, next) {
+  res.set('Cache-Control', 'no-store');
+  if (plusFree()) return next();
   try {
     const user = await User.findById(req.session.userId).select('emailVerified +premiumDesignPurchasedAt').lean();
     if (!user?.emailVerified || !user.premiumDesignPurchasedAt) return res.status(403).json({ error: 'Transitly Plus nije otključan.' });
-    res.set('Cache-Control', 'no-store');
     next();
   } catch (error) { next(error); }
 }
 
-app.get('/api/plus/punctuality', useAuthSession, requireAuth, requirePlus, asyncRoute(async (req, res) => {
+// Dok je Plus besplatan, rute ne traže prijavu
+const plusAccess = [useAuthSession, (req, res, next) => plusFree() ? next() : requireAuth(req, res, next), requirePlus];
+
+app.get('/api/plus/punctuality', ...plusAccess, asyncRoute(async (req, res) => {
   res.json(await plusData.readPunctuality());
 }));
 
-app.get('/api/plus/track/:zetId', useAuthSession, requireAuth, requirePlus, asyncRoute(async (req, res) => {
+app.get('/api/plus/track/:zetId', ...plusAccess, asyncRoute(async (req, res) => {
   const { zetId } = req.params;
   const day = String(req.query.day ?? '');
   if (!validZetId(zetId) || !validDay(day)) return res.status(400).json({ error: 'Neispravan ZET ID ili datum.' });

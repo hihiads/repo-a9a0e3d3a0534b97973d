@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import Stripe from 'stripe';
 import { createDesignPaymentHandlers, isPaidDesignPurchase } from './designPayments.js';
 
+// Ovi testovi provjeravaju plaćeni način; besplatni ima svoj test na kraju
+process.env.PLUS_FREE = 'false';
+
 const accountId = '507f1f77bcf86cd799439011';
 const priceId = 'price_test_design';
 const now = 1766120000000;
@@ -12,7 +15,7 @@ const webhookSdk = new Stripe('sk_test_local_only').webhooks;
 function fixtureSession(attempt, overrides = {}) {
   return {
     id: 'cs_test_design', mode: 'payment', status: 'open', payment_status: 'unpaid',
-    currency: 'eur', amount_total: 199, livemode: false, client_reference_id: accountId,
+    currency: 'eur', amount_total: 599, livemode: false, client_reference_id: accountId,
     metadata: { product: 'transitly-minimal-design', accountId, attemptId: attempt.id },
     line_items: { data: [{ quantity: 1, price: { id: priceId } }], has_more: false },
     url: 'https://checkout.stripe.com/c/pay/cs_test_design', ...overrides
@@ -54,7 +57,7 @@ function harness({ interrupted = false, beforeStore = null } = {}) {
     }
   };
   const stripe = {
-    prices: { async retrieve() { return { id: priceId, active: true, type: 'one_time', currency: 'eur', unit_amount: 199, livemode: false }; } },
+    prices: { async retrieve() { return { id: priceId, active: true, type: 'one_time', currency: 'eur', unit_amount: 599, livemode: false }; } },
     checkout: { sessions: {
       async retrieve(id) { return structuredClone(sessions.get(id)); },
       async create(params, options) {
@@ -187,7 +190,7 @@ test('MongoDB persists the reserved attempt and exactly one entitlement', { skip
     const sessions = new Map();
     const requests = new Map();
     const stripe = {
-      prices: { async retrieve() { return { id: priceId, active: true, type: 'one_time', currency: 'eur', unit_amount: 199, livemode: false }; } },
+      prices: { async retrieve() { return { id: priceId, active: true, type: 'one_time', currency: 'eur', unit_amount: 599, livemode: false }; } },
       checkout: { sessions: {
         async retrieve(id) { return structuredClone(sessions.get(id)); },
         async create(params, options) {
@@ -224,4 +227,17 @@ test('MongoDB persists the reserved attempt and exactly one entitlement', { skip
     await mongoose.connection.dropDatabase();
     await mongoose.disconnect();
   }
+});
+
+test('while Plus is free everyone is unlocked and no checkout can start', async () => {
+  process.env.PLUS_FREE = '';
+  try {
+    const handlers = createDesignPaymentHandlers({ getConfig: () => { throw new Error('Stripe must not be used'); }, users: {}, authEnabled: () => true });
+    const access = response();
+    await handlers.designAccess({ session: {}, get: () => undefined, query: {} }, access);
+    assert.deepEqual(access.body, { unlocked: true, free: true, checkoutEnabled: false, checkoutStatus: null });
+    const purchase = response();
+    await handlers.createDesignCheckout({ session: { userId: accountId }, get: () => 'http://localhost:4328' }, purchase);
+    assert.equal(purchase.code, 503);
+  } finally { process.env.PLUS_FREE = 'false'; }
 });

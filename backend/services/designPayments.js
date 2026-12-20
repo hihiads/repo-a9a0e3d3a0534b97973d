@@ -5,7 +5,9 @@ import User from '../models/User.js';
 import { isNativeAppOrigin } from '../config/origins.js';
 import { isAuthenticationEnabled } from '../config/runtimeSettings.js';
 
-const amount = 199;
+const amount = 599;
+// Plus (i novi dizajn) besplatni su svima dok se na poslužitelju ne postavi PLUS_FREE=false
+export const plusFree = () => process.env.PLUS_FREE !== 'false';
 const product = 'transitly-minimal-design';
 const retryWindow = 23 * 60 * 60 * 1000;
 const expand = ['line_items', 'payment_intent'];
@@ -119,6 +121,7 @@ export function createDesignPaymentHandlers({ getConfig = paymentConfiguration, 
   }
 
   async function designAccess(req, res) {
+    if (plusFree()) return res.json({ unlocked: true, free: true, checkoutEnabled: false, checkoutStatus: null });
     const config = getConfig();
     const checkoutEnabled = Boolean(config && authEnabled() && !isNativeAppOrigin(req.get('origin')));
     if (!req.session?.userId) return res.json({ unlocked: false, checkoutEnabled, checkoutStatus: null });
@@ -132,6 +135,7 @@ export function createDesignPaymentHandlers({ getConfig = paymentConfiguration, 
   }
 
   async function createDesignCheckout(req, res) {
+    if (plusFree()) return res.status(503).json({ error: 'Transitly Plus je trenutačno besplatan.' });
     const config = getConfig();
     if (!config || !authEnabled() || isNativeAppOrigin(req.get('origin'))) {
       return res.status(503).json({ error: 'Kupnja trenutačno nije dostupna' });

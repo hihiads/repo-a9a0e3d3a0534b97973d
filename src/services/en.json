@@ -893,7 +893,7 @@
   "Jednokratno plaćanje, bez mjesečne obnove.": "One-time payment, no monthly renewal.",
   "Ovo je pregled. Kupnja još nije aktivna; isprobaj oba izgleda iznad.": "This is a preview. Purchasing is not active yet; try both designs above.",
   "Kupnja je dostupna na web-stranici Transitlyja.": "Purchasing is available on the Transitly website.",
-  "Kupi za 1,99 €": "Buy for €1.99",
+  "Kupi za 5,99 €": "Buy for €5.99",
   "Kupnja trenutačno nije dostupna": "Purchasing is currently unavailable",
   "Prijavi se za kupnju": "Sign in to purchase",
   "Kupnju nije moguće pokrenuti. Pokušajte kasnije.": "Could not start checkout. Try again later.",
@@ -919,11 +919,13 @@
   "Moja ploča": "My board",
   "Točnost linija": "Line punctuality",
   "Reprodukcija vožnje": "Trip replay",
-  "Jednokratna kupnja od 1,99 € trajno otključava na tvom računu:": "A one-time €1.99 purchase permanently unlocks on your account:",
+  "Jednokratna kupnja od 5,99 € trajno otključava na tvom računu:": "A one-time €5.99 purchase permanently unlocks on your account:",
   "Polasci sa svih omiljenih stanica na jednom zaslonu, osvježeni svakih 30 sekundi.": "Departures from all your favourite stops on one screen, refreshed every 30 seconds.",
   "Koliko svaka linija kasni danas i ovaj tjedan, te koje su najtočnije, a koje najviše kasne.": "How late each line runs today and this week, and which lines are the most and least punctual.",
   "Kojim je putem vozilo išlo kroz dan, korak po korak na karti, zadnja 3 dana.": "Where a vehicle went during the day, step by step on the map, for the last 3 days.",
   "Minimalistički izgled Transitlyja.": "Transitly's minimal look.",
-  "Otključaj za 1,99 €": "Unlock for €1.99",
-  "Novi dizajn, moja ploča polazaka, točnost linija i reprodukcija vožnje.": "New design, my departure board, line punctuality and trip replay."
+  "Otključaj za 5,99 €": "Unlock for €5.99",
+  "Novi dizajn, moja ploča polazaka, točnost linija i reprodukcija vožnje.": "New design, my departure board, line punctuality and trip replay.",
+  "Transitly Plus je trenutačno besplatan. Nakon nekog vremena bit će dostupan uz jednokratnu kupnju od 5,99 €.": "Transitly Plus is free for now. Later it will be available with a one-time €5.99 purchase.",
+  "Besplatno zasad": "Free for now"
 }

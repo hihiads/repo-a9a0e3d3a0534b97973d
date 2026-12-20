@@ -421,7 +421,7 @@
   "Jednokratno plaćanje, bez mjesečne obnove.": "Jednorázová platba bez měsíčního obnovení.",
   "Ovo je pregled. Kupnja još nije aktivna; isprobaj oba izgleda iznad.": "Toto je náhled. Nákup ještě není aktivní; vyzkoušejte oba vzhledy výše.",
   "Kupnja je dostupna na web-stranici Transitlyja.": "Nákup je dostupný na webu Transitly.",
-  "Kupi za 1,99 €": "Koupit za 1,99 €",
+  "Kupi za 5,99 €": "Koupit za 5,99 €",
   "Kupnja trenutačno nije dostupna": "Nákup momentálně není dostupný",
   "Prijavi se za kupnju": "Přihlásit se k nákupu",
   "Kupnju nije moguće pokrenuti. Pokušajte kasnije.": "Nákup se nepodařilo zahájit. Zkuste to později.",
@@ -447,12 +447,14 @@
   "Moja ploča": "Moje tabule",
   "Točnost linija": "Přesnost linek",
   "Reprodukcija vožnje": "Přehrání jízdy",
-  "Jednokratna kupnja od 1,99 € trajno otključava na tvom računu:": "Jednorázový nákup za 1,99 € natrvalo odemkne na tvém účtu:",
+  "Jednokratna kupnja od 5,99 € trajno otključava na tvom računu:": "Jednorázový nákup za 5,99 € natrvalo odemkne na tvém účtu:",
   "Polasci sa svih omiljenih stanica na jednom zaslonu, osvježeni svakih 30 sekundi.": "Odjezdy ze všech oblíbených zastávek na jedné obrazovce, obnovované každých 30 sekund.",
   "Koliko svaka linija kasni danas i ovaj tjedan, te koje su najtočnije, a koje najviše kasne.": "Jak moc se každá linka zpožďuje dnes a tento týden a které jsou nejpřesnější a nejméně přesné.",
   "Kojim je putem vozilo išlo kroz dan, korak po korak na karti, zadnja 3 dana.": "Kudy vozidlo během dne jelo, krok za krokem na mapě, za poslední 3 dny.",
   "Minimalistički izgled Transitlyja.": "Minimalistický vzhled Transitly.",
-  "Otključaj za 1,99 €": "Odemknout za 1,99 €",
+  "Otključaj za 5,99 €": "Odemknout za 5,99 €",
   "Novi dizajn, moja ploča polazaka, točnost linija i reprodukcija vožnje.": "Nový design, moje tabule odjezdů, přesnost linek a přehrání jízdy.",
-  "Dan": "Den"
+  "Dan": "Den",
+  "Transitly Plus je trenutačno besplatan. Nakon nekog vremena bit će dostupan uz jednokratnu kupnju od 5,99 €.": "Transitly Plus je zatím zdarma. Později bude dostupný za jednorázový nákup 5,99 €.",
+  "Besplatno zasad": "Zatím zdarma"
 }

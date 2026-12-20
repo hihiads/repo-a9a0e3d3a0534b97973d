@@ -624,7 +624,7 @@ function App() {
         onThemeToggle={() => setDarkMode(enabled => !enabled)} appearance={appearance} mapSettings={mapSettings}
         onRequireLogin={authReady && (authStatus.loginEnabled || authStatus.registrationEnabled) ? () => { setShowSettings(false); setShowAuthModal(true); } : undefined} />}
       {showNotifications && <NotificationsPanel onClose={() => setShowNotifications(false)} />}
-      {plus && <Suspense fallback={null}><PlusPanel key={plus.zetId} onClose={() => setPlus(null)} unlocked={appearance.unlocked} cityId={selectedCity.id}
+      {plus && <Suspense fallback={null}><PlusPanel key={plus.zetId} onClose={() => setPlus(null)} unlocked={appearance.unlocked} free={appearance.free} cityId={selectedCity.id}
         favoriteStops={favorites.stops} initialZetId={plus.zetId} minimal={appearance.design === 'minimal'}
         onUnlock={() => { setPlus(null); setShowSettings(true); }} /></Suspense>}
 

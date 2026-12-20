@@ -206,7 +206,7 @@ Nakon deploya, pratite:
 
 ## Stripe Checkout – dodatni dizajn
 
-Dodatni dizajn trajno se otključava na potvrđenom Transitly računu nakon uspješnog jednokratnog plaćanja od 1,99 EUR. U Stripeu izradite proizvod s jednokratnom cijenom od 199 centi (EUR) i aktivirajte kartice te Google Pay u postavkama načina plaćanja. Stripe prikazuje Google Pay kada ga kupčev uređaj podržava.
+Dodatni dizajn trajno se otključava na potvrđenom Transitly računu nakon uspješnog jednokratnog plaćanja od 5,99 EUR. U Stripeu izradite proizvod s jednokratnom cijenom od 599 centi (EUR) i aktivirajte kartice te Google Pay u postavkama načina plaćanja. Stripe prikazuje Google Pay kada ga kupčev uređaj podržava.
 
 Postavite serverske varijable u odgovarajućem okruženju:
 
@@ -216,6 +216,8 @@ STRIPE_DESIGN_PRICE_ID=
 STRIPE_WEBHOOK_SECRET=
 APP_BASE_URL=https://transitly.eu
 ```
+
+Dok varijabla `PLUS_FREE` nije postavljena na `false`, Transitly Plus i novi dizajn besplatni su svima (i bez prijave), a kupnja je isključena. Kad naplata bude spremna, postavite `PLUS_FREE=false` uz Stripe varijable.
 
 Ista kupnja otključava i Transitly Plus (moja ploča polazaka, točnost linija, reprodukcija vožnje). Podaci za Plus bilježe se jednom u minuti u kolekcije `plus_line_punctuality` (7 dana) i `plus_vehicle_tracks` (3 dana), a rute `/api/plus/*` traže prijavu i kupnju.
 
