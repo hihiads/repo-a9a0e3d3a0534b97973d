@@ -35,6 +35,7 @@ import User from './models/User.js';
 import { auditDashboard, cleanText, dashboardCollection, feedbackCollection, listBulletins, markRareVehicles, readDashboardSettings, saveDashboardSettings } from './services/dashboard.js';
 import { createSiteClosedGate } from './middleware/siteClosed.js';
 import { startOutageWatch } from './services/outageWatch.js';
+import { sendOpsAlert } from './services/email.js';
 import { alertRareVehicleFollowers } from './services/rareVehicleAlerts.js';
 import { createVehicleHistory, historyDates, readVehicleHistory, recordVehicleHistory } from './services/vehicleHistory.js';
 import { readAnnouncement } from './services/siteAnnouncement.js';
@@ -669,6 +670,17 @@ if (process.env.MONGODB_URI) {
   }).then(check => setInterval(() => void check().catch(error => console.error('[Prekid]', error.name)), 60_000))
     .catch(error => console.error('[Prekid start]', error.name));
 }
+
+// Svaka 2 h: ako ZET ili HŽPP vozni red nije učitan (stanice i polasci prazni), javi mailom; inače ništa
+setInterval(() => {
+  const failed = [!gtfsLoaded && `ZET (${gtfsLoadError ?? 'nije učitan'})`, !hzppLoaded && 'HŽPP'].filter(Boolean);
+  if (!failed.length) return;
+  sendOpsAlert('Transitly: učitavanje voznog reda nije uspjelo',
+    `Na produkciji nisu učitane stanice ni vozni red: ${failed.join(', ')}.\nProvjera: ${new Date().toISOString()}`,
+    'dinmulajusufovic@gmail.com')
+    .then(sent => sent || console.error('[Load alert] SMTP nije postavljen, mail nije poslan'))
+    .catch(error => console.error('[Load alert]', error.name));
+}, 2 * 60 * 60 * 1000).unref();
 
 // Dohvati GTFS-Realtime vozila
 // Kratak prekid ZET feeda (timeout, odbijen zahtjev) ne briše vozila s karte: do 60 s vrijede zadnji dobri podaci

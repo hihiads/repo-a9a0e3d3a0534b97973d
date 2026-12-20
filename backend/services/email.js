@@ -108,12 +108,12 @@ export const sendParentalConsentEmail = (to, token, language) => send(
     'Vaše dítě (13–15 let) si chce založit účet Transitly. Účet se otevře až po souhlasu rodiče nebo zákonného zástupce.')
 );
 
-// Obavijest o prekidu usluge: šalje se s SMTP_FROM (no-reply) na OPS_ALERT_EMAIL
-export async function sendOpsAlert(subject, text) {
+// Obavijest o prekidu usluge: šalje se s SMTP_FROM (no-reply) na OPS_ALERT_EMAIL ili zadani `to`
+export async function sendOpsAlert(subject, text, to = process.env.OPS_ALERT_EMAIL || 'tranistly.zagreb@gmail.com') {
   if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS || !process.env.SMTP_FROM) return false;
   await transporter({ connectionTimeout: 5000, greetingTimeout: 5000, socketTimeout: 8000 }).sendMail({
     from: process.env.SMTP_FROM,
-    to: process.env.OPS_ALERT_EMAIL || 'tranistly.zagreb@gmail.com',
+    to,
     subject,
     text
   });
