@@ -4,7 +4,10 @@ import { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import MapView from './components/MapView';
 import SiteAnnouncement from './components/SiteAnnouncement';
 import Header from './components/Header';
-import LanguageSelect from './components/LanguageSelect';
+import MinimalHeader from './components/MinimalHeader';
+import SettingsDialog, { SettingsEntry } from './components/SettingsDialog';
+import MenuHelp from './components/MenuHelp';
+import { useSiteDesign } from './services/siteDesign';
 import FilterPanel from './components/FilterPanel';
 import VehicleSearch from './components/VehicleSearch';
 import VehicleCard from './components/VehicleCard';
@@ -22,9 +25,8 @@ import { getDevicePosition } from './services/deviceLocation';
 import { API_ROOT, isNativeApp } from './services/platform';
 import NativeTabBar, { type NativeTab } from './components/NativeTabBar';
 import DeleteAccountDialog from './components/DeleteAccountDialog';
-import { LocateFixed, Search as SearchIcon } from 'lucide-react';
+import { Bell, CalendarDays, ChevronRight, History, LocateFixed, MapPin, Search as SearchIcon } from 'lucide-react';
 import { alertsAllowed, showAlert } from './services/alerts';
-import InstallAppButton from './components/InstallAppButton';
 import InstallAppPrompt from './components/InstallAppPrompt';
 import TransitLoadingAnimation from './components/TransitLoadingAnimation';
 import { reportActivity } from './services/activity';
@@ -56,6 +58,8 @@ function App() {
   const [showSchedule, setShowSchedule] = useState<false | 'stop' | 'menu'>(false);
   const [showVehicleSearch, setShowVehicleSearch] = useState(false);
   const [showMapMenu, setShowMapMenu] = useState(false);
+  const [showSettings, setShowSettings] = useState(() => new URLSearchParams(location.search).has('design-purchase'));
+  const appearance = useSiteDesign();
   const [showNotifications, setShowNotifications] = useState(false);
   const [darkMode, setDarkMode] = useState(() => readTheme() === 'dark');
   const [loading, setLoading] = useState(true);
@@ -179,7 +183,11 @@ function App() {
     }
 
     // Zagreb i Prag imaju tisuće stanica: prikazuju se tek na zahtjev
-    setShowStops(selectedCity.id !== 'zagreb' && !isPrague);
+    const defaultStops = selectedCity.id !== 'zagreb' && !isPrague;
+    try {
+      const preference = localStorage.getItem('transit-show-stops:' + selectedCity.id);
+      setShowStops(preference === null ? defaultStops : preference === '1');
+    } catch { setShowStops(defaultStops); }
 
     // Učitaj vozila
     setTransitDataLoading(true);
@@ -488,38 +496,51 @@ function App() {
           setMapZoom(16);
           setSelectedVehicle(vehicle);
         }} />);
-  const settingsContent = (<>
-          <LanguageSelect />
-          <button type="button" onClick={() => { setShowMapMenu(false); setShowSchedule('menu'); }} className="mb-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-semibold text-slate-800 shadow-sm">{t("Vozni red")}</button>
-          <button type="button" onClick={() => { setShowMapMenu(false); setShowNotifications(true); }} className="mb-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-semibold text-slate-800 shadow-sm">{t("Obavijesti")}</button>
-          <a href={isPrague ? '/praha/vehicle-history' : '/vehicle-history'} className="mb-2 flex min-h-11 items-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 shadow-sm">{t("Povijest vozila")}</a>
-          <button type="button" aria-pressed={darkMode} onClick={() => setDarkMode(enabled => !enabled)} className="mb-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-semibold text-slate-800 shadow-sm">{darkMode ? t("Svijetli način rada") : t("Tamni način rada")}</button>
-          <VehicleIconPicker value={vehicleIconStyle} onChange={setVehicleIconStyle} />
-          <details className="mb-2 rounded-xl border border-slate-200 bg-white p-2">
-            <summary className="cursor-pointer rounded-lg px-2 py-2 text-sm font-semibold">{t("Postavke karte")}</summary>
-            <div className="grid grid-cols-1 gap-2 pt-2" onClickCapture={event => reportActivity(event.nativeEvent)}>
-            <button onClick={() => { findMyLocation(); setShowMapMenu(false); }} disabled={locating} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-semibold text-slate-800 shadow-sm disabled:opacity-60">{locating ? t("Tražim lokaciju…") : t("Moja lokacija")}</button>
-            <button onClick={() => { findNearestStop(); setShowMapMenu(false); }} disabled={locating} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-semibold text-slate-800 shadow-sm disabled:opacity-60">{locating ? t("Tražim…") : t("Moja najbliža stanica")}</button>
-            <button onClick={() => setShowStops(!showStops)} aria-pressed={showStops} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-semibold text-slate-800 shadow-sm">{showStops ? t("✓ Sakrij stanice") : t("Prikaži stanice")}</button>
-            <button onClick={() => { const next = !showSelectedRoute; setShowSelectedRoute(next); localStorage.setItem('transit-show-selected-route', next ? '1' : '0'); }} aria-pressed={showSelectedRoute} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-semibold text-slate-800 shadow-sm">{showSelectedRoute ? t("✓ Isključi trasu odabrane linije") : t("Prikaži trasu odabrane linije")}</button>
-            </div>
-          </details>
-          {locationMessage && <p className="mt-3 rounded-xl bg-white p-3 text-sm text-slate-700" role="status">{locationMessage}</p>}
-          {selectedCity.status === 'unavailable' && <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t("Podaci za") + " "}{selectedCity.name}{" " + t("još nisu dostupni.")}</p>}
-          <div className="mt-3 border-t border-slate-200 pt-2"><InstallAppButton /></div>
-          <nav aria-label={t("Pomoć")} className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200 pt-2 text-sm font-semibold">
-            <a className="rounded-lg px-2 py-2 hover:bg-white" href="/status">{t("Stanje usluga")}</a>
-            <a className="rounded-lg px-2 py-2 hover:bg-white" href="/feedback">{t("Prijavi grešku")}</a>
-          </nav>
-          <nav aria-label={t("Pravne informacije")} className="mt-2 grid grid-cols-2 gap-2 px-2 text-xs text-slate-600">
-            <a href="/privacy">{t("Politika privatnosti")}</a>
-            <a href="/terms">{t("Uvjeti korištenja")}</a>
-            <a href="/cookies">{t("Politika kolačića")}</a>
-            <a href="/about/">{t("O Transitlyju")}</a>
-            <a href="mailto:info@transitly.eu">{t("Kontakt")}</a>
-          </nav>
-        </>);
-  const mapArea = (selectedCity.status === 'active' ? <MapView vehicles={filteredVehicles} stops={showStops ? stops : []} shapes={shapes} center={mapCenter} zoom={mapZoom} userLocation={userLocation} showStops={showStops} selectedRouteIds={showSelectedRoute ? selectedRouteIds : []} routeStops={showSelectedRoute ? tripStops : []} darkMode={darkMode} vehicleIconStyle={vehicleIconStyle} selectedStop={selectedStop} selectedVehicleId={selectedVehicle?.id ?? null} onVehicleClick={setSelectedVehicle} onStopClick={(stop) => { setNearestDistance(null); setSelectedStop(stop); }} /> : <div className="flex h-full w-full items-center justify-center bg-gray-100"><div className="max-w-md p-8 text-center"><div className="mb-2 text-2xl font-bold text-gray-800">{selectedCity.name}</div><div className="mb-4 text-gray-600">{t("Podaci uživo trenutno nisu dostupni za ovaj grad.")}</div><div className="text-sm text-gray-500">{t("Uskoro ćemo dodati podršku za više gradova.")}</div></div></div>);
+  const openSettings = () => { setShowMapMenu(false); setShowSettings(true); };
+  const menuContent = (
+    <nav aria-label={t("Izbornik")} className="grid gap-1">
+      <SettingsEntry onClick={openSettings} />
+      <button type="button" className="transit-menu-row" onClick={() => { setShowMapMenu(false); setShowNotifications(true); }}>
+        <Bell size={19} aria-hidden="true" /><span>{t("Obavijesti")}</span><ChevronRight size={17} aria-hidden="true" />
+      </button>
+      <MenuHelp />
+    </nav>
+  );
+  const mapSettings = (
+    <section aria-label={t("Postavke karte")} className="grid gap-3">
+      <VehicleIconPicker value={vehicleIconStyle} onChange={setVehicleIconStyle} />
+      <button type="button" aria-pressed={showStops} onClick={() => {
+        const next = !showStops;
+        setShowStops(next);
+        try { localStorage.setItem('transit-show-stops:' + selectedCity.id, next ? '1' : '0'); } catch { /* preference applies this visit */ }
+      }} className="transit-setting-row">
+        <MapPin size={18} aria-hidden="true" /><span>{t("Prikaži stanice")}</span><span className="transit-switch" aria-hidden="true" />
+      </button>
+      <button type="button" aria-pressed={showSelectedRoute} onClick={() => {
+        const next = !showSelectedRoute;
+        setShowSelectedRoute(next);
+        try { localStorage.setItem('transit-show-selected-route', next ? '1' : '0'); } catch { /* preference applies this visit */ }
+      }} className="transit-setting-row">
+        <span>{t("Prikaži trasu odabrane linije")}</span><span className="transit-switch" aria-hidden="true" />
+      </button>
+    </section>
+  );
+  const scheduleAction = (
+    <button type="button" onClick={() => setShowSchedule('menu')} className="transit-map-action-primary">
+      <CalendarDays size={18} aria-hidden="true" />{t("Vozni red")}
+    </button>
+  );
+  const historyAction = (
+    <a href={isPrague ? '/praha/vehicle-history' : '/vehicle-history'}><History size={18} aria-hidden="true" />{t("Povijest vozila")}</a>
+  );
+  const locateActions = (
+    <>
+      <button type="button" onClick={findMyLocation} disabled={locating} aria-label={t("Moja lokacija")} title={t("Moja lokacija")}><LocateFixed size={21} aria-hidden="true" /></button>
+      <button type="button" onClick={findNearestStop} disabled={locating} aria-label={t("Moja najbliža stanica")} title={t("Moja najbliža stanica")}><MapPin size={21} aria-hidden="true" /></button>
+    </>
+  );
+  const SiteHeader = appearance.design === 'minimal' ? MinimalHeader : Header;
+  const mapArea = (selectedCity.status === 'active' ? <MapView vehicles={filteredVehicles} stops={showStops ? stops : []} shapes={shapes} center={mapCenter} zoom={mapZoom} userLocation={userLocation} showStops={showStops} selectedRouteIds={showSelectedRoute ? selectedRouteIds : []} routeStops={showSelectedRoute ? tripStops : []} darkMode={darkMode} minimalDesign={appearance.design === 'minimal'} vehicleIconStyle={vehicleIconStyle} selectedStop={selectedStop} selectedVehicleId={selectedVehicle?.id ?? null} onVehicleClick={setSelectedVehicle} onStopClick={(stop) => { setNearestDistance(null); setSelectedStop(stop); }} /> : <div className="flex h-full w-full items-center justify-center bg-gray-100"><div className="max-w-md p-8 text-center"><div className="mb-2 text-2xl font-bold text-gray-800">{selectedCity.name}</div><div className="mb-4 text-gray-600">{t("Podaci uživo trenutno nisu dostupni za ovaj grad.")}</div><div className="text-sm text-gray-500">{t("Uskoro ćemo dodati podršku za više gradova.")}</div></div></div>);
   const overlays = (<>
       {selectedVehicle && (
         <VehicleCard
@@ -592,6 +613,9 @@ function App() {
         /></Suspense>
       )}
 
+      {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} darkMode={darkMode}
+        onThemeToggle={() => setDarkMode(enabled => !enabled)} appearance={appearance} mapSettings={mapSettings}
+        onRequireLogin={authReady && (authStatus.loginEnabled || authStatus.registrationEnabled) ? () => { setShowSettings(false); setShowAuthModal(true); } : undefined} />}
       {showNotifications && <NotificationsPanel onClose={() => setShowNotifications(false)} />}
 
       {showAuthModal && (
@@ -620,11 +644,8 @@ function App() {
             </div>
             <div className="pointer-events-auto"><FilterPanel compact {...filterPanelProps} /></div>
           </div>
-          <button type="button" onClick={findMyLocation} disabled={locating} aria-label={t("Moja lokacija")}
-            className="ui-float absolute bottom-4 right-3 z-[999] grid size-12 place-items-center rounded-2xl bg-white text-teal-700 shadow-[0_8px_30px_rgba(22,45,58,0.18)] disabled:opacity-60">
-            <LocateFixed size={22} aria-hidden="true" />
-          </button>
-          {locationMessage && tab === 'map' && <p role="status" className="ui-float absolute bottom-20 left-3 right-3 z-[999] rounded-xl bg-white p-3 text-sm text-slate-700 shadow-lg">{locationMessage}</p>}
+          <div className="transit-web-locate">{locateActions}</div>
+          {locationMessage && tab === 'map' && <p role="status" className="absolute bottom-20 left-3 right-3 z-[999] rounded-xl bg-white p-3 text-sm text-slate-700 shadow-lg">{locationMessage}</p>}
         </div>
 
         {(tab === 'lines' || tab === 'stops') && (
@@ -650,7 +671,8 @@ function App() {
                 </button>
               ) : <p className="text-sm text-slate-600">{t("Prijava trenutačno nije dostupna.")}</p>}
             </div>
-            {settingsContent}
+            <div className="mb-3 rounded-xl border border-slate-200 bg-white p-2">{menuContent}</div>
+            <div className="transit-map-actions">{historyAction}</div>
           </div>
         )}
 
@@ -668,7 +690,7 @@ function App() {
     <div className="w-full h-full flex flex-col">
       <SiteAnnouncement line={selectedVehicle?.line || selectedLine} />
       {maintenance && <p className="shrink-0 bg-amber-100 px-3 py-2 text-sm text-amber-950">{t("Lokacije vozila privremeno su skrivene.")}</p>}
-      <Header
+      <SiteHeader
         vehicleCount={filteredVehicles.length}
         totalVehicles={vehicles.length}
         dataStatus={dataStatus}
@@ -682,23 +704,29 @@ function App() {
         searchOpen={showVehicleSearch}
         onSearchToggle={() => { setShowVehicleSearch(!showVehicleSearch); setShowMapMenu(false); }}
         searchContent={searchContent}
-        menuContent={settingsContent}
+        menuContent={menuContent}
       />
 
-      <div className="flex flex-1 flex-col overflow-hidden md:flex-row"
+      <div className="transit-compact-actions">{scheduleAction}{historyAction}</div>
+      {selectedCity.status === 'unavailable' && <p className="bg-amber-50 px-3 py-2 text-sm text-amber-900">{t("Podaci za") + " "}{selectedCity.name}{" " + t("još nisu dostupni.")}</p>}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row"
         onPointerDownCapture={event => reportActivity(event.nativeEvent)}
         onWheelCapture={event => reportActivity(event.nativeEvent)}
         onKeyDownCapture={event => {
           if (['Enter', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '+', '-', '=', 'Escape'].includes(event.key)) reportActivity(event.nativeEvent);
         }}>
-        <aside className="ui-rail hidden w-80 shrink-0 overflow-y-auto border-r-2 border-[color:var(--ink)] bg-[color:var(--paper)] p-4 lg:w-[352px] lg:p-5 md:block">
+        <aside className={`hidden w-80 shrink-0 overflow-y-auto p-4 lg:w-[352px] lg:p-5 md:block ${appearance.design === 'minimal' ? 'border-r-2 border-[color:var(--ink)] bg-[color:var(--paper)]' : 'border-r border-slate-200/80 bg-[#f3f7f6]'}`}>
+          <div className="transit-map-actions">{scheduleAction}{historyAction}</div>
           <FilterPanel {...filterPanelProps} />
         </aside>
-        <div className="relative z-[1000] shrink-0 border-b-2 border-[color:var(--ink)] bg-[color:var(--paper)] md:hidden">
+        {appearance.design === 'minimal' && <div className="relative z-[1000] shrink-0 border-b-2 border-[color:var(--ink)] bg-[color:var(--paper)] md:hidden">
           <FilterPanel compact {...filterPanelProps} />
-        </div>
+        </div>}
         <div className="relative min-h-0 flex-1">
-        {mapArea}
+          {appearance.design === 'classic' && <div className="absolute left-14 right-3 top-2 z-[999] md:hidden"><FilterPanel compact {...filterPanelProps} /></div>}
+          {mapArea}
+          <div className="transit-web-locate">{locateActions}</div>
+          {locationMessage && <p role="status" className="absolute bottom-20 left-3 right-16 z-[999] rounded-xl bg-white p-3 text-sm text-slate-700 shadow-lg">{locationMessage}</p>}
         </div>
       </div>
       {overlays}

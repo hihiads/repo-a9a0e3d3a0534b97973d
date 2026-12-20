@@ -4,14 +4,15 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import AuthModal from '../../src/components/Auth/AuthModal';
 import CookieNotice from '../../src/components/CookieNotice';
 import SiteAnnouncement from '../../src/components/SiteAnnouncement';
-import LanguageSelect from '../../src/components/LanguageSelect';
+import SettingsDialog, { SettingsEntry } from '../../src/components/SettingsDialog';
+import MenuHelp from '../../src/components/MenuHelp';
+import { useSiteDesign } from '../../src/services/siteDesign';
 import { api, AuthStatus } from '../../src/api';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { applyTheme, readTheme } from '../../src/services/theme';
 import { API_ORIGIN } from '../../src/services/platform';
 import { getDevicePosition } from '../../src/services/deviceLocation';
 import { alertsAllowed, requestAlertPermission, showAlert } from '../../src/services/alerts';
-import InstallAppButton from '../../src/components/InstallAppButton';
 import InstallAppPrompt from '../../src/components/InstallAppPrompt';
 import TransitLoadingAnimation from '../../src/components/TransitLoadingAnimation';
 import { reportActivity } from '../../src/services/activity';
@@ -45,7 +46,6 @@ type Journey = {
 
 const HZPP = `${API_ORIGIN}/hzpp-api`;
 const APP_BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
-const email = 'info@transitly.eu';
 
 type JourneySearch = { from: Station; to: Station; date: string; time: string; directOnly: boolean };
 
@@ -115,6 +115,8 @@ export default function TransitlyHzpp() {
   const [showTrainSearch, setShowTrainSearch] = useState(false);
   const [trainNumber, setTrainNumber] = useState('');
   const [showSiteMenu, setShowSiteMenu] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const appearance = useSiteDesign();
   const [darkMode, setDarkMode] = useState(() => readTheme() === 'dark');
   const [expandedJourney, setExpandedJourney] = useState<string | null>(null);
   const [journeyDetails, setJourneyDetails] = useState<Record<string, JourneyDetails>>({});
@@ -346,16 +348,8 @@ export default function TransitlyHzpp() {
         <div className="site-menu-wrap">
           <button className="top-action menu-button" type="button" aria-expanded={showSiteMenu} aria-controls="hzpp-site-menu" onClick={() => { setShowSiteMenu(open => !open); setShowTrainSearch(false); setTrainNumber(''); }}>{t("Izbornik") + " "}<span aria-hidden="true">☰</span></button>
           {showSiteMenu && <nav id="hzpp-site-menu" className="site-menu" aria-label={t("Informacije o Transitlyju")}>
-            <LanguageSelect />
-            <button type="button" aria-pressed={darkMode} onClick={() => setDarkMode(enabled => !enabled)}>{darkMode ? t("☀️ Svijetli način rada") : t("🌙 Tamni način rada")}</button>
-            <button type="button" aria-pressed={directOnly} onClick={() => {
-              const next = !directOnly;
-              setDirectOnly(next);
-              if (search) setSearch({ ...search, directOnly: next });
-            }}>{directOnly ? t("✓ Samo direktni vlakovi") : t("Samo direktni vlakovi")}</button>
-            <InstallAppButton />
-            <a href="/status?area=hzpp">{t("Stanje usluga")}</a><a href="/feedback?area=hzpp">{t("Prijavi grešku")}</a>
-            <a href="/privacy">{t("Politika privatnosti")}</a><a href="/terms">{t("Uvjeti korištenja")}</a><a href="/cookies">{t("Politika kolačića")}</a><a href={`mailto:${email}`}>{t("Kontakt")}</a>
+            <SettingsEntry onClick={() => { setShowSiteMenu(false); setShowSettings(true); }} />
+            <MenuHelp rail />
           </nav>}
         </div>
       </div>
@@ -388,6 +382,14 @@ export default function TransitlyHzpp() {
             <label><span>{t("Datum putovanja")}</span><input type="date" value={travelDate} onChange={event => setTravelDate(event.target.value)} required /></label>
             <label><span>{t("Polazak nakon")}</span><input type="time" value={travelTime} onChange={event => setTravelTime(event.target.value)} required /></label>
           </div>
+          <label className="rail-direct-option">
+            <input type="checkbox" checked={directOnly} onChange={event => {
+              const next = event.target.checked;
+              setDirectOnly(next);
+              if (search) setSearch({ ...search, directOnly: next });
+            }} />
+            {t("Samo direktni vlakovi")}
+          </label>
           <div className="search-actions">
             <button className="nearest-button" type="button" onClick={useNearestStation} disabled={locationBusy || loadingStations}><Icon name="locate" size={17} />{locationBusy ? t("Tražim stanicu…") : t("Najbliža stanica")}</button>
             <button className="search-button" type="submit" disabled={loadingStations || loadingJourneys}>{loadingJourneys ? t("Tražim vlakove…") : t("Pronađi vlakove")}</button>
@@ -460,6 +462,9 @@ export default function TransitlyHzpp() {
 
       <section className="data-note" aria-live="polite"><span className="status-dot" />{search ? isToday ? <>{" " + t("Današnji polasci osvježavaju se svakih 30 sekundi") + " "}<span>·</span> {time(now)}</> : " " + t("Raspored za odabrani datum") : " " + t("Unesi relaciju i datum za prikaz polazaka")}</section>
     </div>
+    {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} darkMode={darkMode}
+      onThemeToggle={() => setDarkMode(enabled => !enabled)} appearance={appearance}
+      onRequireLogin={authStatus.loginEnabled || authStatus.registrationEnabled ? () => { setShowSettings(false); setShowAuth(true); } : undefined} />}
     {showAuth && <AuthModal onClose={() => setShowAuth(false)} loginEnabled={authStatus.loginEnabled} registrationEnabled={authStatus.registrationEnabled} />}
     <InstallAppPrompt />
     <CookieNotice />

@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './TransitlyHzpp';
 import { AuthProvider } from '../../src/contexts/AuthContext';
+import { SiteDesignProvider } from '../../src/services/siteDesign';
 import { localizeDocument } from '../../src/services/i18n';
 import { registerAlertWorker } from '../../src/services/alerts';
 // DM Sans ships with the build, so no request reaches Google Fonts with the visitor's IP.
@@ -13,5 +14,5 @@ localizeDocument();
 registerAlertWorker();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode><AuthProvider><App /></AuthProvider></React.StrictMode>
+  <React.StrictMode><AuthProvider><SiteDesignProvider><App /></SiteDesignProvider></AuthProvider></React.StrictMode>
 );

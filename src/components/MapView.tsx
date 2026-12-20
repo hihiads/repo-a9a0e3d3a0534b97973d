@@ -20,6 +20,7 @@ interface MapViewProps {
   selectedRouteIds?: string[];
   routeStops?: Stop[];
   darkMode?: boolean;
+  minimalDesign?: boolean;
   vehicleIconStyle?: VehicleIconStyle;
   selectedStop?: Stop | null;
   selectedVehicleId?: string | null;
@@ -211,7 +212,7 @@ function VehicleMarkers({ vehicles, headings, shapes, selectedId, onClick }: {
 // Stadia Maps umjesto OSM-ovih volonterskih servera, koji aplikacije s većim prometom blokiraju ("Access blocked").
 // Stranicu Stadia prepoznaje po domeni (upisanoj u Stadia računu); aplikacija nema domenu pa šalje ključ.
 const stadiaKey = isNativeApp() ? import.meta.env.VITE_STADIA_API_KEY?.trim() : undefined;
-const tileUrl = `https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png${stadiaKey ? `?api_key=${encodeURIComponent(stadiaKey)}` : ''}`;
+const tileUrl = (minimal: boolean) => `https://tiles.stadiamaps.com/tiles/${minimal ? 'alidade_smooth' : 'osm_bright'}/{z}/{x}/{y}{r}.png${stadiaKey ? `?api_key=${encodeURIComponent(stadiaKey)}` : ''}`;
 
 export default function MapView({
   vehicles,
@@ -223,6 +224,7 @@ export default function MapView({
   selectedRouteIds = [],
   routeStops = [],
   darkMode = false,
+  minimalDesign = false,
   vehicleIconStyle = 'basic',
   selectedStop = null,
   selectedVehicleId = null,
@@ -250,7 +252,7 @@ export default function MapView({
       <VehicleStyleController style={vehicleIconStyle} />
       <TileLayer
         attribution='&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url={tileUrl}
+        url={tileUrl(minimalDesign)}
         maxZoom={20}
       />
 

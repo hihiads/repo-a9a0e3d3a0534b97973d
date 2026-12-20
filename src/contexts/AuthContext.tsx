@@ -56,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const tracked = readStoredStringList(`transit-atlas-tracked:${user.id}`);
     await Promise.all(tracked.map(key => cancelDepartureReminders(key).catch(() => {})));
     for (const key of ['tracked', 'favorite-routes', 'favorite-stops']) localStorage.removeItem(`transit-atlas-${key}:${user.id}`);
+    localStorage.removeItem(`transitly-design:${user.id}`);
     setUser(null);
   }
 
