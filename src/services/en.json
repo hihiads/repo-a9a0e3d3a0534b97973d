@@ -939,5 +939,10 @@
   "Tablica po danima": "Table by day",
   "Ukupno": "Total",
   "Prijavljeni računi po danu": "Signed-in accounts per day",
-  "Vozi izvan uobičajene trase. Moguć je obilazak, pa neke stanice možda preskače.": "Running off its usual route. It may be on a detour and skip some stops."
+  "Vozi izvan uobičajene trase. Moguć je obilazak, pa neke stanice možda preskače.": "Running off its usual route. It may be on a detour and skip some stops.",
+  "{0} {1} prema {2}: prati vožnju uživo": "{0} {1} to {2}: follow the ride live",
+  "Link je kopiran. Zalijepi ga u poruku.": "Link copied. Paste it into a message.",
+  "Link: {0}": "Link: {0}",
+  "Podijeli vožnju": "Share ride",
+  "Podijeljeno vozilo trenutačno nije na liniji.": "The shared vehicle is not in service right now."
 }

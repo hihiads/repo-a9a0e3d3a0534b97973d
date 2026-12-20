@@ -10,6 +10,7 @@ import { relativeUpdateTime, t } from '../services/i18n';
 import { Vehicle } from '../types';
 import { vehicleLowFloor } from '../services/lowFloor';
 import { zetRunNumber } from '../services/runNumber';
+import { isNativeApp } from '../services/platform';
 
 interface VehicleCardProps {
   vehicle: Vehicle;
@@ -28,6 +29,19 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
   const [reason, setReason] = useState<'breakdown' | 'delay'>('breakdown');
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
+
+  // Link otvara kartu s ovim vozilom (App čita ?vozilo=ZET ID); u aplikaciji vodi na web-stranicu
+  async function shareRide() {
+    const url = `${isNativeApp() ? 'https://transitly.eu/' : window.location.origin + window.location.pathname}?vozilo=${encodeURIComponent(vehicle.zetId ?? '')}`;
+    const text = t("{0} {1} prema {2}: prati vožnju uživo", vehicleTypeLabel(vehicle.type, t("Vozilo")), vehicle.line, vehicle.direction);
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Transitly', text, url }); return; }
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      setMessage(t("Link je kopiran. Zalijepi ga u poruku."));
+    } catch (error) {
+      if ((error as Error).name !== 'AbortError') setMessage(t("Link: {0}", url));
+    }
+  }
   const [reported, setReported] = useState(false);
   const lowFloor = vehicleLowFloor(vehicle);
   const runNumber = zetRunNumber(vehicle.tripId);
@@ -135,6 +149,8 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
             onClick={onViewProfile}
             className="min-h-10 flex-1 rounded-lg bg-primary px-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 md:text-sm"
           >{t("Otvori puni profil")}</button>
+          {vehicle.zetId && <button type="button" onClick={() => void shareRide()}
+            className="min-h-10 flex-1 rounded-lg border border-slate-300 px-2 text-xs font-semibold md:text-sm">{t("Podijeli vožnju")}</button>}
           {onReplay && vehicle.zetId && <button type="button" onClick={onReplay}
             className="min-h-10 flex-1 rounded-lg border border-slate-300 px-2 text-xs font-semibold md:text-sm">{t("Reprodukcija vožnje")}</button>}
           </div>

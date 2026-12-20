@@ -39,6 +39,13 @@ import NotificationsPanel from './components/NotificationsPanel';
 import { distanceMeters, walkingMinutes } from './services/geo';
 import { isStepFree } from './services/lowFloor';
 
+// Na mobitelu kartica vozila prekriva donju polovicu karte: centar se spušta da vozilo ostane vidljivo iznad nje
+// (~1,7 m po pikselu na zoomu 16 u Zagrebu)
+function vehicleFocus(vehicle: { lat: number; lon: number }): [number, number] {
+  const shift = window.innerWidth < 768 ? window.innerHeight * 0.22 * 1.7 / 111_320 : 0;
+  return [vehicle.lat - shift, vehicle.lon];
+}
+
 function App() {
   const { user, logout } = useAuth();
   const [selectedCity, setSelectedCity] = useState<City | null>(null);
@@ -414,6 +421,30 @@ function App() {
     return () => controller.abort();
   }, [selectedCity, selectedTripId, showSelectedRoute]);
 
+  // Podijeljena vožnja /?vozilo=ZET ID: kad stignu vozila uživo, odabire to vozilo i centrira kartu na njega
+  const sharedVehicle = useRef(new URLSearchParams(window.location.search).get('vozilo'));
+  const [shareNotice, setShareNotice] = useState('');
+  useEffect(() => {
+    const zetId = sharedVehicle.current;
+    if (!zetId || !vehicles.length) return;
+    sharedVehicle.current = null;
+    const params = new URLSearchParams(window.location.search);
+    params.delete('vozilo');
+    window.history.replaceState(null, '', `${window.location.pathname}${params.toString() ? `?${params}` : ''}${window.location.hash}`);
+    const vehicle = /^\d{1,8}$/.test(zetId) ? vehicles.find(item => item.zetId === zetId) : undefined;
+    if (!vehicle) {
+      setShareNotice(t("Podijeljeno vozilo trenutačno nije na liniji."));
+      window.setTimeout(() => setShareNotice(''), 8000);
+      return;
+    }
+    setSelectedType('all');
+    setSelectedLine('');
+    setSelectedStop(null);
+    setMapCenter(vehicleFocus(vehicle));
+    setMapZoom(16);
+    setSelectedVehicle(vehicle);
+  }, [vehicles]);
+
   // Poveznica /?stop=ID (npr. iz obavijesti "vozilo stiže") otvara stanicu čim se stanice učitaju
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -504,7 +535,7 @@ function App() {
           setSelectedLine('');
           setSelectedStop(null);
           setProfileVehicle(null);
-          setMapCenter([vehicle.lat, vehicle.lon]);
+          setMapCenter(vehicleFocus(vehicle));
           setMapZoom(16);
           setSelectedVehicle(vehicle);
         }} />);
@@ -640,6 +671,7 @@ function App() {
       {showAuthModal && (
         <Suspense fallback={null}><AuthModal onClose={() => setShowAuthModal(false)} loginEnabled={authStatus.loginEnabled} registrationEnabled={authStatus.registrationEnabled} /></Suspense>
       )}
+      {shareNotice && <p role="status" className="fixed bottom-6 left-1/2 z-[1600] w-[min(90vw,24rem)] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-3 text-center text-sm text-white shadow-lg">{shareNotice}</p>}
       <CookieNotice />
     </>);
 

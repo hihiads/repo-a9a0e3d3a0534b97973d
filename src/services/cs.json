@@ -471,5 +471,10 @@
   "Tablica po danima": "Tabulka po dnech",
   "Ukupno": "Celkem",
   "Prijavljeni računi po danu": "Přihlášené účty po dnech",
-  "Vozi izvan uobičajene trase. Moguć je obilazak, pa neke stanice možda preskače.": "Jede mimo obvyklou trasu. Může jet objížďkou a některé zastávky vynechat."
+  "Vozi izvan uobičajene trase. Moguć je obilazak, pa neke stanice možda preskače.": "Jede mimo obvyklou trasu. Může jet objížďkou a některé zastávky vynechat.",
+  "{0} {1} prema {2}: prati vožnju uživo": "{0} {1} směr {2}: sleduj jízdu živě",
+  "Link je kopiran. Zalijepi ga u poruku.": "Odkaz zkopírován. Vlož ho do zprávy.",
+  "Link: {0}": "Odkaz: {0}",
+  "Podijeli vožnju": "Sdílet jízdu",
+  "Podijeljeno vozilo trenutačno nije na liniji.": "Sdílené vozidlo teď není na lince."
 }
