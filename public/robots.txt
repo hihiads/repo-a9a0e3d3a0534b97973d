@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://transitly.eu/sitemap.xml
+Sitemap: https://transitly.eu/sitemap-zet.xml

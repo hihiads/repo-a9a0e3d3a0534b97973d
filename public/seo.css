@@ -1,0 +1,11 @@
+body{margin:0;background:#f2f1ec;color:#111;font:16px/1.5 "Helvetica Neue",Helvetica,Arial,system-ui,sans-serif}
+main,header,footer{max-width:860px;margin:0 auto;padding:0 16px}header{display:flex;gap:16px;align-items:center;justify-content:space-between;padding-top:16px;padding-bottom:12px;border-bottom:2px solid #111}
+a{color:#111}.brand{font:700 14px ui-monospace,Menlo,monospace;letter-spacing:.18em;text-decoration:none}.brand:before{content:"";display:inline-block;width:12px;height:12px;background:#ffd60a;outline:1px solid #111;margin-right:8px;vertical-align:-1px}
+nav.crumbs{font-size:14px;margin:16px 0 4px}h1{font-size:32px;line-height:1.15;margin:4px 0 8px}h2{font-size:18px;margin:28px 0 8px;text-transform:uppercase;letter-spacing:.04em;font-family:ui-monospace,Menlo,monospace}
+.lines{display:flex;flex-wrap:wrap;gap:6px;padding:0;list-style:none}.lines a{display:inline-block;min-width:40px;padding:6px 8px;text-align:center;font-weight:700;color:#fff;text-decoration:none}
+.tram{background:#dc2626}.bus{background:#2563eb}.trolleybus{background:#16a34a}.unknown{background:#475569}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #d3d0c6}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #d3d0c6}th{font:700 12px ui-monospace,Menlo,monospace;text-transform:uppercase}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}.cancelled{color:#c8211b;font-weight:700}.cta{display:inline-block;margin:16px 0;padding:12px 18px;background:#111;color:#f2f1ec;font-weight:700;text-decoration:none}
+ol.stops{background:#fff;border:1px solid #d3d0c6;margin:0;padding:8px 8px 8px 40px}ol.stops li{padding:4px 0}ul.az{columns:2;padding-left:18px}@media(min-width:700px){ul.az{columns:3}}
+.muted{color:#5d5c56;font-size:14px}footer{margin-top:40px;padding-top:12px;padding-bottom:32px;border-top:1px solid #d3d0c6;font-size:14px;color:#5d5c56}
+.t{overflow-x:auto}@media(max-width:600px){th,td{padding:8px 6px}}

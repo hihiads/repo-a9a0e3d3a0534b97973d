@@ -19,6 +19,7 @@ Transitly is not an official ZET or HŽPP app. It uses ZET's public GTFS and GTF
 - [Live ZET map of Zagreb](https://transitly.eu/): trams and buses live
 - [HŽPP trains](https://transitly.eu/hzpp/): train departures, arrivals and delays
 - [Vehicle history](https://transitly.eu/vehicle-history): vehicles seen per day
+- [All ZET lines](https://transitly.eu/linije) and [all stops](https://transitly.eu/stanice): one page per line (stops by direction) and per stop (next departures, live)
 - [About Transitly (Croatian)](https://transitly.eu/about/) and [in English](https://transitly.eu/about/en/): features, FAQ, data sources
 - [Service status](https://transitly.eu/status)
 - Contact: info@transitly.eu

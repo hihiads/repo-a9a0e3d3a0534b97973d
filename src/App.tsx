@@ -417,6 +417,13 @@ function App() {
   // Poveznica /?stop=ID (npr. iz obavijesti "vozilo stiže") otvara stanicu čim se stanice učitaju
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    // /?linija=6 (sa stranica linija za pretraživače) odmah filtrira tu liniju
+    const line = params.get('linija');
+    if (line && /^[A-Za-z0-9-]{1,16}$/.test(line)) {
+      setSelectedLine(line);
+      params.delete('linija');
+      window.history.replaceState(null, '', `${window.location.pathname}${params.toString() ? `?${params}` : ''}${window.location.hash}`);
+    }
     const stopId = params.get('stop');
     if (!stopId || !stops.length) return;
     const stop = stops.find(item => item.id === stopId);

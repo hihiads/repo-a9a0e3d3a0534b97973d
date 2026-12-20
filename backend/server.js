@@ -40,6 +40,7 @@ import { alertRareVehicleFollowers } from './services/rareVehicleAlerts.js';
 import { createVehicleHistory, historyDates, readVehicleHistory, recordVehicleHistory } from './services/vehicleHistory.js';
 import { createPlusRecorder, validDay, validZetId } from './services/plusData.js';
 import { createOffRouteTracker } from './services/offRoute.js';
+import { buildSeoIndex, byLine, renderLineIndex, renderLinePage, renderSitemap, renderStopIndex, renderStopPage, slugify } from './services/seoPages.js';
 import { plusFree } from './services/designPayments.js';
 import { readAnnouncement } from './services/siteAnnouncement.js';
 import { startAnnouncementWorker } from './services/announcements.js';
@@ -1816,6 +1817,82 @@ async function proxyHzpp(req, res) {
 }
 app.get('/hzpp-api/stations', apiLimiter, proxyHzpp);
 app.get('/hzpp-api/journeys-with-details/busInfo', apiLimiter, proxyHzpp);
+// Stranice za pretraživače (stanice i linije ZET-a), složene na poslužitelju
+const seoIndexCache = new WeakMap();
+function seoIndex() {
+  const data = cityData('zagreb');
+  if (!cityLoaded('zagreb') || !data.stops.length) return null;
+  let index = seoIndexCache.get(data.stops);
+  if (!index) {
+    const served = servedStopIds(data);
+    index = buildSeoIndex(served.size ? data.stops.filter(stop => served.has(String(stop.stop_id))) : data.stops, data.routes);
+    index.lineByRouteId = new Map([...index.lines.values()].map(line => [line.routeId, line]));
+    seoIndexCache.set(data.stops, index);
+  }
+  return { data, index };
+}
+function seoUnavailable(res) {
+  return res.status(503).set('Retry-After', '120').type('text/plain; charset=utf-8').send('Vozni red se učitava. Pokušajte za minutu.');
+}
+const seoCache = (res, seconds) => res.set('Cache-Control', `public, max-age=${seconds}, s-maxage=${seconds}`);
+
+app.get('/stanice', (req, res) => {
+  const seo = seoIndex();
+  if (!seo) return seoUnavailable(res);
+  seoCache(res, 3600).type('html').send(renderStopIndex([...seo.index.groups.values()]));
+});
+
+app.get('/linije', (req, res) => {
+  const seo = seoIndex();
+  if (!seo) return seoUnavailable(res);
+  seoCache(res, 3600).type('html').send(renderLineIndex([...seo.index.lines.values()]));
+});
+
+app.get('/sitemap-zet.xml', (req, res) => {
+  const seo = seoIndex();
+  if (!seo) return seoUnavailable(res);
+  const today = zagrebDateParts(new Date());
+  const lastmod = `${today.year}-${String(today.month).padStart(2, '0')}-${String(today.day).padStart(2, '0')}`;
+  seoCache(res, 3600).type('application/xml').send(renderSitemap([...seo.index.groups.values()], [...seo.index.lines.values()], lastmod));
+});
+
+app.get('/stanica/:slug', asyncRoute(async (req, res, next) => {
+  const seo = seoIndex();
+  if (!seo) return seoUnavailable(res);
+  const group = seo.index.groups.get(String(req.params.slug));
+  if (!group) return next();
+  const { data, index } = seo;
+  const lines = new Map();
+  for (const stopId of group.stopIds) {
+    const entries = data.stopTimesByStop instanceof Map ? data.stopTimesByStop.get(stopId) ?? [] : [];
+    for (let i = 0; i < entries.length; i += 3) {
+      const line = index.lineByRouteId.get(String(data.trips[entries[i]]?.route_id));
+      if (line) lines.set(line.short, line);
+    }
+  }
+  const results = await Promise.all(group.stopIds.slice(0, 12).map(stopId => computeStopDepartures('zagreb', stopId).catch(() => null)));
+  // Vozila kojima je ova stanica zadnja (smjer = ime stanice) ovdje ne kreću dalje
+  const departures = results.flatMap(result => result?.body?.departures ?? []).filter(departure => slugify(departure.direction) !== group.slug)
+    .sort((a, b) => a.timestamp - b.timestamp).slice(0, 15);
+  seoCache(res, 60).type('html').send(renderStopPage({ group, lines: [...lines.values()].sort((a, b) => byLine(a.short, b.short)), departures, now: Date.now() }));
+}));
+
+app.get('/linija/:short', (req, res, next) => {
+  const seo = seoIndex();
+  if (!seo) return seoUnavailable(res);
+  const line = seo.index.lines.get(String(req.params.short));
+  if (!line) return next();
+  const { data } = seo;
+  const directions = routeDirections(data, line.routeId, zagrebDateParts(new Date())).map(({ headsign, tripId }) => ({
+    headsign,
+    stops: tripStopsFor(data, tripId).map(entry => {
+      const name = data.stopsById.get(entry.id)?.stop_name ?? '';
+      return { name, slug: slugify(name) };
+    })
+  }));
+  seoCache(res, 3600).type('html').send(renderLinePage({ line, directions }));
+});
+
 app.use('/hzpp', express.static(hzppDist, staticOptions));
 app.get('/hzpp/*', (req, res) => {
   const indexPath = join(hzppDist, 'index.html');
