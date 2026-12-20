@@ -977,5 +977,9 @@
   "Rijetko vozilo ulovit ćeš kad otvoriš njegovu karticu dok vozi na liniji. Kolekcija se sprema na ovom uređaju.": "You catch a rare vehicle by opening its card while it is in service. The collection is saved on this device.",
   "Ulovljeno {0} · linija {1}": "Caught {0} · line {1}",
   "Još nije ulovljeno": "Not caught yet",
-  "Kolekcija": "Collection"
+  "Kolekcija": "Collection",
+  "Slobodnih bicikala: {0}": "Bikes available: {0}",
+  "Slobodnih mjesta: {0}": "Free docks: {0}",
+  "Podaci: nextbike (CC0)": "Data: nextbike (CC0)",
+  "Prikaži Bajs stanice (javni bicikli)": "Show Bajs stations (public bikes)"
 }

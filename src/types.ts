@@ -62,6 +62,16 @@ export interface Route {
   night?: boolean;
 }
 
+/** Bajs (javni bicikli Zagreb) stanica sa slobodnim biciklima i mjestima */
+export interface BikeStation {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  bikes: number;
+  docks: number;
+}
+
 export interface TransitShape {
   id: string;
   routeId: string;

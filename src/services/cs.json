@@ -510,5 +510,9 @@
   "Rijetko vozilo ulovit ćeš kad otvoriš njegovu karticu dok vozi na liniji. Kolekcija se sprema na ovom uređaju.": "Vzácné vozidlo ulovíš, když otevřeš jeho kartu, zatímco jede na lince. Sbírka se ukládá v tomto zařízení.",
   "Ulovljeno {0} · linija {1}": "Uloveno {0} · linka {1}",
   "Još nije ulovljeno": "Zatím neuloveno",
-  "Kolekcija": "Sbírka"
+  "Kolekcija": "Sbírka",
+  "Slobodnih bicikala: {0}": "Volná kola: {0}",
+  "Slobodnih mjesta: {0}": "Volná místa: {0}",
+  "Podaci: nextbike (CC0)": "Data: nextbike (CC0)",
+  "Prikaži Bajs stanice (javni bicikli)": "Zobrazit stanice Bajs (sdílená kola)"
 }

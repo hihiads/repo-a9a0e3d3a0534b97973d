@@ -2,7 +2,7 @@ import { t } from '../services/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type L from 'leaflet';
 import { MapContainer, TileLayer, Popup, useMap, useMapEvents, CircleMarker, Polyline, ZoomControl } from 'react-leaflet';
-import { Vehicle, Stop, TransitShape } from '../types';
+import { Vehicle, Stop, TransitShape, BikeStation } from '../types';
 import { HeadingTracker } from '../services/vehicleHeading';
 import VehicleMarker from './VehicleMarker';
 import { vehicleScale } from './vehicleIcon';
@@ -29,6 +29,8 @@ interface MapViewProps {
   onStopClick: (stop: Stop) => void;
   /** Korisnik je sam pomaknuo ili zumirao kartu */
   onUserMove?: () => void;
+  /** Bajs stanice; prazno = sloj isključen */
+  bikeStations?: BikeStation[];
 }
 
 function MapController({ center, zoom, onUserMove }: { center: [number, number]; zoom: number; onUserMove?: () => void }) {
@@ -113,6 +115,25 @@ function VehicleStyleController({ style }: { style: VehicleIconStyle }) {
 
 // Najmanji zoom na kojem se crtaju stajališta; dalje od toga ih je previše za crtanje
 const MIN_STOP_ZOOM = 14;
+
+/** Bajs stanice (javni bicikli): zeleno kad ima bicikala, sivo kad nema; od zooma 13 */
+function BikeMarkers({ stations }: { stations: BikeStation[] }) {
+  const map = useMap();
+  const [zoom, setZoom] = useState(() => map.getZoom());
+  useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
+  if (zoom < 13) return null;
+  return <>{stations.map(station => <CircleMarker key={station.id} center={[station.lat, station.lon]} radius={7}
+    pathOptions={{ color: '#ffffff', weight: 2, fillColor: station.bikes > 0 ? '#15803d' : '#94a3b8', fillOpacity: 1 }}>
+    <Popup>
+      <div className="p-1">
+        <div className="text-xs font-semibold uppercase text-slate-500">Bajs</div>
+        <div className="font-bold">{station.name}</div>
+        <div className="text-sm">{t("Slobodnih bicikala: {0}", station.bikes)} · {t("Slobodnih mjesta: {0}", station.docks)}</div>
+        <div className="mt-1 text-[11px] text-slate-500">{t("Podaci: nextbike (CC0)")}</div>
+      </div>
+    </Popup>
+  </CircleMarker>)}</>;
+}
 
 /** Crta samo stajališta u vidnom polju (uz rezervu), umjesto svih nekoliko tisuća. */
 function StopMarkers({ stops, onStopClick }: { stops: Stop[]; onStopClick: (stop: Stop) => void }) {
@@ -245,6 +266,7 @@ export default function MapView({
   onVehicleClick,
   onStopClick,
   onUserMove,
+  bikeStations = [],
 }: MapViewProps) {
   const headings = useRef(new HeadingTracker());
   useMemo(() => {
@@ -317,6 +339,7 @@ export default function MapView({
 
       {/* Stanice */}
       {showStops && <StopMarkers stops={stops} onStopClick={onStopClick} />}
+      {bikeStations.length > 0 && <BikeMarkers stations={bikeStations} />}
 
       {/* Vozila */}
       <VehicleMarkers vehicles={vehicles} headings={headings.current} shapes={shapes} selectedId={selectedVehicleId} onClick={onVehicleClick} />

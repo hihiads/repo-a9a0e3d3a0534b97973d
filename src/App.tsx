@@ -18,7 +18,7 @@ const AuthModal = lazy(() => import('./components/Auth/AuthModal'));
 const PlusPanel = lazy(() => import('./components/PlusPanel'));
 import { api, AuthStatus } from './api';
 import { useAuth } from './contexts/AuthContext';
-import { Vehicle, City, Route, Stop, TransitShape } from './types';
+import { Vehicle, City, Route, Stop, TransitShape, BikeStation } from './types';
 import CookieNotice from './components/CookieNotice';
 import { readStoredStringList } from './services/localPreferences';
 import { applyTheme, readTheme } from './services/theme';
@@ -85,6 +85,9 @@ function App() {
   const [maintenance, setMaintenance] = useState(false);
   const [dataStatus, setDataStatus] = useState<'demo' | 'live' | 'unavailable'>('demo');
   const [showStops, setShowStops] = useState(false);
+  // Bajs (javni bicikli): sloj na karti, osvježava se svake minute dok je uključen
+  const [showBikes, setShowBikes] = useState(() => { try { return localStorage.getItem('transit-show-bikes') === '1'; } catch { return false; } });
+  const [bikeStations, setBikeStations] = useState<BikeStation[]>([]);
   const [showSelectedRoute, setShowSelectedRoute] = useState(() => localStorage.getItem('transit-show-selected-route') !== '0');
   const [tripStops, setTripStops] = useState<Stop[]>([]);
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -433,6 +436,16 @@ function App() {
     return () => controller.abort();
   }, [selectedCity, selectedTripId, showSelectedRoute]);
 
+  useEffect(() => {
+    if (!showBikes) return;
+    let active = true;
+    const load = () => fetch(`${API_ROOT}/bikes/zagreb`).then(response => response.ok ? response.json() : null)
+      .then(result => { if (active && result?.stations) setBikeStations(result.stations); }).catch(() => {});
+    void load();
+    const timer = window.setInterval(load, 60_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [showBikes]);
+
   // Podijeljena vožnja /?vozilo=ZET ID: kad stignu vozila uživo, odabire to vozilo i centrira kartu na njega
   const sharedVehicle = useRef(new URLSearchParams(window.location.search).get('vozilo'));
   const [shareNotice, setShareNotice] = useState('');
@@ -614,6 +627,13 @@ function App() {
       }} className="transit-setting-row">
         <span>{t("Prikaži trasu odabrane linije")}</span><span className="transit-switch" aria-hidden="true" />
       </button>
+      {selectedCity.id === 'zagreb' && <button type="button" aria-pressed={showBikes} onClick={() => {
+        const next = !showBikes;
+        setShowBikes(next);
+        try { localStorage.setItem('transit-show-bikes', next ? '1' : '0'); } catch { /* preference applies this visit */ }
+      }} className="transit-setting-row">
+        <span>{t("Prikaži Bajs stanice (javni bicikli)")}</span><span className="transit-switch" aria-hidden="true" />
+      </button>}
     </section>
   );
   const scheduleAction = (
@@ -631,7 +651,7 @@ function App() {
     </>
   );
   const SiteHeader = appearance.design === 'minimal' ? MinimalHeader : Header;
-  const mapArea = (selectedCity.status === 'active' ? <MapView vehicles={filteredVehicles} stops={showStops ? stops : []} shapes={shapes} center={mapCenter} zoom={mapZoom} userLocation={userLocation} showStops={showStops} selectedRouteIds={showSelectedRoute ? selectedRouteIds : []} routeStops={showSelectedRoute ? tripStops : []} darkMode={darkMode} minimalDesign={appearance.design === 'minimal'} vehicleIconStyle={vehicleIconStyle} selectedStop={selectedStop} selectedVehicleId={selectedVehicle?.id ?? null} onVehicleClick={setSelectedVehicle} onStopClick={(stop) => { setNearestDistance(null); setSelectedStop(stop); }} onUserMove={() => setFollowVehicleId(null)} /> : <div className="flex h-full w-full items-center justify-center bg-gray-100"><div className="max-w-md p-8 text-center"><div className="mb-2 text-2xl font-bold text-gray-800">{selectedCity.name}</div><div className="mb-4 text-gray-600">{t("Podaci uživo trenutno nisu dostupni za ovaj grad.")}</div><div className="text-sm text-gray-500">{t("Uskoro ćemo dodati podršku za više gradova.")}</div></div></div>);
+  const mapArea = (selectedCity.status === 'active' ? <MapView vehicles={filteredVehicles} stops={showStops ? stops : []} shapes={shapes} center={mapCenter} zoom={mapZoom} userLocation={userLocation} showStops={showStops} selectedRouteIds={showSelectedRoute ? selectedRouteIds : []} routeStops={showSelectedRoute ? tripStops : []} darkMode={darkMode} minimalDesign={appearance.design === 'minimal'} vehicleIconStyle={vehicleIconStyle} selectedStop={selectedStop} selectedVehicleId={selectedVehicle?.id ?? null} onVehicleClick={setSelectedVehicle} onStopClick={(stop) => { setNearestDistance(null); setSelectedStop(stop); }} onUserMove={() => setFollowVehicleId(null)} bikeStations={showBikes && selectedCity.id === 'zagreb' ? bikeStations : []} /> : <div className="flex h-full w-full items-center justify-center bg-gray-100"><div className="max-w-md p-8 text-center"><div className="mb-2 text-2xl font-bold text-gray-800">{selectedCity.name}</div><div className="mb-4 text-gray-600">{t("Podaci uživo trenutno nisu dostupni za ovaj grad.")}</div><div className="text-sm text-gray-500">{t("Uskoro ćemo dodati podršku za više gradova.")}</div></div></div>);
   const overlays = (<>
       {selectedVehicle && (
         <VehicleCard

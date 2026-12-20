@@ -42,6 +42,7 @@ import { createVehicleHistory, historyDates, readVehicleHistory, recordVehicleHi
 import { createPlusRecorder, validDay, validZetId } from './services/plusData.js';
 import { createOffRouteTracker } from './services/offRoute.js';
 import { nightRouteIds } from './services/nightLines.js';
+import { bikeStations } from './services/bikeShare.js';
 import { buildSeoIndex, byLine, renderLineIndex, renderLinePage, renderSitemap, renderStopIndex, renderStopPage, slugify } from './services/seoPages.js';
 import { plusFree } from './services/designPayments.js';
 import { readAnnouncement } from './services/siteAnnouncement.js';
@@ -1073,6 +1074,13 @@ const plusAccess = [useAuthSession, (req, res, next) => plusFree() ? next() : re
 
 app.get('/api/plus/punctuality', ...plusAccess, asyncRoute(async (req, res) => {
   res.json(await plusData.readPunctuality());
+}));
+
+// Bajs (javni bicikli Zagreb): stanice i slobodni bicikli, osvježeno najviše jednom u minuti
+app.get('/api/bikes/zagreb', asyncRoute(async (req, res) => {
+  const payload = await bikeStations();
+  if (!payload) return res.status(503).json({ error: 'Podaci o biciklima trenutačno nisu dostupni.' });
+  res.set('Cache-Control', 'public, max-age=60').json(payload);
 }));
 
 // Javni popis rijetkih vozila (za kolekciju): samo ZET ID, vrsta i model
