@@ -345,6 +345,22 @@ const gtfsFiles = {
 };
 const archiveLimit = 64 * 1024 * 1024;
 
+// Heap je 256 MB: dva feeda preuzeta i parsirana istodobno (ZET + HŽPP pri pokretanju ili dnevnom osvježavanju) ga
+// prepune i proces padne s "JavaScript heap out of memory". Zato se preuzimanje i parsiranje svih feedova izvodi jedno po jedno.
+let staticFeedQueue = Promise.resolve();
+function oneFeedAtATime(task) {
+  const run = staticFeedQueue.then(task);
+  staticFeedQueue = run.catch(() => {});
+  return run;
+}
+
+// Isti URL, veličina i datum = isti feed. Bez tih zaglavlja ključ je null pa se feed uvijek učitava.
+function feedVersion(response) {
+  const headers = ['content-length', 'last-modified', 'etag'].map(name => response.headers.get(name));
+  return headers.some(Boolean) ? [response.url, ...headers].join('|') : null;
+}
+let gtfsFeedVersion = null;
+
 // keepRoute: only these routes and their trips are kept (Prague drops trains and regional buses)
 async function readStaticFeed(response, publishMetadata, includeTripTimes = false, keepRoute = null) {
   if (!response.ok) {
@@ -393,28 +409,43 @@ async function loadGtfsData() {
   const options = { allowedOrigin, maxBytes: archiveLimit, headers: zetStaticHeaders };
 
   try {
-    let response = await fetchFeed(`${allowedOrigin}/gtfs-scheduled/latest`, options);
-    if (!response.ok) {
-      response.body?.destroy();
-      const listing = await fetchFeed(`${allowedOrigin}/gtfs2`, { ...options, maxBytes: 2 * 1024 * 1024, timeout: 15_000 });
-      if (listing.ok) {
-        const html = await listing.text();
-        // Stranica ne mora navoditi najnoviji vozni red prvi: uzmi onaj s najvećim datumom i brojem
-        const zipKey = href => href.match(/scheduled-(\d{3})-(\d{6})\.zip$/i).slice(1).reverse().join('');
-        const latestZip = [...html.matchAll(/href=["']([^"']*scheduled-\d{3}-\d{6}\.zip)["']/gi)]
-          .map(match => match[1]).sort((a, b) => zipKey(b).localeCompare(zipKey(a)))[0];
-        if (latestZip) response = await fetchFeed(new URL(latestZip, allowedOrigin), options);
-      } else {
-        listing.body?.destroy();
+    const loaded = await oneFeedAtATime(async () => {
+      let response = await fetchFeed(`${allowedOrigin}/gtfs-scheduled/latest`, options);
+      if (!response.ok) {
+        response.body?.destroy();
+        const listing = await fetchFeed(`${allowedOrigin}/gtfs2`, { ...options, maxBytes: 2 * 1024 * 1024, timeout: 15_000 });
+        if (listing.ok) {
+          const html = await listing.text();
+          // Stranica ne mora navoditi najnoviji vozni red prvi: uzmi onaj s najvećim datumom i brojem
+          const zipKey = href => href.match(/scheduled-(\d{3})-(\d{6})\.zip$/i).slice(1).reverse().join('');
+          const latestZip = [...html.matchAll(/href=["']([^"']*scheduled-\d{3}-\d{6}\.zip)["']/gi)]
+            .map(match => match[1]).sort((a, b) => zipKey(b).localeCompare(zipKey(a)))[0];
+          if (latestZip) response = await fetchFeed(new URL(latestZip, allowedOrigin), options);
+        } else {
+          listing.body?.destroy();
+        }
       }
-    }
 
-    gtfsData = await readStaticFeed(response, metadata => {
-      if (!gtfsLoaded) {
-        gtfsData = { ...gtfsData, ...metadata };
-        realtimeCache = null;
+      const version = feedVersion(response);
+      // ZET još nije objavio novi feed: ponovno parsiranje istog samo udvostruči zauzetu memoriju
+      if (gtfsLoaded && version && version === gtfsFeedVersion) {
+        response.body?.destroy();
+        return false;
       }
+      gtfsData = await readStaticFeed(response, metadata => {
+        if (!gtfsLoaded) {
+          gtfsData = { ...gtfsData, ...metadata };
+          realtimeCache = null;
+        }
     });
+    gtfsFeedVersion = version;
+    return true;
+    });
+    if (!loaded) {
+      console.log('[GTFS Static] Feed nije promijenjen, zadržavam učitani vozni red');
+      gtfsLoadError = null;
+      return true;
+    }
     realtimeCache = null;
     lastGtfsUpdate = new Date();
     gtfsLoaded = true;
@@ -448,8 +479,8 @@ async function loadHzppData() {
   const url = new URL(process.env.HZPP_GTFS_URL || 'https://www.hzpp.hr/GTFS_files.zip');
   hzppLoadPromise = (async () => {
     try {
-      const response = await fetchFeed(url, { allowedOrigin: url.origin, maxBytes: archiveLimit, timeout: 60_000 });
-      Object.assign(hzppData, await readStaticFeed(response, undefined, true));
+      Object.assign(hzppData, await oneFeedAtATime(async () =>
+        readStaticFeed(await fetchFeed(url, { allowedOrigin: url.origin, maxBytes: archiveLimit, timeout: 60_000 }), undefined, true)));
       hzppLoaded = true;
       hzppLastUpdate = new Date();
       clearTimeout(hzppRetryTimer);
@@ -472,8 +503,8 @@ async function loadHzppData() {
 async function loadBeogradData() {
   const url = 'https://data.gov.rs/sr/datasets/r/729be9a1-7ed9-453d-9a3d-68fa30f07529';
   try {
-    const response = await fetchFeed(url, { allowedOrigin: new URL(url).origin, maxBytes: archiveLimit, timeout: 60_000 });
-    Object.assign(beogradData, await readStaticFeed(response));
+    Object.assign(beogradData, await oneFeedAtATime(async () =>
+      readStaticFeed(await fetchFeed(url, { allowedOrigin: new URL(url).origin, maxBytes: archiveLimit, timeout: 60_000 }))));
     beogradLoaded = true;
     beogradLastUpdate = new Date();
   } catch (error) {
@@ -497,9 +528,9 @@ async function loadPrahaData() {
   if (prahaLoading) return;
   prahaLoading = true;
   try {
-    const response = await fetchFeed(prahaStaticUrl, { allowedOrigin: new URL(prahaStaticUrl).origin, maxBytes: archiveLimit, timeout: 120_000 });
-    const data = await readStaticFeed(response, undefined, false,
-      route => prahaRouteTypes.has(Number(route.route_type)) && String(route.is_regional) !== '1');
+    const data = await oneFeedAtATime(async () => readStaticFeed(
+      await fetchFeed(prahaStaticUrl, { allowedOrigin: new URL(prahaStaticUrl).origin, maxBytes: archiveLimit, timeout: 120_000 }),
+      undefined, false, route => prahaRouteTypes.has(Number(route.route_type)) && String(route.is_regional) !== '1'));
     Object.assign(prahaData, data);
     prahaLoaded = true;
     prahaLastUpdate = new Date();
