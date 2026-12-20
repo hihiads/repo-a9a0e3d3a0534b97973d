@@ -201,7 +201,7 @@ function VehicleMarkers({ vehicles, headings, shapes, selectedId, onClick }: {
           vehicle={vehicle}
           bearing={headings.get(vehicle.id)}
           shape={vehicle.shapeId ? shapeCoordinates.get(vehicle.shapeId) : undefined}
-          showPopup={vehicle.id === selectedId}
+          selected={vehicle.id === selectedId}
           onClick={onClick}
         />
       ))}

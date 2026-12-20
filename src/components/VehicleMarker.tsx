@@ -1,8 +1,7 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { vehicleTypeLabel } from '../services/vehicleType';
-import { Marker, Popup, useMap } from 'react-leaflet';
+import { Marker, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { relativeUpdateTime, t } from '../services/i18n';
 import { moveMarker, stopMarker } from '../services/markerMotion';
 import { pathAlongShape, snapToShape } from '../services/routePath';
 import { Vehicle } from '../types';
@@ -14,11 +13,11 @@ interface VehicleMarkerProps {
   /** Trasa vozila ([lat, lon] točke), da se bus pomiče duž ulica, a ne preko zgrada */
   shape?: [number, number][];
   /** Skočni prozor se stvara samo za odabrano vozilo (ne za svih ~340), jer je izrada skupa */
-  showPopup?: boolean;
+  selected?: boolean;
   onClick: (vehicle: Vehicle) => void;
 }
 
-function VehicleMarker({ vehicle, bearing, shape, showPopup = false, onClick }: VehicleMarkerProps) {
+function VehicleMarker({ vehicle, bearing, shape, selected = false, onClick }: VehicleMarkerProps) {
   const map = useMap();
   const markerRef = useRef<L.Marker>(null);
   // GPS blizu trase prikazuje se na trasi, pa vozilo ne stoji u travi ili zgradi
@@ -50,20 +49,13 @@ function VehicleMarker({ vehicle, bearing, shape, showPopup = false, onClick }: 
     return () => cancelAnimationFrame(frame);
   }, [icon, bearing, vehicle.type]);
 
-  // Popup nastaje tek nakon klika, pa ga treba i otvoriti
-  useEffect(() => {
-    if (!showPopup) return;
-    const frame = requestAnimationFrame(() => markerRef.current?.openPopup());
-    return () => cancelAnimationFrame(frame);
-  }, [showPopup]);
-
   // Odabrano vozilo ostaje potpuno nacrtano i kad je ostatak karte u gustom prikazu (točkice)
   useEffect(() => {
     const element = markerRef.current?.getElement();
     if (!element) return;
-    element.classList.toggle('vehicle-marker-selected', showPopup);
+    element.classList.toggle('vehicle-marker-selected', selected);
     return () => element.classList.remove('vehicle-marker-selected');
-  }, [showPopup, icon]);
+  }, [selected, icon]);
 
   const typeLabel = vehicleTypeLabel(vehicle.type);
 
@@ -74,26 +66,8 @@ function VehicleMarker({ vehicle, bearing, shape, showPopup = false, onClick }: 
       icon={icon}
       title={`${typeLabel} linije ${vehicle.line}, smjer ${vehicle.direction}`}
       alt={`${typeLabel} linije ${vehicle.line}`}
-      eventHandlers={{ click: () => { onClick(vehicle); markerRef.current?.openPopup(); } }}
-    >
-      {showPopup && (
-        <Popup>
-          <div className="p-2">
-            <div className="font-bold text-lg">{t("Linija") + " "}{vehicle.line}</div>
-            <div className="text-xs font-medium text-gray-500">{vehicleTypeLabel(vehicle.type, t("Tip vozila nije dostupan"))}</div>
-            <div className="text-sm text-gray-600">{vehicle.direction}</div>
-            {vehicle.rare && <div className="font-semibold text-amber-800">{t("Rijetko vozilo")}</div>}
-            {vehicle.garageNumber && (
-              <div className="text-xs text-gray-500 mt-1">{t("Vozilo:") + " "}{vehicle.garageNumber}
-              </div>
-            )}
-            <div className="text-xs text-gray-600 mt-1">
-              {relativeUpdateTime(vehicle.lastUpdate)}
-            </div>
-          </div>
-        </Popup>
-      )}
-    </Marker>
+      eventHandlers={{ click: () => onClick(vehicle) }}
+    />
   );
 }
 
