@@ -8,6 +8,7 @@ import { vehicleTypeColor } from '../services/vehicleType';
 import { tileUrl } from './MapView';
 import type { Departure, Stop } from '../types';
 import { fetchLineStats, type LineStats as LineDetail } from '../services/lineStats';
+import { collectionKey, readCollection } from '../services/rareCollection';
 
 /** Prosječno kašnjenje linije po satu dana (zadnjih 7 dana): crveno kasni, zeleno ranije */
 function HourlyDelay({ line }: { line: string }) {
@@ -28,7 +29,39 @@ function HourlyDelay({ line }: { line: string }) {
   </figure>;
 }
 
-type Tab = 'board' | 'punctuality' | 'replay';
+type Tab = 'board' | 'punctuality' | 'replay' | 'collection';
+type RareVehicle = { zetId: string; type: string; model: string | null };
+
+/** Kolekcija rijetkih vozila: ulovljena (s datumom i linijom) i ona koja još treba uloviti */
+function Collection() {
+  const [all, setAll] = useState<RareVehicle[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const caught = useMemo(readCollection, []);
+  useEffect(() => {
+    fetch(`${API_ROOT}/rare-vehicles`).then(response => response.ok ? response.json() : Promise.reject(new Error(String(response.status))))
+      .then(setAll, () => setFailed(true));
+  }, []);
+  if (failed) return <p className="text-sm text-red-700">{t("Popis rijetkih vozila trenutačno nije dostupan.")}</p>;
+  if (!all) return <p className="text-sm text-slate-600">{t("Učitavam…")}</p>;
+  const sorted = [...all].sort((a, b) => Number(Boolean(caught[collectionKey(b)])) - Number(Boolean(caught[collectionKey(a)])) || a.zetId.localeCompare(b.zetId, 'hr', { numeric: true }));
+  const count = all.filter(vehicle => caught[collectionKey(vehicle)]).length;
+  const day = new Intl.DateTimeFormat('hr-HR', { timeZone: 'Europe/Zagreb', dateStyle: 'short' });
+  return <div className="space-y-4">
+    <p className="text-sm text-slate-700">{t("Rijetko vozilo ulovit ćeš kad otvoriš njegovu karticu dok vozi na liniji. Kolekcija se sprema na ovom uređaju.")}</p>
+    <div>
+      <p className="text-2xl font-bold tabular-nums">{count}/{all.length}</p>
+      <div className="mt-1 h-2 bg-slate-200"><div className="h-2 bg-amber-500" style={{ width: `${all.length ? count / all.length * 100 : 0}%` }} /></div>
+    </div>
+    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">{sorted.map(vehicle => {
+      const entry = caught[collectionKey(vehicle)];
+      return <li key={collectionKey(vehicle)} className={`border px-3 py-2 text-sm ${entry ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white text-slate-500'}`}>
+        <p className="font-bold tabular-nums">{vehicle.type === 'tram' ? t("Tramvaj") : t("Autobus")} {vehicle.zetId}</p>
+        <p className="truncate">{vehicle.model ?? '—'}</p>
+        <p className="text-xs">{entry ? t("Ulovljeno {0} · linija {1}", day.format(entry.at), entry.line) : t("Još nije ulovljeno")}</p>
+      </li>;
+    })}</ul>
+  </div>;
+}
 type Summary = { avgDelay: number; latePct: number; earlyPct: number; samples: number } | null;
 type LineStats = { line: string; today: Summary; week: Summary };
 type TrackPoint = [number, number, number, string];
@@ -214,7 +247,7 @@ export default function PlusPanel({ onClose, unlocked, free = false, cityId, fav
   onClose: () => void; unlocked: boolean; free?: boolean; cityId: string; favoriteStops: Stop[]; initialZetId?: string; minimal: boolean; onUnlock: () => void;
 }) {
   const [tab, setTab] = useState<Tab>(initialZetId ? 'replay' : 'board');
-  const tabs: [Tab, string][] = [['board', t("Moja ploča")], ['punctuality', t("Točnost linija")], ['replay', t("Reprodukcija vožnje")]];
+  const tabs: [Tab, string][] = [['board', t("Moja ploča")], ['punctuality', t("Točnost linija")], ['replay', t("Reprodukcija vožnje")], ['collection', t("Kolekcija")]];
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="plus-title" className="fixed inset-0 z-[1500] flex flex-col bg-white">
       <header className="flex items-center justify-between gap-3 bg-slate-800 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] text-white">
@@ -231,6 +264,7 @@ export default function PlusPanel({ onClose, unlocked, free = false, cityId, fav
           {tab === 'board' && <DepartureBoard cityId={cityId} stops={favoriteStops} />}
           {tab === 'punctuality' && <Punctuality />}
           {tab === 'replay' && <Replay initialZetId={initialZetId} minimal={minimal} />}
+          {tab === 'collection' && <Collection />}
         </div>
       </> : <div className="flex-1 overflow-y-auto p-4">
         <p className="mb-4 text-sm text-slate-700">{t("Jednokratna kupnja od 5,99 € trajno otključava na tvom računu:")}</p>

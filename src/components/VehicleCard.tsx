@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { catchVehicle } from '../services/rareCollection';
 import { vehicleTypeLabel } from '../services/vehicleType';
 import { useAuth } from '../contexts/AuthContext';
 import { reportVehicle } from '../services/auth';
@@ -50,6 +51,12 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
   const [reason, setReason] = useState<'breakdown' | 'delay'>('breakdown');
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
+  // Rijetko vozilo na liniji ide u kolekciju (samo prvi put)
+  const [caught, setCaught] = useState(false);
+  useEffect(() => {
+    setCaught(Boolean(vehicle.rare && vehicle.zetId && vehicle.source === 'realtime' &&
+      catchVehicle({ zetId: vehicle.zetId, type: vehicle.type, model: vehicle.model, line: vehicle.line })));
+  }, [vehicle.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const usualText = usualDelayText(useLineStats(vehicle.line, vehicle.source === 'realtime' && !vehicle.id.startsWith('praha-')));
 
   // Link otvara kartu s ovim vozilom (App čita ?vozilo=ZET ID); u aplikaciji vodi na web-stranicu
@@ -134,6 +141,7 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
         <div className="space-y-2 md:space-y-3">
           {vehicle.offRoute && <p role="status" className="border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">{t("Vozi izvan uobičajene trase. Moguć je obilazak, pa neke stanice možda preskače.")}</p>}
           <NextStops vehicle={vehicle} />
+          {caught && <p role="status" className="border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">{t("Ulovio si rijetko vozilo! Dodano je u tvoju kolekciju (Transitly Plus → Kolekcija).")}</p>}
           {vehicle.rare && vehicle.zetId && <RareVehicleFollows vehicleId={vehicle.zetId} onRequireLogin={onRequireLogin} />}
 
           {lowFloor && (

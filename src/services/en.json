@@ -971,5 +971,11 @@
   "Prosječno kašnjenje po satu dana, zadnjih 7 dana": "Average delay by hour of day, last 7 days",
   "Noćne linije": "Night lines",
   "Označi stanicu zvjezdicom pa će je prečac „Moja stanica” otvarati.": "Star a stop and the “My stop” shortcut will open it.",
-  "Prijavi kvar s fotografijom": "Report a fault with a photo"
+  "Prijavi kvar s fotografijom": "Report a fault with a photo",
+  "Ulovio si rijetko vozilo! Dodano je u tvoju kolekciju (Transitly Plus → Kolekcija).": "You caught a rare vehicle! It's now in your collection (Transitly Plus → Collection).",
+  "Popis rijetkih vozila trenutačno nije dostupan.": "The list of rare vehicles is not available right now.",
+  "Rijetko vozilo ulovit ćeš kad otvoriš njegovu karticu dok vozi na liniji. Kolekcija se sprema na ovom uređaju.": "You catch a rare vehicle by opening its card while it is in service. The collection is saved on this device.",
+  "Ulovljeno {0} · linija {1}": "Caught {0} · line {1}",
+  "Još nije ulovljeno": "Not caught yet",
+  "Kolekcija": "Collection"
 }

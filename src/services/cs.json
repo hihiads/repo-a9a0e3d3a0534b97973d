@@ -504,5 +504,11 @@
   "Prosječno kašnjenje po satu dana, zadnjih 7 dana": "Průměrné zpoždění podle hodiny, posledních 7 dní",
   "Noćne linije": "Noční linky",
   "Označi stanicu zvjezdicom pa će je prečac „Moja stanica” otvarati.": "Označ zastávku hvězdičkou a zkratka „Moje zastávka“ ji otevře.",
-  "Prijavi kvar s fotografijom": "Nahlásit závadu s fotkou"
+  "Prijavi kvar s fotografijom": "Nahlásit závadu s fotkou",
+  "Ulovio si rijetko vozilo! Dodano je u tvoju kolekciju (Transitly Plus → Kolekcija).": "Ulovil jsi vzácné vozidlo! Je ve tvé sbírce (Transitly Plus → Sbírka).",
+  "Popis rijetkih vozila trenutačno nije dostupan.": "Seznam vzácných vozidel teď není k dispozici.",
+  "Rijetko vozilo ulovit ćeš kad otvoriš njegovu karticu dok vozi na liniji. Kolekcija se sprema na ovom uređaju.": "Vzácné vozidlo ulovíš, když otevřeš jeho kartu, zatímco jede na lince. Sbírka se ukládá v tomto zařízení.",
+  "Ulovljeno {0} · linija {1}": "Uloveno {0} · linka {1}",
+  "Još nije ulovljeno": "Zatím neuloveno",
+  "Kolekcija": "Sbírka"
 }

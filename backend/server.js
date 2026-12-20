@@ -33,7 +33,7 @@ import { getBusFleetEntry, setBusFleetStore } from './services/busRegistrations.
 import { migrateStoredTramIds } from './services/zetTramIds.js';
 import { readVehicleNotices, recordVehicleReport, validateVehicleReport } from './services/vehicleReports.js';
 import User from './models/User.js';
-import { auditDashboard, cleanText, dashboardCollection, feedbackCollection, listBulletins, markRareVehicles, readDashboardSettings, saveDashboardSettings } from './services/dashboard.js';
+import { auditDashboard, cleanText, dashboardCollection, feedbackCollection, listBulletins, listRareVehicles, markRareVehicles, readDashboardSettings, saveDashboardSettings } from './services/dashboard.js';
 import { createSiteClosedGate } from './middleware/siteClosed.js';
 import { startOutageWatch } from './services/outageWatch.js';
 import { sendOpsAlert } from './services/email.js';
@@ -1073,6 +1073,13 @@ const plusAccess = [useAuthSession, (req, res, next) => plusFree() ? next() : re
 
 app.get('/api/plus/punctuality', ...plusAccess, asyncRoute(async (req, res) => {
   res.json(await plusData.readPunctuality());
+}));
+
+// Javni popis rijetkih vozila (za kolekciju): samo ZET ID, vrsta i model
+app.get('/api/rare-vehicles', asyncRoute(async (req, res) => {
+  const rows = await listRareVehicles().catch(() => []);
+  res.set('Cache-Control', 'public, max-age=300').json(rows.filter(row => row.rare !== false)
+    .map(row => ({ zetId: String(row._id), type: row.type, model: row.model || null })));
 }));
 
 app.get('/api/plus/line/:line', ...plusAccess, asyncRoute(async (req, res) => {
