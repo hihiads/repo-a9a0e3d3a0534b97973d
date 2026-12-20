@@ -402,6 +402,20 @@ async function readStaticFeed(response, publishMetadata, includeTripTimes = fals
   }
 }
 
+// Zipovi s ZET-ove stranice /gtfs2, najnoviji prvi (stranica ih ne mora navoditi po redu)
+async function zetListedFeeds(allowedOrigin, options) {
+  const listing = await fetchFeed(`${allowedOrigin}/gtfs2`, { ...options, maxBytes: 2 * 1024 * 1024, timeout: 15_000 });
+  if (!listing.ok) {
+    listing.body?.destroy();
+    return [];
+  }
+  const html = await listing.text();
+  const zipKey = href => href.match(/scheduled-(\d{3})-(\d{6})\.zip$/i).slice(1).reverse().join('');
+  return [...new Set([...html.matchAll(/href=["']([^"']*scheduled-\d{3}-\d{6}\.zip)["']/gi)].map(match => match[1]))]
+    .sort((a, b) => zipKey(b).localeCompare(zipKey(a)))
+    .map(href => new URL(href, allowedOrigin).href);
+}
+
 async function loadGtfsData() {
   if (gtfsLoadInProgress) return;
   gtfsLoadInProgress = true;
@@ -410,36 +424,56 @@ async function loadGtfsData() {
 
   try {
     const loaded = await oneFeedAtATime(async () => {
-      let response = await fetchFeed(`${allowedOrigin}/gtfs-scheduled/latest`, options);
-      if (!response.ok) {
-        response.body?.destroy();
-        const listing = await fetchFeed(`${allowedOrigin}/gtfs2`, { ...options, maxBytes: 2 * 1024 * 1024, timeout: 15_000 });
-        if (listing.ok) {
-          const html = await listing.text();
-          // Stranica ne mora navoditi najnoviji vozni red prvi: uzmi onaj s najvećim datumom i brojem
-          const zipKey = href => href.match(/scheduled-(\d{3})-(\d{6})\.zip$/i).slice(1).reverse().join('');
-          const latestZip = [...html.matchAll(/href=["']([^"']*scheduled-\d{3}-\d{6}\.zip)["']/gi)]
-            .map(match => match[1]).sort((a, b) => zipKey(b).localeCompare(zipKey(a)))[0];
-          if (latestZip) response = await fetchFeed(new URL(latestZip, allowedOrigin), options);
-        } else {
-          listing.body?.destroy();
+      // Vikendom ZET kao "latest" objavi vozni red koji vrijedi tek od idućeg tjedna: s njim danas nema polazaka,
+      // a vožnje uživo nisu u njemu. Takav feed se ne prihvaća; zadrži se učitani ili se traži stariji zip s /gtfs2.
+      const runsToday = data => activeServicesFor(data, zagrebDateParts(new Date())).size > 0;
+      if (gtfsLoaded && !runsToday(gtfsData)) gtfsFeedVersion = null;
+      const tried = new Set();
+      let listing = null;
+      let fallback = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        let url = `${allowedOrigin}/gtfs-scheduled/latest`;
+        if (attempt > 0) {
+          listing ??= await zetListedFeeds(allowedOrigin, options);
+          url = listing.find(candidate => !tried.has(candidate));
+          if (!url) break;
         }
+        tried.add(url);
+        const response = await fetchFeed(url, options);
+        if (!response.ok) {
+          response.body?.destroy();
+          continue;
+        }
+        tried.add(response.url);
+        const version = feedVersion(response);
+        // Isti feed kao učitani (koji danas vozi): ponovno parsiranje samo udvostruči zauzetu memoriju
+        if (gtfsLoaded && version && version === gtfsFeedVersion) {
+          response.body?.destroy();
+          return false;
+        }
+        const data = await readStaticFeed(response, metadata => {
+          if (!gtfsLoaded) {
+            gtfsData = { ...gtfsData, ...metadata };
+            realtimeCache = null;
+          }
+        });
+        if (runsToday(data)) {
+          gtfsData = data;
+          gtfsFeedVersion = version;
+          return true;
+        }
+        console.warn(`[GTFS Static] ${response.url}: nema vožnji danas, tražim drugi vozni red`);
+        // S učitanim voznim redom se ne čuva: tri voznog reda istodobno ne stanu u heap
+        if (!gtfsLoaded) fallback ??= data;
       }
-
-      const version = feedVersion(response);
-      // ZET još nije objavio novi feed: ponovno parsiranje istog samo udvostruči zauzetu memoriju
-      if (gtfsLoaded && version && version === gtfsFeedVersion) {
-        response.body?.destroy();
+      // Nijedan feed ne vozi danas: zadrži učitani, a bez njega uzmi prvi (stanice i linije su bolje od ničega)
+      if (gtfsLoaded || !fallback) {
+        if (!gtfsLoaded) throw new Error('ZET vozni red nije dostupan');
         return false;
       }
-      gtfsData = await readStaticFeed(response, metadata => {
-        if (!gtfsLoaded) {
-          gtfsData = { ...gtfsData, ...metadata };
-          realtimeCache = null;
-        }
-    });
-    gtfsFeedVersion = version;
-    return true;
+      gtfsData = fallback;
+      gtfsFeedVersion = null;
+      return true;
     });
     if (!loaded) {
       console.log('[GTFS Static] Feed nije promijenjen, zadržavam učitani vozni red');
