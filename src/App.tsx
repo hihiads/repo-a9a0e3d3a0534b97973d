@@ -635,10 +635,10 @@ function App() {
           <div className="pointer-events-none absolute inset-x-0 top-0 z-[999] space-y-2 px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
             <div className="pointer-events-auto flex items-center gap-2">
               <button type="button" onClick={() => setShowVehicleSearch(true)}
-                className="ui-float flex min-h-12 flex-1 items-center gap-3 rounded-2xl bg-white px-4 text-left text-sm text-slate-500 shadow-[0_8px_30px_rgba(22,45,58,0.18)]">
+                className="flex min-h-12 flex-1 items-center gap-3 rounded-2xl bg-white px-4 text-left text-sm text-slate-500 shadow-[0_8px_30px_rgba(22,45,58,0.18)]">
                 <SearchIcon size={18} aria-hidden="true" />{t("Linija, ZET ID ili stajalište")}
               </button>
-              <span className="ui-float flex min-h-12 items-center gap-1.5 rounded-2xl bg-white px-3 text-xs font-bold tabular-nums text-slate-800 shadow-[0_8px_30px_rgba(22,45,58,0.18)]">
+              <span className="flex min-h-12 items-center gap-1.5 rounded-2xl bg-white px-3 text-xs font-bold tabular-nums text-slate-800 shadow-[0_8px_30px_rgba(22,45,58,0.18)]">
                 <span className={`size-2 rounded-full ${statusDot}`} aria-hidden="true" />{filteredVehicles.length}
               </span>
             </div>
