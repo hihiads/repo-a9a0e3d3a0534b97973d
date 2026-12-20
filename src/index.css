@@ -330,3 +330,6 @@ html.ui-min .transit-web-locate button { background:var(--surface);color:var(--i
 /* Vozilo izvan svoje trase (moguć obilazak): narančasta oznaka linije */
 .vehicle-marker-offroute .vehicle-marker-line { background: #c2410c !important; color: #fff !important; }
 .vehicle-marker-offroute .vehicle-marker-glyph { outline: 3px dashed #c2410c; outline-offset: 2px; }
+
+/* Veliki tekst (Postavke): sve u rem jedinicama raste za četvrtinu */
+html.large-text { font-size: 125%; }

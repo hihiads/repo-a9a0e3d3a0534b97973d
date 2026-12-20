@@ -27,14 +27,27 @@ interface MapViewProps {
   userLocation?: [number, number];
   onVehicleClick: (vehicle: Vehicle) => void;
   onStopClick: (stop: Stop) => void;
+  /** Korisnik je sam pomaknuo ili zumirao kartu */
+  onUserMove?: () => void;
 }
 
-function MapController({ center, zoom }: { center: [number, number]; zoom: number }) {
+function MapController({ center, zoom, onUserMove }: { center: [number, number]; zoom: number; onUserMove?: () => void }) {
   const map = useMap();
+  // Pomak koji pokrene aplikacija (centriranje, praćenje vozila) nije korisnikov pomak karte
+  const programmatic = useRef(false);
 
   useEffect(() => {
+    programmatic.current = true;
+    const done = () => { programmatic.current = false; };
+    map.once('moveend', done);
     map.setView(center, zoom);
+    return () => { map.off('moveend', done); };
   }, [center, zoom, map]);
+
+  useMapEvents({
+    dragstart: () => onUserMove?.(),
+    zoomstart: () => { if (!programmatic.current) onUserMove?.(); }
+  });
 
   return null;
 }
@@ -231,6 +244,7 @@ export default function MapView({
   userLocation,
   onVehicleClick,
   onStopClick,
+  onUserMove,
 }: MapViewProps) {
   const headings = useRef(new HeadingTracker());
   useMemo(() => {
@@ -247,7 +261,7 @@ export default function MapView({
       zoomControl={false}
     >
       <ZoomControl zoomInTitle={t("Povećaj kartu")} zoomOutTitle={t("Smanji kartu")} />
-      <MapController center={center} zoom={zoom} />
+      <MapController center={center} zoom={zoom} onUserMove={onUserMove} />
       <VehicleScaleController />
       <VehicleStyleController style={vehicleIconStyle} />
       <TileLayer

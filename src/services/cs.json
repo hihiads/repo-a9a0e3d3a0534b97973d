@@ -477,5 +477,11 @@
   "Link: {0}": "Odkaz: {0}",
   "Podijeli vožnju": "Sdílet jízdu",
   "Podijeljeno vozilo trenutačno nije na liniji.": "Sdílené vozidlo teď není na lince.",
-  "Podijeli": "Sdílet"
+  "Podijeli": "Sdílet",
+  "Veliki tekst": "Velké písmo",
+  "Pročitaj naglas": "Přečíst nahlas",
+  "Linija {0} prema {1} neće doći.": "Linka {0} směr {1} nepřijede.",
+  "Linija {0} prema {1} stiže sada.": "Linka {0} směr {1} přijíždí teď.",
+  "Linija {0} prema {1} za {2}.": "Linka {0} směr {1} za {2}.",
+  "Stanica {0}.": "Zastávka {0}."
 }

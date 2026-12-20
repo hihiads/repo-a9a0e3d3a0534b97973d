@@ -945,5 +945,11 @@
   "Link: {0}": "Link: {0}",
   "Podijeli vožnju": "Share ride",
   "Podijeljeno vozilo trenutačno nije na liniji.": "The shared vehicle is not in service right now.",
-  "Podijeli": "Share"
+  "Podijeli": "Share",
+  "Veliki tekst": "Large text",
+  "Pročitaj naglas": "Read aloud",
+  "Linija {0} prema {1} neće doći.": "Line {0} to {1} is cancelled.",
+  "Linija {0} prema {1} stiže sada.": "Line {0} to {1} is arriving now.",
+  "Linija {0} prema {1} za {2}.": "Line {0} to {1} in {2}.",
+  "Stanica {0}.": "Stop {0}."
 }

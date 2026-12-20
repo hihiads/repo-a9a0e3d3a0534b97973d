@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, ChevronRight, LockKeyhole, Moon, Palette, Settings, Sun, X, Map } from 'lucide-react';
+import { Check, ChevronRight, LockKeyhole, Moon, Palette, Settings, Sun, X, Map, Type } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { t } from '../services/i18n';
 import { beginDesignCheckout, type useSiteDesign } from '../services/siteDesign';
@@ -36,6 +36,13 @@ export default function SettingsDialog({ onClose, darkMode, onThemeToggle, appea
   const [busy, setBusy] = useState(false);
   const purchaseReturn = new URLSearchParams(location.search).get('design-purchase');
   const [error, setError] = useState(false);
+  const [largeText, setLargeText] = useState(() => document.documentElement.classList.contains('large-text'));
+  function toggleLargeText() {
+    const next = !largeText;
+    setLargeText(next);
+    document.documentElement.classList.toggle('large-text', next);
+    try { localStorage.setItem('transit-large-text', next ? '1' : '0'); } catch { /* applies for this visit */ }
+  }
 
   useEffect(() => {
     const element = dialog.current;
@@ -70,6 +77,10 @@ export default function SettingsDialog({ onClose, darkMode, onThemeToggle, appea
             <button type="button" aria-pressed={darkMode} onClick={onThemeToggle} className="transit-setting-row">
               {darkMode ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
               <span>{t("Tamni način rada")}</span><span className="transit-switch" aria-hidden="true" />
+            </button>
+            <button type="button" aria-pressed={largeText} onClick={toggleLargeText} className="transit-setting-row">
+              <Type size={18} aria-hidden="true" />
+              <span>{t("Veliki tekst")}</span><span className="transit-switch" aria-hidden="true" />
             </button>
           </section>
           <section aria-labelledby="design-heading">

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { vehicleTypeColor } from '../services/vehicleType';
 import { api } from '../api';
-import { t } from '../services/i18n';
+import { language, t } from '../services/i18n';
+import { Volume2 } from 'lucide-react';
+import { croatianMinutes } from '../services/croatianMinutes';
 import { Departure } from '../types';
 import DelayBadge from './DelayBadge';
 import { ALERT_MINUTES, createArrivalWatch, deleteArrivalWatch, pushSupport, useArrivalWatches, type ArrivalWatch } from '../services/arrivalAlerts';
@@ -72,6 +74,24 @@ const REFRESH_MS = 30_000;
 const SHOWN = 3;
 
 /** Iduća tri polaska sa stajališta, osvježavaju se dok je prikazano. */
+const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+const minutesSpoken = (count: number) => language === 'hr' ? croatianMinutes(count) : t("{0} min", count);
+
+/** Čita polaske naglas (sintetizator govora preglednika ili telefona), za slabovidne i kad je zaslon teško čitati. */
+function speakDepartures(stopName: string, departures: Departure[]) {
+  const lines = departures.map(departure => {
+    const minutes = Math.ceil((departure.timestamp - Date.now()) / 60000);
+    if (departure.cancelled) return t("Linija {0} prema {1} neće doći.", departure.route, departure.direction);
+    return minutes <= 0 ? t("Linija {0} prema {1} stiže sada.", departure.route, departure.direction)
+      : t("Linija {0} prema {1} za {2}.", departure.route, departure.direction, minutesSpoken(minutes));
+  });
+  const utterance = new SpeechSynthesisUtterance([t("Stanica {0}.", stopName), ...lines].join(' '));
+  utterance.lang = language === 'en' ? 'en-GB' : language === 'cs' ? 'cs-CZ' : 'hr-HR';
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(utterance);
+}
+
 export default function StopNextDepartures({ cityId, stopId, stopName }: { cityId: string; stopId: string; stopName: string }) {
   const [departures, setDepartures] = useState<Departure[] | null>(null);
   const support = cityId === 'zagreb' ? pushSupport() : 'unsupported';
@@ -111,6 +131,10 @@ export default function StopNextDepartures({ cityId, stopId, stopName }: { cityI
 
   return (
     <div className="mb-3">
+    {canSpeak && <button type="button" onClick={() => speakDepartures(stopName, departures)}
+      className="mb-2 flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">
+      <Volume2 size={18} aria-hidden="true" />{t("Pročitaj naglas")}
+    </button>}
     <ul aria-label={t("Iduća tri polaska")} className="divide-y divide-slate-200 rounded-xl border border-slate-200">
       {departures.map(departure => {
         const minutes = Math.ceil((departure.timestamp - Date.now()) / 60000);

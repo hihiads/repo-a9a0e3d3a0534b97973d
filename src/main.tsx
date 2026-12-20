@@ -21,6 +21,7 @@ const VehicleHistory = React.lazy(() => import('./components/VehicleHistory'));
 
 localizeDocument();
 registerAlertWorker();
+try { if (localStorage.getItem('transit-large-text') === '1') document.documentElement.classList.add('large-text'); } catch { /* storage unavailable */ }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

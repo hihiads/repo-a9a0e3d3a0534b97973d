@@ -424,6 +424,17 @@ function App() {
   // Podijeljena vožnja /?vozilo=ZET ID: kad stignu vozila uživo, odabire to vozilo i centrira kartu na njega
   const sharedVehicle = useRef(new URLSearchParams(window.location.search).get('vozilo'));
   const [shareNotice, setShareNotice] = useState('');
+  // Vozilo iz podijeljenog linka: karta ga prati dok korisnik sam ne pomakne kartu ili zatvori karticu
+  const [followVehicleId, setFollowVehicleId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!followVehicleId) return;
+    const vehicle = selectedVehicle?.id === followVehicleId ? vehicles.find(item => item.id === followVehicleId) : undefined;
+    if (!vehicle) { setFollowVehicleId(null); return; }
+    setMapCenter(current => {
+      const next = vehicleFocus(vehicle);
+      return current[0] === next[0] && current[1] === next[1] ? current : next;
+    });
+  }, [vehicles, selectedVehicle, followVehicleId]);
   useEffect(() => {
     const zetId = sharedVehicle.current;
     if (!zetId || !vehicles.length) return;
@@ -443,6 +454,7 @@ function App() {
     setMapCenter(vehicleFocus(vehicle));
     setMapZoom(16);
     setSelectedVehicle(vehicle);
+    setFollowVehicleId(vehicle.id);
   }, [vehicles]);
 
   // Poveznica /?stop=ID (npr. iz obavijesti "vozilo stiže") otvara stanicu čim se stanice učitaju
@@ -586,7 +598,7 @@ function App() {
     </>
   );
   const SiteHeader = appearance.design === 'minimal' ? MinimalHeader : Header;
-  const mapArea = (selectedCity.status === 'active' ? <MapView vehicles={filteredVehicles} stops={showStops ? stops : []} shapes={shapes} center={mapCenter} zoom={mapZoom} userLocation={userLocation} showStops={showStops} selectedRouteIds={showSelectedRoute ? selectedRouteIds : []} routeStops={showSelectedRoute ? tripStops : []} darkMode={darkMode} minimalDesign={appearance.design === 'minimal'} vehicleIconStyle={vehicleIconStyle} selectedStop={selectedStop} selectedVehicleId={selectedVehicle?.id ?? null} onVehicleClick={setSelectedVehicle} onStopClick={(stop) => { setNearestDistance(null); setSelectedStop(stop); }} /> : <div className="flex h-full w-full items-center justify-center bg-gray-100"><div className="max-w-md p-8 text-center"><div className="mb-2 text-2xl font-bold text-gray-800">{selectedCity.name}</div><div className="mb-4 text-gray-600">{t("Podaci uživo trenutno nisu dostupni za ovaj grad.")}</div><div className="text-sm text-gray-500">{t("Uskoro ćemo dodati podršku za više gradova.")}</div></div></div>);
+  const mapArea = (selectedCity.status === 'active' ? <MapView vehicles={filteredVehicles} stops={showStops ? stops : []} shapes={shapes} center={mapCenter} zoom={mapZoom} userLocation={userLocation} showStops={showStops} selectedRouteIds={showSelectedRoute ? selectedRouteIds : []} routeStops={showSelectedRoute ? tripStops : []} darkMode={darkMode} minimalDesign={appearance.design === 'minimal'} vehicleIconStyle={vehicleIconStyle} selectedStop={selectedStop} selectedVehicleId={selectedVehicle?.id ?? null} onVehicleClick={setSelectedVehicle} onStopClick={(stop) => { setNearestDistance(null); setSelectedStop(stop); }} onUserMove={() => setFollowVehicleId(null)} /> : <div className="flex h-full w-full items-center justify-center bg-gray-100"><div className="max-w-md p-8 text-center"><div className="mb-2 text-2xl font-bold text-gray-800">{selectedCity.name}</div><div className="mb-4 text-gray-600">{t("Podaci uživo trenutno nisu dostupni za ovaj grad.")}</div><div className="text-sm text-gray-500">{t("Uskoro ćemo dodati podršku za više gradova.")}</div></div></div>);
   const overlays = (<>
       {selectedVehicle && (
         <VehicleCard
