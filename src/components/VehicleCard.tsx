@@ -11,6 +11,27 @@ import { vehicleLowFloor } from '../services/lowFloor';
 import { zetRunNumber } from '../services/runNumber';
 import { isNativeApp } from '../services/platform';
 import { Share2 } from 'lucide-react';
+import { useLineStats, type LineStats } from '../services/lineStats';
+
+const delayMinutes = (seconds: number) => Math.max(1, Math.round(Math.abs(seconds) / 60));
+
+/** "U ovo doba obično kasni 3 min. Danas 2 min više nego obično." iz zabilježene točnosti linije */
+function usualDelayText(stats: LineStats | null) {
+  if (!stats) return '';
+  const parts: string[] = [];
+  const usual = stats.hours.find(item => item.hour === stats.hour);
+  if (usual && usual.samples >= 10) {
+    parts.push(usual.avgDelay > 60 ? t("U ovo doba obično kasni {0} min.", delayMinutes(usual.avgDelay))
+      : usual.avgDelay < -60 ? t("U ovo doba obično vozi {0} min ranije.", delayMinutes(usual.avgDelay))
+      : t("U ovo doba obično vozi na vrijeme."));
+  }
+  if (stats.today && stats.week && stats.today.samples >= 10 && stats.week.samples > stats.today.samples) {
+    const diff = stats.today.avgDelay - stats.week.avgDelay;
+    parts.push(Math.abs(diff) < 45 ? t("Danas vozi kao i obično.")
+      : diff > 0 ? t("Danas kasni {0} min više nego obično.", delayMinutes(diff)) : t("Danas kasni {0} min manje nego obično.", delayMinutes(diff)));
+  }
+  return parts.join(' ');
+}
 
 interface VehicleCardProps {
   vehicle: Vehicle;
@@ -29,6 +50,7 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
   const [reason, setReason] = useState<'breakdown' | 'delay'>('breakdown');
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
+  const usualText = usualDelayText(useLineStats(vehicle.line, vehicle.source === 'realtime' && !vehicle.id.startsWith('praha-')));
 
   // Link otvara kartu s ovim vozilom (App čita ?vozilo=ZET ID); u aplikaciji vodi na web-stranicu
   async function shareRide() {
@@ -126,6 +148,7 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
           {vehicle.source === 'realtime' && vehicle.delaySeconds != null && (
             <div className="flex items-center gap-2 text-sm text-slate-700">{t("Kašnjenje") + ":"} <DelayBadge seconds={vehicle.delaySeconds} /></div>
           )}
+          {usualText && <p className="text-sm text-slate-600">{usualText}</p>}
 
           <p className="border-t border-gray-200 pt-2 text-xs text-gray-600">
             {getSourceLabel(vehicle.source)} · {relativeUpdateTime(vehicle.lastUpdate)}

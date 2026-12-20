@@ -74,6 +74,7 @@ export default function VehicleProfileModal({ vehicle, onClose }: VehicleProfile
 
         <div className="min-h-0 overflow-y-auto px-4 py-3 sm:px-5 sm:py-4">
           <VehicleIdentifiers vehicle={details} showPhotos />
+          {details.zetId && <a href={`/feedback?vozilo=${encodeURIComponent(details.zetId)}`} className="mt-3 inline-block text-sm font-semibold underline underline-offset-2">{t("Prijavi kvar s fotografijom")}</a>}
           <h3 className="mt-4 mb-3 text-base font-semibold">{t("Stanice na ovoj vožnji")}</h3>
           {error && <p role="status" className="mb-3 text-sm text-slate-600">
             {profile ? t("Osvježavanje nije uspjelo. Prikazani su zadnji dostupni podaci.") : t("Stanice trenutačno nije moguće učitati.")}

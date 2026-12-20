@@ -277,7 +277,7 @@ export function DashboardRareVehicles({ request }: { request: AdminRequest }) {
 }
 
 interface Report { id: string; vehicleId?: string; line: string; type: string; reason: string; count: number; state: string }
-interface Feedback { _id: string; category: string; area: string; text: string; state: string; createdAt: string }
+interface Feedback { _id: string; category: string; area: string; text: string; state: string; createdAt: string; email?: string; vehicleId?: string | null; hasPhoto?: boolean }
 
 export function DashboardReports({ request }: { request: AdminRequest }) {
   const path = '/dashboard/reports';
@@ -329,7 +329,9 @@ export function DashboardFeedback({ request }: { request: AdminRequest }) {
     {!panel.busy && !panel.data.length && <p className="text-sm">{t("Trenutačno nema prijava grešaka.")}</p>}
     <ul className="divide-y divide-slate-200">{panel.data.map(row => <li key={row._id} className="space-y-2 py-3 text-sm">
       <p className="font-semibold">{row.area.toUpperCase()} · {t(feedbackCategories[row.category])} · {row.state === 'open' ? t("Otvoreno") : t("Riješeno")}</p>
+      <p className="text-slate-700">{row.email ? <>{t("Prijavio:") + " "}<a className="underline" href={`mailto:${row.email}`}>{row.email}</a></> : t("Anonimna prijava (prije obvezne prijave)")}{row.vehicleId && ` · ZET ID ${row.vehicleId}`}</p>
       <p className="whitespace-pre-wrap break-words">{row.text}</p>
+      {row.hasPhoto && <a href={`/api/admin/dashboard/feedback/${row._id}/photo`} target="_blank" rel="noreferrer"><img src={`/api/admin/dashboard/feedback/${row._id}/photo`} alt={t("Fotografija uz prijavu")} className="max-h-60 rounded-lg border border-slate-200" loading="lazy" /></a>}
       <div className="flex flex-wrap items-center gap-3">
         <small>{formatZagreb(row.createdAt)}</small>
         <button className={button} disabled={panel.busy} onClick={() => void panel.act(() => request(path + '/' + row._id, edit('PATCH', { state: row.state === 'open' ? 'resolved' : 'open' })))}>

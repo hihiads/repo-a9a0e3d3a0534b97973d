@@ -10,7 +10,41 @@
   "background_color": "#071a2b",
   "theme_color": "#071a2b",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Moja stanica",
+      "short_name": "Moja stanica",
+      "description": "Polasci s prve omiljene stanice",
+      "url": "/?moja-stanica=1",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Moja ploča",
+      "short_name": "Moja ploča",
+      "description": "Polasci sa svih omiljenih stanica",
+      "url": "/?ploca=1",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }

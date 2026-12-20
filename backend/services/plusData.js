@@ -4,6 +4,8 @@ import { dashboardCollection } from './dashboard.js';
 // i trag vožnje (pozicije vozila kroz dan, za reprodukciju na karti). Bilježi se jednom u minuti.
 
 const zagrebDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Zagreb', dateStyle: 'short' });
+const zagrebHour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Zagreb', hour: '2-digit', hourCycle: 'h23' });
+export const hourOf = time => zagrebHour.format(time);
 const dayMs = 86_400_000;
 export const STATS_DAYS = 7;
 export const TRACK_DAYS = 3;
@@ -92,7 +94,13 @@ export function createPlusRecorder() {
     const { stats, tracks } = await collections();
     if (sample.size) {
       const inc = {};
-      for (const [line, entry] of sample) for (const field of ['n', 'sum', 'late', 'early']) inc[`lines.${line}.${field}`] = entry[field];
+      const hour = hourOf(now);
+      for (const [line, entry] of sample) {
+        for (const field of ['n', 'sum', 'late', 'early']) inc[`lines.${line}.${field}`] = entry[field];
+        // Isto po satu dana, za "u ovo doba obično kasni"
+        inc[`lines.${line}.h.${hour}.n`] = entry.n;
+        inc[`lines.${line}.h.${hour}.sum`] = entry.sum;
+      }
       await stats.updateOne({ _id: day }, { $setOnInsert: { expiresAt: new Date(Date.parse(day) + (STATS_DAYS + 1) * dayMs) }, $inc: inc }, { upsert: true });
     }
     if (points.length) {
@@ -121,6 +129,33 @@ export function createPlusRecorder() {
       lines: [...week].map(([line, total]) => ({ line, today: summarize(todayLines[line]), week: summarize(total) })) };
   }
 
+  /** Jedna linija: danas, zadnjih STATS_DAYS dana i prosjek po satu dana (sati s barem 5 uzoraka). */
+  async function readLine(line, now = Date.now()) {
+    const today = dayOf(now);
+    const { stats } = await collections();
+    const days = await stats.find({ _id: { $gte: dayOf(now - (STATS_DAYS - 1) * dayMs), $lte: today } },
+      { projection: { [`lines.${line}`]: 1 }, maxTimeMS: 3000 }).toArray();
+    const week = { n: 0, sum: 0, late: 0, early: 0 };
+    const hours = new Map();
+    for (const doc of days) {
+      const entry = doc.lines?.[line];
+      if (!entry) continue;
+      for (const field of ['n', 'sum', 'late', 'early']) week[field] += entry[field] ?? 0;
+      for (const [hour, value] of Object.entries(entry.h ?? {})) {
+        const total = hours.get(hour) ?? { n: 0, sum: 0 };
+        total.n += value.n ?? 0;
+        total.sum += value.sum ?? 0;
+        hours.set(hour, total);
+      }
+    }
+    return {
+      line, hour: hourOf(now),
+      today: summarize(days.find(doc => doc._id === today)?.lines?.[line]), week: summarize(week),
+      hours: [...hours].filter(([, total]) => total.n >= 5).sort(([a], [b]) => a.localeCompare(b))
+        .map(([hour, total]) => ({ hour, avgDelay: Math.round(total.sum / total.n), samples: total.n }))
+    };
+  }
+
   /** Trag vozila za dan: točke [sekunda, lat, lon, linija] i dani za koje postoji trag. */
   async function readTrack(zetId, day) {
     const { tracks } = await collections();
@@ -129,5 +164,5 @@ export function createPlusRecorder() {
     return { days: [...new Set(docs.map(doc => doc.day))].sort().reverse(), type: match?.type ?? null, points: match?.pts ?? [] };
   }
 
-  return { record, readPunctuality, readTrack };
+  return { record, readPunctuality, readLine, readTrack };
 }

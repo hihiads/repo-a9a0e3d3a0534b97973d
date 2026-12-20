@@ -154,8 +154,15 @@ router.put('/report-restriction',
   }));
 
 router.get('/feedback', asyncRoute(async (req, res) => {
-  res.json(await (await feedbackCollection()).find({ expiresAt: { $gt: new Date() } })
-    .sort({ state: 1, createdAt: -1 }).limit(80).toArray());
+  const rows = await (await feedbackCollection()).find({ expiresAt: { $gt: new Date() } }, { projection: { photo: 0 } })
+    .sort({ state: 1, createdAt: -1 }).limit(80).toArray();
+  res.json(rows.map(({ photoBytes, ...row }) => ({ ...row, hasPhoto: Boolean(photoBytes) })));
+}));
+router.get('/feedback/:id/photo', asyncRoute(async (req, res) => {
+  if (!/^[a-f0-9]{24}$/.test(req.params.id)) return res.sendStatus(400);
+  const row = await (await feedbackCollection()).findOne({ _id: new mongoose.Types.ObjectId(req.params.id) }, { projection: { photo: 1 } });
+  if (!row?.photo) return res.sendStatus(404);
+  res.set('Cache-Control', 'private, no-store').type('image/webp').send(Buffer.from(row.photo.buffer ?? row.photo));
 }));
 router.patch('/feedback/:id', asyncRoute(async (req, res) => {
   const { state } = req.body ?? {};

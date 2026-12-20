@@ -26,7 +26,7 @@ import { getDevicePosition } from './services/deviceLocation';
 import { API_ROOT, isNativeApp } from './services/platform';
 import NativeTabBar, { type NativeTab } from './components/NativeTabBar';
 import DeleteAccountDialog from './components/DeleteAccountDialog';
-import { Bell, CalendarDays, ChevronRight, Gem, History, LocateFixed, MapPin, Search as SearchIcon } from 'lucide-react';
+import { Bell, CalendarDays, ChevronRight, Gem, History, LocateFixed, MapPin, Search as SearchIcon, Moon } from 'lucide-react';
 import { alertsAllowed, showAlert } from './services/alerts';
 import InstallAppPrompt from './components/InstallAppPrompt';
 import TransitLoadingAnimation from './components/TransitLoadingAnimation';
@@ -44,6 +44,13 @@ import { isStepFree } from './services/lowFloor';
 function vehicleFocus(vehicle: { lat: number; lon: number }): [number, number] {
   const shift = window.innerWidth < 768 ? window.innerHeight * 0.22 * 1.7 / 111_320 : 0;
   return [vehicle.lat - shift, vehicle.lon];
+}
+
+// Noć u Zagrebu: od 23:00 do 4:30, kad većinom voze noćne linije
+function isZagrebNight(now = new Date()) {
+  const [hour, minute] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Zagreb', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .format(now).split(':').map(Number);
+  return hour >= 23 || hour * 60 + minute < 4 * 60 + 30;
 }
 
 function App() {
@@ -387,8 +394,13 @@ function App() {
   }
 
   // Izračun u renderu (useMemo) umjesto u efektu: svako osvježavanje vozila radi jedan render, ne dva
+  const nightLines = useMemo(() => routes.filter(route => route.night).map(route => route.shortName), [routes]);
+  const night = isZagrebNight() && nightLines.length > 0;
+  // Noću karta prikazuje samo noćne linije; korisnik to može isključiti
+  const [nightOnly, setNightOnly] = useState(true);
   const filteredVehicles = useMemo(() => {
     let filtered = vehicles;
+    if (night && nightOnly && !selectedLine) filtered = filtered.filter(v => nightLines.includes(v.line));
 
     if (selectedType !== 'all') {
       filtered = filtered.filter(v => v.type === selectedType);
@@ -409,7 +421,7 @@ function App() {
     }
 
     return filtered;
-  }, [vehicles, selectedType, selectedLine, onlyFavorites, favorites.lines, onlyLowFloor]);
+  }, [vehicles, selectedType, selectedLine, onlyFavorites, favorites.lines, onlyLowFloor, night, nightOnly, nightLines]);
 
   const selectedTripId = selectedVehicle?.tripId ?? null;
   useEffect(() => {
@@ -466,6 +478,23 @@ function App() {
       setSelectedLine(line);
       params.delete('linija');
       window.history.replaceState(null, '', `${window.location.pathname}${params.toString() ? `?${params}` : ''}${window.location.hash}`);
+    }
+    // Prečaci s ikone aplikacije (manifest): Moja ploča i Moja stanica (prva omiljena stanica)
+    if (params.has('ploca')) {
+      setPlus({ zetId: '' });
+      params.delete('ploca');
+      window.history.replaceState(null, '', `${window.location.pathname}${params.toString() ? `?${params}` : ''}${window.location.hash}`);
+    }
+    if (params.has('moja-stanica') && stops.length) {
+      params.delete('moja-stanica');
+      window.history.replaceState(null, '', `${window.location.pathname}${params.toString() ? `?${params}` : ''}${window.location.hash}`);
+      const mine = favorites.stops[0];
+      if (mine) openFavoriteStop(mine);
+      else {
+        setShareNotice(t("Označi stanicu zvjezdicom pa će je prečac „Moja stanica” otvarati."));
+        window.setTimeout(() => setShareNotice(''), 8000);
+      }
+      return;
     }
     const stopId = params.get('stop');
     if (!stopId || !stops.length) return;
@@ -552,6 +581,10 @@ function App() {
           setSelectedVehicle(vehicle);
         }} />);
   const openSettings = () => { setShowMapMenu(false); setShowSettings(true); };
+  const nightChip = night && !selectedLine && <button type="button" aria-pressed={nightOnly} onClick={() => setNightOnly(value => !value)}
+    className={`ui-float absolute bottom-8 left-3 z-[999] flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold shadow-md ${nightOnly ? 'bg-slate-900 text-white' : 'bg-white text-slate-800'}`}>
+    <Moon size={16} aria-hidden="true" />{nightOnly ? t("Noćne linije") : t("Sve linije")}
+  </button>;
   const menuContent = (
     <nav aria-label={t("Izbornik")} className="grid gap-1">
       <SettingsEntry onClick={openSettings} />
@@ -695,6 +728,7 @@ function App() {
         {maintenance && <p className="relative z-[1001] bg-amber-100 px-3 py-2 text-sm text-amber-950">{t("Lokacije vozila privremeno su skrivene.")}</p>}
         <div className="native-tab-page absolute inset-x-0 top-0" onPointerDownCapture={event => reportActivity(event.nativeEvent)}>
           {mapArea}
+          {nightChip}
           <div className="pointer-events-none absolute inset-x-0 top-0 z-[999] space-y-2 px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
             <div className="pointer-events-auto flex items-center gap-2">
               <button type="button" onClick={() => setShowVehicleSearch(true)}
@@ -788,6 +822,7 @@ function App() {
         <div className="relative min-h-0 flex-1">
           {appearance.design === 'classic' && <div className="absolute left-14 right-3 top-2 z-[999] md:hidden"><FilterPanel compact {...filterPanelProps} /></div>}
           {mapArea}
+          {nightChip}
           <div className="transit-web-locate">{locateActions}</div>
           {locationMessage && <p role="status" className="absolute bottom-20 left-3 right-16 z-[999] rounded-xl bg-white p-3 text-sm text-slate-700 shadow-lg">{locationMessage}</p>}
         </div>

@@ -58,6 +58,8 @@ export interface Route {
   type: 'bus' | 'tram' | 'trolleybus';
   color?: string | null;
   textColor?: string | null;
+  /** Noćna linija (većina vožnji između 22:30 i 4:30) */
+  night?: boolean;
 }
 
 export interface TransitShape {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { X, Play, Pause } from 'lucide-react';
 import { CircleMarker, MapContainer, Polyline, TileLayer, useMap } from 'react-leaflet';
 import { api } from '../api';
@@ -7,6 +7,26 @@ import { t } from '../services/i18n';
 import { vehicleTypeColor } from '../services/vehicleType';
 import { tileUrl } from './MapView';
 import type { Departure, Stop } from '../types';
+import { fetchLineStats, type LineStats as LineDetail } from '../services/lineStats';
+
+/** Prosječno kašnjenje linije po satu dana (zadnjih 7 dana): crveno kasni, zeleno ranije */
+function HourlyDelay({ line }: { line: string }) {
+  const [stats, setStats] = useState<LineDetail | null | undefined>(undefined);
+  useEffect(() => { void fetchLineStats(line).then(setStats); }, [line]);
+  if (stats === undefined) return <p className="py-2 text-sm text-slate-600">{t("Učitavam…")}</p>;
+  if (!stats?.hours.length) return <p className="py-2 text-sm text-slate-600">{t("Još nema dovoljno podataka po satu.")}</p>;
+  const max = Math.max(60, ...stats.hours.map(item => Math.abs(item.avgDelay)));
+  return <figure className="py-2">
+    <figcaption className="mb-1 text-xs text-slate-600">{t("Prosječno kašnjenje po satu dana, zadnjih 7 dana")}</figcaption>
+    <div className="flex h-24 items-end gap-0.5" role="img" aria-label={stats.hours.map(item => `${item.hour}h ${delayText(item.avgDelay)}`).join(', ')}>
+      {stats.hours.map(item => <div key={item.hour} className="flex min-w-0 flex-1 flex-col items-center justify-end" title={`${item.hour}:00 ${delayText(item.avgDelay)}`}>
+        <div className={item.avgDelay > 60 ? 'w-full bg-red-600' : item.avgDelay < -60 ? 'w-full bg-emerald-600' : 'w-full bg-slate-400'}
+          style={{ height: `${Math.max(4, Math.abs(item.avgDelay) / max * 80)}px` }} />
+        <span className="mt-0.5 text-[10px] tabular-nums text-slate-600">{item.hour}</span>
+      </div>)}
+    </div>
+  </figure>;
+}
 
 type Tab = 'board' | 'punctuality' | 'replay';
 type Summary = { avgDelay: number; latePct: number; earlyPct: number; samples: number } | null;
@@ -71,6 +91,7 @@ function Punctuality() {
   const [data, setData] = useState<{ lines: LineStats[]; days: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
+  const [openLine, setOpenLine] = useState<string | null>(null);
   useEffect(() => { plusFetch<{ lines: LineStats[]; days: number }>('punctuality').then(setData, () => setFailed(true)); }, []);
 
   const lines = useMemo(() => (data?.lines ?? []).filter(item => item.week && item.week.samples >= 20)
@@ -101,12 +122,16 @@ function Punctuality() {
         <th scope="col" className="py-2">{t("Linija")}</th><th scope="col" className="py-2 text-right">{t("Danas")}</th>
         <th scope="col" className="py-2 text-right">{t("Tjedan")}</th><th scope="col" className="py-2 text-right">{t("Kasni")}</th>
       </tr></thead>
-      <tbody>{shown.map(item => <tr key={item.line} className="border-b border-slate-200">
-        <th scope="row" className="py-2 text-left font-bold">{item.line}</th>
+      <tbody>{shown.map(item => <Fragment key={item.line}><tr className="border-b border-slate-200">
+        <th scope="row" className="py-2 text-left font-bold">
+          <button type="button" aria-expanded={openLine === item.line} onClick={() => setOpenLine(openLine === item.line ? null : item.line)} className="underline underline-offset-2">{item.line}</button>
+        </th>
         <td className="py-2 text-right tabular-nums">{item.today ? delayText(item.today.avgDelay) : '–'}</td>
         <td className="py-2 text-right tabular-nums">{delayText(item.week!.avgDelay)}</td>
         <td className="py-2 text-right tabular-nums">{item.week!.latePct} %</td>
-      </tr>)}</tbody>
+      </tr>
+      {openLine === item.line && <tr className="border-b border-slate-200"><td colSpan={4}><HourlyDelay line={item.line} /></td></tr>}
+      </Fragment>)}</tbody>
     </table>
   </div>;
 }

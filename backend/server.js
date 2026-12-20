@@ -2,6 +2,7 @@ import { stripeDesignWebhook } from './services/designPayments.js';
 import { hasStrongAdminPassword, isDev } from './config/env.js';
 import express from 'express';
 import mongoose from 'mongoose';
+import sharp from 'sharp';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
@@ -40,6 +41,7 @@ import { alertRareVehicleFollowers } from './services/rareVehicleAlerts.js';
 import { createVehicleHistory, historyDates, readVehicleHistory, recordVehicleHistory } from './services/vehicleHistory.js';
 import { createPlusRecorder, validDay, validZetId } from './services/plusData.js';
 import { createOffRouteTracker } from './services/offRoute.js';
+import { nightRouteIds } from './services/nightLines.js';
 import { buildSeoIndex, byLine, renderLineIndex, renderLinePage, renderSitemap, renderStopIndex, renderStopPage, slugify } from './services/seoPages.js';
 import { plusFree } from './services/designPayments.js';
 import { readAnnouncement } from './services/siteAnnouncement.js';
@@ -1073,6 +1075,12 @@ app.get('/api/plus/punctuality', ...plusAccess, asyncRoute(async (req, res) => {
   res.json(await plusData.readPunctuality());
 }));
 
+app.get('/api/plus/line/:line', ...plusAccess, asyncRoute(async (req, res) => {
+  const { line } = req.params;
+  if (!/^[A-Za-z0-9-]{1,16}$/.test(line)) return res.status(400).json({ error: 'Neispravna linija.' });
+  res.json(await plusData.readLine(line));
+}));
+
 app.get('/api/plus/track/:zetId', ...plusAccess, asyncRoute(async (req, res) => {
   const { zetId } = req.params;
   const day = String(req.query.day ?? '');
@@ -1190,17 +1198,47 @@ app.get('/api/announcement', asyncRoute(async (req, res) => {
 
 const feedbackLimit = { windowMs: 60 * 60 * 1000, standardHeaders: true, legacyHeaders: false,
   message: { error: 'Previše prijava. Pokušajte kasnije.' } };
-app.post('/api/feedback', requireTrustedOrigin, rateLimit({ ...feedbackLimit, limit: 3 }),
+// Prijave grešaka i kvarova šalju samo prijavljeni korisnici s potvrđenim emailom; admin vidi tko je prijavio
+async function verifiedReporter(req, res) {
+  const user = await User.findById(req.session.userId).select('email emailVerified').lean();
+  if (!user?.emailVerified) { res.status(403).json({ error: 'Potvrdite email adresu prije prijave.' }); return null; }
+  return user;
+}
+
+app.post('/api/feedback', requireTrustedOrigin, useAuthSession, requireAuth, rateLimit({ ...feedbackLimit, limit: 5, keyGenerator: req => req.session.userId }),
   rateLimit({ ...feedbackLimit, limit: 100, keyGenerator: () => 'feedback' }), asyncRoute(async (req, res) => {
     const { category, area } = req.body ?? {};
     const text = cleanText(req.body?.text, 600);
-    if (!req.is('application/json') || !['map', 'search', 'data', 'other'].includes(category) ||
+    const vehicleId = category === 'vehicle' && /^\d{1,8}$/.test(String(req.body?.vehicleId ?? '')) ? String(req.body.vehicleId) : null;
+    if (!req.is('application/json') || !['map', 'search', 'data', 'vehicle', 'other'].includes(category) ||
       !['zet', 'hzpp', 'other'].includes(area) || !text || text.length < 10) {
       return res.status(400).json({ error: 'Opišite problem u 10 do 600 znakova.' });
     }
+    const user = await verifiedReporter(req, res);
+    if (!user) return;
     const now = new Date();
-    await (await feedbackCollection()).insertOne({ category, area, text, state: 'open', createdAt: now, expiresAt: new Date(+now + 30 * 86400_000) });
-    res.set('Cache-Control', 'no-store').status(201).json({ message: 'Prijava je zaprimljena.' });
+    const { insertedId } = await (await feedbackCollection()).insertOne({
+      category, area, text, vehicleId, userId: String(user._id), email: user.email,
+      state: 'open', createdAt: now, expiresAt: new Date(+now + 30 * 86400_000)
+    });
+    res.set('Cache-Control', 'no-store').status(201).json({ id: String(insertedId), message: 'Prijava je zaprimljena.' });
+  }));
+
+// Jedna fotografija uz vlastitu prijavu, unutar 15 minuta; sprema se smanjena (do 1280 px, WebP) i briše s prijavom
+app.post('/api/feedback/:id/photo', requireTrustedOrigin, useAuthSession, requireAuth, rateLimit({ ...feedbackLimit, limit: 5, keyGenerator: req => req.session.userId }),
+  express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '8mb' }), asyncRoute(async (req, res) => {
+    if (!/^[a-f0-9]{24}$/.test(req.params.id) || !Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Pošaljite fotografiju (JPEG, PNG ili WebP).' });
+    const feedback = await feedbackCollection();
+    const filter = { _id: new mongoose.Types.ObjectId(req.params.id), userId: String(req.session.userId), photoBytes: { $exists: false },
+      createdAt: { $gt: new Date(Date.now() - 15 * 60_000) } };
+    if (!await feedback.countDocuments(filter, { limit: 1 })) return res.status(404).json({ error: 'Prijava nije pronađena.' });
+    let photo;
+    try {
+      photo = await sharp(req.body, { limitInputPixels: 40_000_000, failOn: 'warning' }).timeout({ seconds: 20 }).autoOrient()
+        .resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true }).webp({ quality: 75 }).toBuffer();
+    } catch { return res.status(400).json({ error: 'Fotografiju nije moguće pročitati.' }); }
+    await feedback.updateOne(filter, { $set: { photo, photoBytes: photo.length } });
+    res.set('Cache-Control', 'no-store').status(201).json({ message: 'Fotografija je dodana.' });
   }));
 
 function publicStatus(options) {
@@ -1292,8 +1330,12 @@ app.get('/api/routes/:cityId', (req, res) => {
 
   let payload = routesPayloadCache.get(data.routes);
   if (!payload) {
+    // Noćne linije tek kad je vozni red potpuno učitan, inače se odgovor ne sprema
+    const ready = cityLoaded(cityId) && data.stopTimesByStop instanceof Map && data.stopTimesByStop.size > 0;
+    const night = ready ? nightRouteIds(data.trips, data.stopTimesByStop) : new Set();
     payload = {
       routes: data.routes.map(route => ({
+        ...(night.has(String(route.route_id)) && { night: true }),
         id: String(route.route_id),
         shortName: String(route.route_short_name ?? ''),
         longName: String(route.route_long_name ?? ''),
@@ -1304,7 +1346,7 @@ app.get('/api/routes/:cityId', (req, res) => {
       status: 'loaded',
       count: data.routes.length
     };
-    routesPayloadCache.set(data.routes, payload);
+    if (ready) routesPayloadCache.set(data.routes, payload);
   }
   sendStaticJson(req, res, payload);
 });
