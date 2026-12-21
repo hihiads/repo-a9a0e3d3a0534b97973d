@@ -3,6 +3,8 @@ import { hasStrongAdminPassword, isDev } from './config/env.js';
 import express from 'express';
 import mongoose from 'mongoose';
 import sharp from 'sharp';
+// libvips inače drži do 50 MB međurezultata nakon obrade slika; poslužitelj ima samo 512 MB
+sharp.cache(false);
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
@@ -1241,7 +1243,7 @@ app.post('/api/feedback', requireTrustedOrigin, useAuthSession, requireAuth, rat
 
 // Jedna fotografija uz vlastitu prijavu, unutar 15 minuta; sprema se smanjena (do 1280 px, WebP) i briše s prijavom
 app.post('/api/feedback/:id/photo', requireTrustedOrigin, useAuthSession, requireAuth, rateLimit({ ...feedbackLimit, limit: 5, keyGenerator: req => req.session.userId }),
-  express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '8mb' }), asyncRoute(async (req, res) => {
+  express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '3mb' }), asyncRoute(async (req, res) => {
     if (!/^[a-f0-9]{24}$/.test(req.params.id) || !Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Pošaljite fotografiju (JPEG, PNG ili WebP).' });
     const feedback = await feedbackCollection();
     const filter = { _id: new mongoose.Types.ObjectId(req.params.id), userId: String(req.session.userId), photoBytes: { $exists: false },
@@ -1249,7 +1251,8 @@ app.post('/api/feedback/:id/photo', requireTrustedOrigin, useAuthSession, requir
     if (!await feedback.countDocuments(filter, { limit: 1 })) return res.status(404).json({ error: 'Prijava nije pronađena.' });
     let photo;
     try {
-      photo = await sharp(req.body, { limitInputPixels: 40_000_000, failOn: 'warning' }).timeout({ seconds: 20 }).autoOrient()
+      // Preglednik šalje najviše 1600 px; manja granica čuva memoriju poslužitelja (512 MB) pri dekodiranju
+      photo = await sharp(req.body, { limitInputPixels: 4_000_000, failOn: 'warning' }).timeout({ seconds: 20 }).autoOrient()
         .resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true }).webp({ quality: 75 }).toBuffer();
     } catch { return res.status(400).json({ error: 'Fotografiju nije moguće pročitati.' }); }
     await feedback.updateOne(filter, { $set: { photo, photoBytes: photo.length } });
