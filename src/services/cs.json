@@ -515,5 +515,8 @@
   "Slobodnih mjesta: {0}": "Volná místa: {0}",
   "Podaci: nextbike (CC0)": "Data: nextbike (CC0)",
   "Prikaži Bajs stanice (javni bicikli)": "Zobrazit stanice Bajs (sdílená kola)",
-  "Božićni ukras": "Vánoční výzdoba"
+  "Božićni ukras": "Vánoční výzdoba",
+  "Raspored voznog reda trenutačno nije dostupan.": "Rozpis oběhu teď není k dispozici.",
+  "Za ovaj vozni red danas nema vožnji u voznom redu.": "Tento oběh dnes nemá žádné spoje.",
+  "Današnje vožnje voznog reda": "Dnešní spoje tohoto oběhu"
 }

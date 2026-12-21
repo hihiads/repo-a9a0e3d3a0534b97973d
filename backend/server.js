@@ -45,6 +45,7 @@ import { createPlusRecorder, validDay, validZetId } from './services/plusData.js
 import { createOffRouteTracker } from './services/offRoute.js';
 import { nightRouteIds } from './services/nightLines.js';
 import { bikeStations } from './services/bikeShare.js';
+import { runSchedule, tripBounds } from './services/runSchedule.js';
 import { buildSeoIndex, byLine, renderLineIndex, renderLinePage, renderSitemap, renderStopIndex, renderStopPage, slugify } from './services/seoPages.js';
 import { plusFree } from './services/designPayments.js';
 import { readAnnouncement } from './services/siteAnnouncement.js';
@@ -1451,6 +1452,27 @@ app.get('/api/:cityId/route/:routeId/stops', (req, res) => {
   }
   const directions = cache.get(key);
   res.json({ directions, status: directions.length ? 'loaded' : 'unavailable' });
+});
+
+// Dnevni raspored voznog reda (npr. 161/1 = 16101): sve današnje vožnje tog voznog reda, i na drugim linijama
+const tripBoundsCache = new WeakMap();
+const runScheduleCache = new Map();
+app.get('/api/zagreb/run/:run', (req, res) => {
+  const { run } = req.params;
+  if (!/^\d{3,7}$/.test(run)) return res.status(400).json({ error: 'Neispravan vozni red.' });
+  const data = cityData('zagreb');
+  if (!cityLoaded('zagreb') || !(data.stopTimesByStop instanceof Map)) return res.status(503).json({ error: 'Vozni red se učitava.' });
+  const today = zagrebDateParts(new Date());
+  const key = `${today.year}-${today.month}-${today.day}:${run}`;
+  let trips = runScheduleCache.get(key);
+  if (!trips) {
+    let bounds = tripBoundsCache.get(data.trips);
+    if (!bounds) tripBoundsCache.set(data.trips, bounds = tripBounds(data.trips.length, data.stopTimesByStop));
+    trips = runSchedule({ trips: data.trips, routesById: data.routesById, stopsById: data.stopsById, bounds, activeServices: activeServicesFor(data, today), run });
+    if (runScheduleCache.size > 500) runScheduleCache.clear();
+    runScheduleCache.set(key, trips);
+  }
+  res.set('Cache-Control', 'public, max-age=600').json({ run, trips });
 });
 
 /** Vozilo uživo po id-u, s vožnjama njegove mreže: id-jevi praških vozila počinju s "praha-". */

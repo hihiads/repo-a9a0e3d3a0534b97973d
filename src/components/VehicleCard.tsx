@@ -10,9 +10,38 @@ import { relativeUpdateTime, t } from '../services/i18n';
 import { Vehicle } from '../types';
 import { vehicleLowFloor } from '../services/lowFloor';
 import { zetRunNumber } from '../services/runNumber';
-import { isNativeApp } from '../services/platform';
+import { API_ROOT, isNativeApp } from '../services/platform';
+import { api } from '../api';
+import { vehicleTramModel } from '../services/zetTramModel';
+import { vehicleTypeColor } from '../services/vehicleType';
+import { isPrague } from '../services/network';
 import { Share2 } from 'lucide-react';
 import { useLineStats, type LineStats } from '../services/lineStats';
+
+type RunTrip = { tripId: string; line: string; type: Vehicle['type']; headsign: string; start: string; end: string; from: string; to: string };
+
+/** Sve današnje vožnje voznog reda (npr. 161/1), i na drugim linijama; trenutna je istaknuta */
+function RunSchedule({ tripId }: { tripId: string }) {
+  const run = tripId.split('_')[2];
+  const [trips, setTrips] = useState<RunTrip[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    fetch(`${API_ROOT}/zagreb/run/${encodeURIComponent(run)}`).then(response => response.ok ? response.json() : Promise.reject(new Error(String(response.status))))
+      .then(result => setTrips(result.trips), () => setFailed(true));
+  }, [run]);
+  if (failed) return <p className="text-sm text-red-700">{t("Raspored voznog reda trenutačno nije dostupan.")}</p>;
+  if (!trips) return <p className="text-sm text-slate-600">{t("Učitavam…")}</p>;
+  if (!trips.length) return <p className="text-sm text-slate-600">{t("Za ovaj vozni red danas nema vožnji u voznom redu.")}</p>;
+  const current = trips.findIndex(trip => trip.tripId === tripId);
+  return <ol aria-label={t("Današnje vožnje voznog reda")} className="divide-y divide-slate-200 border border-slate-200">
+    {trips.map((trip, index) => <li key={trip.tripId} aria-current={index === current ? 'true' : undefined}
+      className={`flex items-center gap-2 px-2 py-1.5 text-sm ${index === current ? 'bg-amber-50 font-semibold' : current >= 0 && index < current ? 'text-slate-400' : ''}`}>
+      <span className="tabular-nums w-24 shrink-0">{trip.start}–{trip.end}</span>
+      <span className={`grid min-w-9 shrink-0 place-items-center px-1 text-xs font-bold text-white ${vehicleTypeColor(trip.type)}`}>{trip.line}</span>
+      <span className="min-w-0 flex-1 truncate">{trip.from} → {trip.to}</span>
+    </li>)}
+  </ol>;
+}
 
 const delayMinutes = (seconds: number) => Math.max(1, Math.round(Math.abs(seconds) / 60));
 
@@ -74,6 +103,17 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
   const [reported, setReported] = useState(false);
   const lowFloor = vehicleLowFloor(vehicle);
   const runNumber = zetRunNumber(vehicle.tripId);
+  const [showRun, setShowRun] = useState(false);
+  // ZET ID i model u kartici; model autobusa dolazi s popisa vozila (kao u punom profilu)
+  const [busModel, setBusModel] = useState<string | null>(null);
+  useEffect(() => {
+    setBusModel(null);
+    if (vehicle.type !== 'bus' || vehicle.model || vehicle.source !== 'realtime' || isPrague) return;
+    const controller = new AbortController();
+    api.getVehicleRegistration(vehicle.id, controller.signal).then(result => setBusModel(result.model), () => {});
+    return () => controller.abort();
+  }, [vehicle.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const model = vehicle.model || (vehicle.type === 'tram' ? vehicleTramModel(vehicle) : busModel);
 
   async function submitReport(event: FormEvent) {
     event.preventDefault();
@@ -106,7 +146,8 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
             <div className="text-xs text-gray-500 uppercase tracking-wide">
               {vehicleTypeLabel(vehicle.type)}
             </div>
-            <div className="text-lg font-bold leading-tight text-primary md:text-2xl">{t("Linija") + " "}{vehicle.line}{runNumber && <span className="ml-2 text-sm font-semibold text-slate-600 md:text-base">{t("Vozni red") + " "}{runNumber}</span>}</div>
+            <div className="text-lg font-bold leading-tight text-primary md:text-2xl">{t("Linija") + " "}{vehicle.line}{runNumber && <button type="button" aria-expanded={showRun} onClick={() => setShowRun(value => !value)}
+              className="ml-2 text-sm font-semibold text-slate-600 underline decoration-dotted underline-offset-4 md:text-base">{t("Vozni red") + " "}{runNumber}</button>}</div>
             <p className="mt-0.5 text-sm font-medium leading-snug text-slate-700">{vehicle.direction}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -144,12 +185,15 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
           {caught && <p role="status" className="border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">{t("Ulovio si rijetko vozilo! Dodano je u tvoju kolekciju (Transitly Plus → Kolekcija).")}</p>}
           {vehicle.rare && vehicle.zetId && <RareVehicleFollows vehicleId={vehicle.zetId} onRequireLogin={onRequireLogin} />}
 
-          {lowFloor && (
+          {showRun && vehicle.tripId && !isPrague && <RunSchedule tripId={vehicle.tripId} />}
+          {vehicle.zetId && <p className="text-sm text-slate-700"><span className="font-semibold tabular-nums">ZET {vehicle.zetId}</span>{model && ` · ${model}`}</p>}
+          {/* Većina voznog parka je niskopodna: oznaka samo kad vozilo nije potpuno niskopodno */}
+          {lowFloor && lowFloor !== 'full' && (
             <div className={`flex items-center gap-2 text-sm ${lowFloor === 'none' ? 'text-slate-600' : 'text-green-700'}`}>
               <svg className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <circle cx="11" cy="4" r="1.6" fill="currentColor" stroke="none" /><path d="M11 7.5v6h5l2.5 5" /><path d="M11 10.5h4.5" /><path d="M8.2 11.2a5 5 0 1 0 6.6 6.3" />
               </svg>
-              {lowFloor === 'full' ? t("Niskopodno vozilo") : lowFloor === 'partial' ? t("Djelomično niskopodno (srednja vrata)") : t("Visokopodno vozilo (stepenice)")}
+              {lowFloor === 'partial' ? t("Djelomično niskopodno (srednja vrata)") : t("Visokopodno vozilo (stepenice)")}
             </div>
           )}
 

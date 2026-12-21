@@ -982,5 +982,8 @@
   "Slobodnih mjesta: {0}": "Free docks: {0}",
   "Podaci: nextbike (CC0)": "Data: nextbike (CC0)",
   "Prikaži Bajs stanice (javni bicikli)": "Show Bajs stations (public bikes)",
-  "Božićni ukras": "Christmas decorations"
+  "Božićni ukras": "Christmas decorations",
+  "Raspored voznog reda trenutačno nije dostupan.": "The run schedule is not available right now.",
+  "Za ovaj vozni red danas nema vožnji u voznom redu.": "This run has no trips in today's timetable.",
+  "Današnje vožnje voznog reda": "Today's trips of this run"
 }
