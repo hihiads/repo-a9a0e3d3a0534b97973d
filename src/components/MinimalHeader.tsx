@@ -37,7 +37,7 @@ export default function MinimalHeader({
     <header className="relative z-[1001] border-b-2 border-[color:var(--ink)] bg-[color:var(--paper)] text-[color:var(--ink)]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 sm:flex-nowrap sm:px-5">
         <div className="flex min-w-0 items-center gap-2">
-          <span aria-hidden="true" className="size-3 shrink-0 bg-[color:var(--signal)] outline outline-1 outline-[color:var(--ink)]" />
+          <span aria-hidden="true" className="xmas-logo size-3 shrink-0 bg-[color:var(--signal)] outline outline-1 outline-[color:var(--ink)]" />
           <span className="ui-mono text-sm font-bold tracking-[0.18em]">TRANSITLY</span>
           <label className="sr-only" htmlFor="transit-provider">{t("Odaberi prijevoznika")}</label>
           <select id="transit-provider" aria-label={t("Odaberi prijevoznika")} defaultValue={isPrague ? 'praha' : 'zet'} onChange={event => openNetwork(event.target.value)}

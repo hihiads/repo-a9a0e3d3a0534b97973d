@@ -333,3 +333,37 @@ html.ui-min .transit-web-locate button { background:var(--surface);color:var(--i
 
 /* Veliki tekst (Postavke): sve u rem jedinicama raste za četvrtinu */
 html.large-text { font-size: 125%; }
+
+/* ── Božićni ukras (html.xmas, 1. 12. – 6. 1.) ─────────────────────────────────────────────────────
+   Samo CSS: lampice ispod zaglavlja, crveni logo i snijeg. Snijeg se pomiče transformom (bez ponovnog
+   crtanja stranice) i ne hvata klikove; uz "smanji animacije" u sustavu se ne prikazuje. */
+html.xmas header::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -7px; height: 12px; pointer-events: none; z-index: 2;
+  background:
+    radial-gradient(circle at 10px 6px, #ef4444 0 3.5px, transparent 4.5px) 0 0 / 80px 12px repeat-x,
+    radial-gradient(circle at 30px 6px, #facc15 0 3.5px, transparent 4.5px) 0 0 / 80px 12px repeat-x,
+    radial-gradient(circle at 50px 6px, #22c55e 0 3.5px, transparent 4.5px) 0 0 / 80px 12px repeat-x,
+    radial-gradient(circle at 70px 6px, #60a5fa 0 3.5px, transparent 4.5px) 0 0 / 80px 12px repeat-x;
+  animation: xmas-twinkle 2.4s steps(2, jump-none) infinite;
+}
+@keyframes xmas-twinkle { 50% { opacity: .55; } }
+html.xmas .xmas-logo { background-color: #c8211b !important; color: #fff !important; }
+html.xmas body::after, html.xmas body::before {
+  content: ''; position: fixed; left: 0; right: 0; top: -320px; bottom: 0; pointer-events: none; z-index: 1050;
+  background-image:
+    radial-gradient(4px 4px at 20px 30px, #fff 50%, transparent 55%),
+    radial-gradient(3px 3px at 110px 90px, #fff 50%, transparent 55%),
+    radial-gradient(5px 5px at 60px 170px, #fff 50%, transparent 55%),
+    radial-gradient(3px 3px at 170px 230px, #fff 50%, transparent 55%),
+    radial-gradient(4px 4px at 250px 40px, #fff 50%, transparent 55%),
+    radial-gradient(3.5px 3.5px at 290px 280px, #fff 50%, transparent 55%);
+  background-size: 320px 320px;
+  filter: drop-shadow(0 0 1.5px rgba(15, 23, 42, .7));
+  animation: xmas-snow 14s linear infinite;
+  will-change: transform;
+}
+html.xmas body::before { background-size: 220px 220px; top: -220px; opacity: .7; animation-duration: 9s; }
+@keyframes xmas-snow { to { transform: translateY(320px); } }
+html.xmas body::before { animation-name: xmas-snow-small; }
+@keyframes xmas-snow-small { to { transform: translateY(220px); } }
+@media (prefers-reduced-motion: reduce) { html.xmas body::after, html.xmas body::before { display: none; } }

@@ -55,7 +55,7 @@ export default function Header({
       <div className="mx-auto grid max-w-[1800px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-1.5 sm:flex sm:justify-between sm:gap-3 sm:px-5 sm:py-3.5">
         {/* Uz uvećan tekst na telefonu elementi prelaze u novi red umjesto da se preklapaju */}
         <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-3">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#a9f0d1] text-[#102638] shadow-inner shadow-white/30 sm:h-10 sm:w-10 sm:rounded-2xl">
+          <div className="xmas-logo flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#a9f0d1] text-[#102638] shadow-inner shadow-white/30 sm:h-10 sm:w-10 sm:rounded-2xl">
             <svg className="h-5 w-5 sm:h-6 sm:w-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M7 3.75h10a2.25 2.25 0 0 1 2.25 2.25v9A2.25 2.25 0 0 1 17 17.25H7A2.25 2.25 0 0 1 4.75 15V6A2.25 2.25 0 0 1 7 3.75Z" stroke="currentColor" strokeWidth="1.8" />
               <path d="M7.5 7h9v5h-9zM8 20l2-2.75m6 2.75L14 17.25M8 14.5h.01m8-.01h.01" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />

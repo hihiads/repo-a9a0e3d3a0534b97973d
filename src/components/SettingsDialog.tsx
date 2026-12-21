@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, ChevronRight, LockKeyhole, Moon, Palette, Settings, Sun, X, Map, Type } from 'lucide-react';
+import { Check, ChevronRight, LockKeyhole, Moon, Palette, Settings, Sun, X, Map, Type, Snowflake } from 'lucide-react';
+import { christmasSeason } from '../services/christmas';
 import { useAuth } from '../contexts/AuthContext';
 import { t } from '../services/i18n';
 import { beginDesignCheckout, type useSiteDesign } from '../services/siteDesign';
@@ -37,6 +38,13 @@ export default function SettingsDialog({ onClose, darkMode, onThemeToggle, appea
   const purchaseReturn = new URLSearchParams(location.search).get('design-purchase');
   const [error, setError] = useState(false);
   const [largeText, setLargeText] = useState(() => document.documentElement.classList.contains('large-text'));
+  const [christmas, setChristmas] = useState(() => document.documentElement.classList.contains('xmas'));
+  function toggleChristmas() {
+    const next = !christmas;
+    setChristmas(next);
+    document.documentElement.classList.toggle('xmas', next);
+    try { localStorage.setItem('transit-xmas', next ? '1' : '0'); } catch { /* applies for this visit */ }
+  }
   function toggleLargeText() {
     const next = !largeText;
     setLargeText(next);
@@ -82,6 +90,10 @@ export default function SettingsDialog({ onClose, darkMode, onThemeToggle, appea
               <Type size={18} aria-hidden="true" />
               <span>{t("Veliki tekst")}</span><span className="transit-switch" aria-hidden="true" />
             </button>
+            {christmasSeason() && <button type="button" aria-pressed={christmas} onClick={toggleChristmas} className="transit-setting-row">
+              <Snowflake size={18} aria-hidden="true" />
+              <span>{t("Božićni ukras")}</span><span className="transit-switch" aria-hidden="true" />
+            </button>}
           </section>
           <section aria-labelledby="design-heading">
             <div className="transit-section-title"><Palette size={18} aria-hidden="true" /><h2 id="design-heading">{t("Izgled Transitlyja")}</h2></div>

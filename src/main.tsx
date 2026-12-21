@@ -7,6 +7,7 @@ import { localizeDocument, t } from './services/i18n';
 import { registerAlertWorker } from './services/alerts';
 import TransitLoadingAnimation from './components/TransitLoadingAnimation';
 import './index.css';
+import { christmasSeason } from './services/christmas';
 import 'leaflet/dist/leaflet.css';
 
 // Stranice koje većina posjetitelja nikad ne otvori (admin, pravni tekstovi, potvrde) učitavaju se tek kad zatrebaju,
@@ -21,6 +22,10 @@ const VehicleHistory = React.lazy(() => import('./components/VehicleHistory'));
 
 localizeDocument();
 registerAlertWorker();
+// Božićni ukras od 1. prosinca do 6. siječnja; u Postavkama se može isključiti, admin ga nema
+try {
+  if (christmasSeason() && window.location.pathname !== '/admin' && localStorage.getItem('transit-xmas') !== '0') document.documentElement.classList.add('xmas');
+} catch { /* storage unavailable */ }
 try { if (localStorage.getItem('transit-large-text') === '1') document.documentElement.classList.add('large-text'); } catch { /* storage unavailable */ }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
