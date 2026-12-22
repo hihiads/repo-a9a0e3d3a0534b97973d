@@ -669,6 +669,7 @@ function App() {
           key={`${selectedVehicle.id}:${selectedVehicle.tripId ?? ''}`}
           vehicle={vehicles.find(vehicle => vehicle.id === selectedVehicle.id && vehicle.tripId === selectedVehicle.tripId) ?? selectedVehicle}
           onRequireLogin={authStatus.loginEnabled ? () => setShowAuthModal(true) : undefined}
+          userLocation={userLocation}
           isFavoriteLine={favorites.lines.includes(selectedVehicle.line)}
           onToggleFavoriteLine={() => toggleFavoriteLine(selectedVehicle.line)}
           onClose={() => setSelectedVehicle(null)}

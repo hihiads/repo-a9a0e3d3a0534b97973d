@@ -18,7 +18,24 @@ import { isPrague } from '../services/network';
 import { Share2 } from 'lucide-react';
 import { useLineStats, type LineStats } from '../services/lineStats';
 import { useLineStatus } from '../services/lineStatus';
-import { addRide } from '../services/myRides';
+import { addRide, readRides } from '../services/myRides';
+import { distanceMeters } from '../services/geo';
+
+// Pozicija vozila kasni 10–20 s za stvarnom, pa je dopuštena razlika veća od same GPS greške
+const ON_BOARD_METERS = 80;
+
+/** Lokacija bez novog upita za dozvolu: svježa ako je dozvola već dana, inače zadnja poznata iz karte */
+async function quietLocation(fallback?: [number, number]): Promise<[number, number] | undefined> {
+  try {
+    const permission = await navigator.permissions?.query({ name: 'geolocation' as PermissionName });
+    if (permission?.state === 'granted') {
+      return await new Promise(resolve => navigator.geolocation.getCurrentPosition(
+        position => resolve([position.coords.latitude, position.coords.longitude]), () => resolve(fallback),
+        { enableHighAccuracy: true, timeout: 6000, maximumAge: 30_000 }));
+    }
+  } catch { /* preglednik bez Permissions API-ja */ }
+  return fallback;
+}
 
 type RunTrip = { tripId: string; line: string; type: Vehicle['type']; headsign: string; start: string; end: string; from: string; to: string };
 
@@ -74,9 +91,11 @@ interface VehicleCardProps {
   onToggleFavoriteLine?: () => void;
   /** Transitly Plus: otvara reprodukciju današnje vožnje ovog vozila */
   onReplay?: () => void;
+  /** Zadnja poznata lokacija korisnika (ako ju je već tražio), za ponudu "Čini se da si u ovom vozilu" */
+  userLocation?: [number, number];
 }
 
-export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequireLogin, isFavoriteLine = false, onToggleFavoriteLine, onReplay }: VehicleCardProps) {
+export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequireLogin, isFavoriteLine = false, onToggleFavoriteLine, onReplay, userLocation }: VehicleCardProps) {
   const { user } = useAuth();
   const [showReport, setShowReport] = useState(false);
   const [reason, setReason] = useState<'breakdown' | 'delay'>('breakdown');
@@ -107,6 +126,19 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
   const runNumber = zetRunNumber(vehicle.tripId);
   const [showRun, setShowRun] = useState(false);
   const [riding, setRiding] = useState(false);
+  // Ponuda "čini se da si u ovom vozilu" kad je korisnik blizu vozila; bilježi se tek na "Da"
+  const [onBoard, setOnBoard] = useState(false);
+  useEffect(() => {
+    setOnBoard(false);
+    if (!vehicle.zetId || vehicle.source !== 'realtime') return;
+    const last = readRides()[0];
+    if (last?.zetId === vehicle.zetId && Date.now() - last.at < 2 * 3600_000) return;
+    let active = true;
+    void quietLocation(userLocation).then(location => {
+      if (active && location && distanceMeters(location[0], location[1], vehicle.lat, vehicle.lon) <= ON_BOARD_METERS) setOnBoard(true);
+    });
+    return () => { active = false; };
+  }, [vehicle.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const lineStatus = useLineStatus(vehicle.line, vehicle.source === 'realtime' && !isPrague);
   // ZET ID i model u kartici; model autobusa dolazi s popisa vozila (kao u punom profilu)
   const [busModel, setBusModel] = useState<string | null>(null);
@@ -185,6 +217,14 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
 
         <div className="space-y-2 md:space-y-3">
           {vehicle.offRoute && <p role="status" className="border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">{t("Vozi izvan uobičajene trase. Moguć je obilazak, pa neke stanice možda preskače.")}</p>}
+          {onBoard && !riding && <div role="status" className="flex flex-wrap items-center gap-2 border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+            <span className="min-w-0 flex-1 font-semibold">{t("Čini se da si u ovom vozilu. Zabilježiti vožnju?")}</span>
+            <button type="button" onClick={() => {
+              addRide({ zetId: vehicle.zetId!, type: vehicle.type, line: vehicle.line, direction: vehicle.direction, model: model ?? null, at: Date.now() });
+              setRiding(true);
+            }} className="min-h-9 bg-slate-900 px-3 font-semibold text-white">{t("Da")}</button>
+            <button type="button" onClick={() => setOnBoard(false)} className="min-h-9 px-2 font-semibold underline">{t("Ne")}</button>
+          </div>}
           <NextStops vehicle={vehicle} />
           {caught && <p role="status" className="border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">{t("Ulovio si rijetko vozilo! Dodano je u tvoju kolekciju (Transitly Plus → Kolekcija).")}</p>}
           {vehicle.rare && vehicle.zetId && <RareVehicleFollows vehicleId={vehicle.zetId} onRequireLogin={onRequireLogin} />}
