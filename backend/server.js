@@ -432,7 +432,8 @@ async function loadGtfsData() {
   if (gtfsLoadInProgress) return;
   gtfsLoadInProgress = true;
   const allowedOrigin = 'https://www.zet.hr';
-  const options = { allowedOrigin, maxBytes: archiveLimit, headers: zetStaticHeaders };
+  // Rok vrijedi za cijelo preuzimanje (~25 MB); 30 s je prekratko kad zet.hr sporo šalje
+  const options = { allowedOrigin, maxBytes: archiveLimit, headers: zetStaticHeaders, timeout: 120_000 };
 
   try {
     const loaded = await oneFeedAtATime(async () => {
@@ -504,8 +505,9 @@ async function loadGtfsData() {
     console.error(`[GTFS Static] ✗ Greška: ${error.message}`);
     gtfsLoadError = 'GTFS_REFRESH_FAILED';
     if (!gtfsRetryTimer) {
-      const delay = gtfsRetryDelay;
-      gtfsRetryDelay = Math.min(gtfsRetryDelay * 2, 30 * 60 * 1000);
+      // Bez učitanog voznog reda (npr. nakon deploya) stranica nema polazaka: pokušava se svakih 30 s, a odgoda raste samo za osvježavanje
+      const delay = gtfsLoaded ? gtfsRetryDelay : 30_000;
+      if (gtfsLoaded) gtfsRetryDelay = Math.min(gtfsRetryDelay * 2, 30 * 60 * 1000);
       gtfsRetryTimer = setTimeout(() => {
         gtfsRetryTimer = null;
         void loadGtfsData();
