@@ -1,6 +1,15 @@
 import { useMemo, useState } from 'react';
+import { voiceQuery } from '../services/voiceQuery';
+import { language } from '../services/i18n';
 import { vehicleTypeLabel } from '../services/vehicleType';
-import { Search } from 'lucide-react';
+import { Mic, Search } from 'lucide-react';
+
+type Recognition = { lang: string; interimResults: boolean; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null; start: () => void };
+// Prepoznavanje govora preglednika (Chrome, Edge, Safari); gdje ga nema, mikrofon se ne prikazuje
+const SpeechRecognition = typeof window !== 'undefined'
+  ? (window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition }).SpeechRecognition
+    ?? (window as unknown as { webkitSpeechRecognition?: new () => Recognition }).webkitSpeechRecognition
+  : undefined;
 import RareVehicleFollows from './RareVehicleFollows';
 import { t } from '../services/i18n';
 import { nearestStop, searchStops } from '../services/stopSearch';
@@ -16,6 +25,17 @@ export default function VehicleSearch({ vehicles, stops = [], origin, onSelect, 
   onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
+  const [listening, setListening] = useState(false);
+  function listen() {
+    if (!SpeechRecognition || listening) return;
+    const recognition = new SpeechRecognition();
+    recognition.lang = language === 'en' ? 'en-GB' : language === 'cs' ? 'cs-CZ' : 'hr-HR';
+    recognition.interimResults = false;
+    recognition.onresult = event => setQuery(voiceQuery(event.results[0]?.[0]?.transcript ?? ''));
+    recognition.onend = recognition.onerror = () => setListening(false);
+    setListening(true);
+    recognition.start();
+  }
   const [showFollows, setShowFollows] = useState(false);
   const term = query.trim().toUpperCase();
   const matches = term ? vehicles.flatMap(vehicle => {
@@ -64,6 +84,11 @@ export default function VehicleSearch({ vehicles, stops = [], origin, onSelect, 
         <input autoFocus type="search" maxLength={100} value={query} onChange={event => setQuery(event.target.value)}
           aria-label={onStopSelect ? t("Linija, ZET ID ili stajalište") : t("Broj linije ili ZET ID")} placeholder={onStopSelect ? t("Linija, ZET ID ili stajalište") : t("Broj linije ili ZET ID")}
           className="min-h-11 w-full min-w-0 rounded-lg bg-transparent px-1 text-base outline-none" />
+        {SpeechRecognition && onStopSelect && <button type="button" onClick={listen} aria-pressed={listening}
+          aria-label={listening ? t("Slušam…") : t("Pretraži glasom")} title={t("Pretraži glasom, npr. „kad ide šestica s Trga”")}
+          className={`grid size-9 shrink-0 place-items-center rounded-lg ${listening ? 'bg-red-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+          <Mic size={18} aria-hidden="true" />
+        </button>}
       </label>
       {term && matches.length === 0 && stopGroups.length === 0 && <p role="status" className="p-3 text-sm text-slate-600">{onStopSelect ? t("Nema rezultata.") : t("Nema vozila s tim brojem.")}</p>}
       {vehiclesFirst ? <>{vehicleResults}{stopResults}</> : <>{stopResults}{vehicleResults}</>}

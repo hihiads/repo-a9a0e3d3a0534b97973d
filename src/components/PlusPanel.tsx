@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { X, Play, Pause } from 'lucide-react';
 import { CircleMarker, MapContainer, Polyline, TileLayer, useMap } from 'react-leaflet';
+import L from 'leaflet';
 import { api } from '../api';
 import { API_ROOT } from '../services/platform';
 import { t } from '../services/i18n';
@@ -9,6 +10,7 @@ import { tileUrl } from './MapView';
 import type { Departure, Stop } from '../types';
 import { fetchLineStats, type LineStats as LineDetail } from '../services/lineStats';
 import { collectionKey, readCollection } from '../services/rareCollection';
+import { positionAt } from '../services/replayPosition';
 
 /** Prosječno kašnjenje linije po satu dana (zadnjih 7 dana): crveno kasni, zeleno ranije */
 function HourlyDelay({ line }: { line: string }) {
@@ -29,7 +31,87 @@ function HourlyDelay({ line }: { line: string }) {
   </figure>;
 }
 
-type Tab = 'board' | 'punctuality' | 'replay' | 'collection';
+type Tab = 'board' | 'punctuality' | 'replay' | 'collection' | 'day';
+type DayVehicle = { z: string; t: string; p: [number, number, number][] };
+
+/** Markeri svih vozila na canvasu; pomiču se izravno (setLatLng), bez React prikaza po vozilu */
+function DayLayer({ vehicles, at, onCount }: { vehicles: DayVehicle[]; at: number; onCount: (count: number) => void }) {
+  const map = useMap();
+  const markers = useMemo(() => {
+    const renderer = L.canvas({ padding: 0.2 });
+    return vehicles.map(vehicle => L.circleMarker([0, 0], { renderer, radius: 3.5, weight: 0, fillOpacity: 0.9, fillColor: vehicle.t === 'tram' ? '#dc2626' : '#2563eb' }));
+  }, [vehicles]);
+  useEffect(() => () => { markers.forEach(marker => marker.remove()); }, [markers]);
+  useEffect(() => {
+    let count = 0;
+    vehicles.forEach((vehicle, index) => {
+      const position = positionAt(vehicle.p, at);
+      const marker = markers[index];
+      if (position) { marker.setLatLng(position); if (!map.hasLayer(marker)) marker.addTo(map); count++; }
+      else if (map.hasLayer(marker)) marker.remove();
+    });
+    onCount(count);
+  }, [at, markers, map, vehicles, onCount]);
+  return null;
+}
+
+/** Zagreb u 24 sata: ubrzani prikaz svih vozila kroz dan iz zabilježenih tragova */
+function DayReplay({ minimal }: { minimal: boolean }) {
+  const days = useMemo(() => [0, 1, 2].map(offset => zagrebDay.format(Date.now() - offset * 86_400_000)), []);
+  const [day, setDay] = useState(days[1]);
+  const [vehicles, setVehicles] = useState<DayVehicle[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [at, setAt] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    setVehicles(null); setFailed(false); setPlaying(false);
+    plusFetch<{ vehicles: DayVehicle[] }>(`day?day=${day}`).then(result => {
+      const list = result.vehicles.filter(vehicle => vehicle.p.length);
+      setVehicles(list);
+      setAt(Math.min(...list.map(vehicle => vehicle.p[0][0])));
+    }, () => setFailed(true));
+  }, [day]);
+  const range = useMemo(() => vehicles?.length ? [Math.min(...vehicles.map(v => v.p[0][0])), Math.max(...vehicles.map(v => v.p[v.p.length - 1][0]))] : [0, 0], [vehicles]);
+  // Cijeli dan za oko minutu: 10 koraka u sekundi
+  useEffect(() => {
+    if (!playing) return;
+    const step = Math.max(60, (range[1] - range[0]) / 600);
+    const timer = window.setInterval(() => setAt(current => {
+      if (current + step >= range[1]) { setPlaying(false); return range[1]; }
+      return current + step;
+    }), 100);
+    return () => window.clearInterval(timer);
+  }, [playing, range]);
+  return <div className="space-y-3">
+    <p className="text-sm text-slate-700">{t("Sva vozila kroz cijeli dan, ubrzano: cijeli dan u otprilike minutu. Crveno su tramvaji, plavo autobusi.")}</p>
+    <label className="grid gap-1 text-xs font-bold uppercase text-slate-600">{t("Dan")}
+      <select value={day} onChange={event => setDay(event.target.value)} className="min-h-11 w-40 border border-slate-300 bg-white px-2 text-base font-normal text-slate-900">
+        {days.map((value, offset) => <option key={value} value={value}>{offset === 0 ? t("Danas") : offset === 1 ? t("Jučer") : value}</option>)}
+      </select>
+    </label>
+    {failed ? <p role="alert" className="text-sm text-red-700">{t("Vožnju nije moguće učitati. Pokušajte ponovno.")}</p>
+      : !vehicles ? <p className="text-sm text-slate-600">{t("Učitavam…")}</p>
+      : !vehicles.length ? <p className="text-sm text-slate-600">{t("Za ovaj dan nema zabilježenih vožnji.")}</p>
+      : <>
+        <div className="h-[55dvh] min-h-64 border border-slate-300">
+          <MapContainer center={[45.8075, 15.98]} zoom={12} preferCanvas className="h-full w-full">
+            <TileLayer url={tileUrl(minimal)} attribution='&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' />
+            <DayLayer vehicles={vehicles} at={at} onCount={setCount} />
+          </MapContainer>
+        </div>
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={() => { if (at >= range[1]) setAt(range[0]); setPlaying(value => !value); }}
+            aria-label={playing ? t("Pauziraj") : t("Pokreni")} className="grid size-11 shrink-0 place-items-center bg-slate-800 text-white">
+            {playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+          </button>
+          <input type="range" min={range[0]} max={range[1]} step={60} value={at} onChange={event => { setPlaying(false); setAt(Number(event.target.value)); }}
+            aria-label={t("Vrijeme vožnje")} className="min-w-0 flex-1" />
+          <span className="tabular-nums w-28 shrink-0 text-right text-sm font-bold">{clock.format(at * 1000)} · {count}</span>
+        </div>
+      </>}
+  </div>;
+}
 type RareVehicle = { zetId: string; type: string; model: string | null };
 
 /** Kolekcija rijetkih vozila: ulovljena (s datumom i linijom) i ona koja još treba uloviti */
@@ -247,7 +329,7 @@ export default function PlusPanel({ onClose, unlocked, free = false, cityId, fav
   onClose: () => void; unlocked: boolean; free?: boolean; cityId: string; favoriteStops: Stop[]; initialZetId?: string; minimal: boolean; onUnlock: () => void;
 }) {
   const [tab, setTab] = useState<Tab>(initialZetId ? 'replay' : 'board');
-  const tabs: [Tab, string][] = [['board', t("Moja ploča")], ['punctuality', t("Točnost linija")], ['replay', t("Reprodukcija vožnje")], ['collection', t("Kolekcija")]];
+  const tabs: [Tab, string][] = [['board', t("Moja ploča")], ['punctuality', t("Točnost linija")], ['replay', t("Reprodukcija vožnje")], ['collection', t("Kolekcija")], ['day', t("Zagreb u 24 h")]];
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="plus-title" className="fixed inset-0 z-[1500] flex flex-col bg-white">
       <header className="flex items-center justify-between gap-3 bg-slate-800 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] text-white">
@@ -265,6 +347,7 @@ export default function PlusPanel({ onClose, unlocked, free = false, cityId, fav
           {tab === 'punctuality' && <Punctuality />}
           {tab === 'replay' && <Replay initialZetId={initialZetId} minimal={minimal} />}
           {tab === 'collection' && <Collection />}
+          {tab === 'day' && <DayReplay minimal={minimal} />}
         </div>
       </> : <div className="flex-1 overflow-y-auto p-4">
         <p className="mb-4 text-sm text-slate-700">{t("Jednokratna kupnja od 5,99 € trajno otključava na tvom računu:")}</p>

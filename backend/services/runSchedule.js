@@ -40,3 +40,20 @@ export function runSchedule({ trips, routesById, stopsById, bounds, activeServic
   });
   return result.sort((a, b) => a.startSeconds - b.startSeconds).map(({ startSeconds, ...trip }) => trip);
 }
+
+/**
+ * Koliko vožnji svake linije po voznom redu upravo traje (toliko bi vozila trebalo biti na liniji).
+ * Vožnje jučerašnjeg dana iza ponoći imaju vremena 24:xx i više.
+ */
+export function scheduledTripsNow({ trips, routesById, bounds, servicesToday, servicesYesterday, nowSeconds }) {
+  const counts = new Map();
+  trips.forEach((trip, index) => {
+    if (!bounds.first[index]) return;
+    const service = String(trip.service_id);
+    const at = servicesToday.has(service) ? nowSeconds : servicesYesterday.has(service) ? nowSeconds + 86_400 : -1;
+    if (at < 0 || bounds.start[index] > at || bounds.end[index] < at) return;
+    const line = routesById.get(String(trip.route_id))?.route_short_name || String(trip.route_id);
+    counts.set(line, (counts.get(line) ?? 0) + 1);
+  });
+  return counts;
+}

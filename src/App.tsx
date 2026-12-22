@@ -16,6 +16,7 @@ const VehicleProfileModal = lazy(() => import('./components/VehicleProfileModal'
 const SchedulePanel = lazy(() => import('./components/SchedulePanel'));
 const AuthModal = lazy(() => import('./components/Auth/AuthModal'));
 const PlusPanel = lazy(() => import('./components/PlusPanel'));
+const MyRidesPanel = lazy(() => import('./components/MyRidesPanel'));
 import { api, AuthStatus } from './api';
 import { useAuth } from './contexts/AuthContext';
 import { Vehicle, City, Route, Stop, TransitShape, BikeStation } from './types';
@@ -26,11 +27,12 @@ import { getDevicePosition } from './services/deviceLocation';
 import { API_ROOT, isNativeApp } from './services/platform';
 import NativeTabBar, { type NativeTab } from './components/NativeTabBar';
 import DeleteAccountDialog from './components/DeleteAccountDialog';
-import { Bell, CalendarDays, ChevronRight, Gem, History, LocateFixed, MapPin, Search as SearchIcon, Moon } from 'lucide-react';
+import { Bell, CalendarDays, ChevronRight, Gem, History, LocateFixed, MapPin, Search as SearchIcon, Moon, Ticket } from 'lucide-react';
 import { alertsAllowed, showAlert } from './services/alerts';
 import InstallAppPrompt from './components/InstallAppPrompt';
 import TransitLoadingAnimation from './components/TransitLoadingAnimation';
 import { reportActivity, startPresenceReports } from './services/activity';
+import { useLineStatus } from './services/lineStatus';
 import { useFavorites } from './services/favorites';
 import { useVehicleIconStyle } from './services/vehicleIconStyle';
 import VehicleIconPicker from './components/VehicleIconPicker';
@@ -76,6 +78,7 @@ function App() {
   const [showSettings, setShowSettings] = useState(() => new URLSearchParams(location.search).has('design-purchase'));
   const appearance = useSiteDesign();
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showRides, setShowRides] = useState(false);
   // Transitly Plus panel; zetId otvara reprodukciju tog vozila
   const [plus, setPlus] = useState<{ zetId: string } | null>(null);
   const [darkMode, setDarkMode] = useState(() => readTheme() === 'dark');
@@ -401,6 +404,7 @@ function App() {
   const night = isZagrebNight() && nightLines.length > 0;
   // Noću karta prikazuje samo noćne linije; korisnik to može isključiti
   const [nightOnly, setNightOnly] = useState(true);
+  const selectedLineStatus = useLineStatus(selectedLine || undefined, selectedCity?.id === 'zagreb');
   const filteredVehicles = useMemo(() => {
     let filtered = vehicles;
     if (night && nightOnly && !selectedLine) filtered = filtered.filter(v => nightLines.includes(v.line));
@@ -594,6 +598,10 @@ function App() {
           setSelectedVehicle(vehicle);
         }} />);
   const openSettings = () => { setShowMapMenu(false); setShowSettings(true); };
+  const lineChip = selectedLine && selectedLineStatus && selectedLineStatus.scheduled > 0 && <p role="status"
+    className={`ui-float absolute bottom-8 left-3 z-[999] rounded-full px-3 py-2 text-sm font-semibold shadow-md ${selectedLineStatus.live < selectedLineStatus.scheduled ? 'bg-amber-100 text-amber-950' : 'bg-white text-slate-800'}`}>
+    {t("Linija {0}: {1} od {2} vozila", selectedLine, selectedLineStatus.live, selectedLineStatus.scheduled)}
+  </p>;
   const nightChip = night && !selectedLine && <button type="button" aria-pressed={nightOnly} onClick={() => setNightOnly(value => !value)}
     className={`ui-float absolute bottom-8 left-3 z-[999] flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold shadow-md ${nightOnly ? 'bg-slate-900 text-white' : 'bg-white text-slate-800'}`}>
     <Moon size={16} aria-hidden="true" />{nightOnly ? t("Noćne linije") : t("Sve linije")}
@@ -606,6 +614,9 @@ function App() {
       </button>
       <button type="button" className="transit-menu-row" onClick={() => { setShowMapMenu(false); setShowNotifications(true); }}>
         <Bell size={19} aria-hidden="true" /><span>{t("Obavijesti")}</span><ChevronRight size={17} aria-hidden="true" />
+      </button>
+      <button type="button" className="transit-menu-row" onClick={() => { setShowMapMenu(false); setShowRides(true); }}>
+        <Ticket size={19} aria-hidden="true" /><span>{t("Moje vožnje")}</span><ChevronRight size={17} aria-hidden="true" />
       </button>
       <MenuHelp />
     </nav>
@@ -729,6 +740,7 @@ function App() {
         onThemeToggle={() => setDarkMode(enabled => !enabled)} appearance={appearance} mapSettings={mapSettings}
         onRequireLogin={authReady && (authStatus.loginEnabled || authStatus.registrationEnabled) ? () => { setShowSettings(false); setShowAuthModal(true); } : undefined} />}
       {showNotifications && <NotificationsPanel onClose={() => setShowNotifications(false)} />}
+      {showRides && <Suspense fallback={null}><MyRidesPanel onClose={() => setShowRides(false)} /></Suspense>}
       {plus && <Suspense fallback={null}><PlusPanel key={plus.zetId} onClose={() => setPlus(null)} unlocked={appearance.unlocked} free={appearance.free} cityId={selectedCity.id}
         favoriteStops={favorites.stops} initialZetId={plus.zetId} minimal={appearance.design === 'minimal'}
         onUnlock={() => { setPlus(null); setShowSettings(true); }} /></Suspense>}
@@ -749,6 +761,7 @@ function App() {
         <div className="native-tab-page absolute inset-x-0 top-0" onPointerDownCapture={event => reportActivity(event.nativeEvent)}>
           {mapArea}
           {nightChip}
+          {lineChip}
           <div className="pointer-events-none absolute inset-x-0 top-0 z-[999] space-y-2 px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
             <div className="pointer-events-auto flex items-center gap-2">
               <button type="button" onClick={() => setShowVehicleSearch(true)}
@@ -843,6 +856,7 @@ function App() {
           {appearance.design === 'classic' && <div className="absolute left-14 right-3 top-2 z-[999] md:hidden"><FilterPanel compact {...filterPanelProps} /></div>}
           {mapArea}
           {nightChip}
+          {lineChip}
           <div className="transit-web-locate">{locateActions}</div>
           {locationMessage && <p role="status" className="absolute bottom-20 left-3 right-16 z-[999] rounded-xl bg-white p-3 text-sm text-slate-700 shadow-lg">{locationMessage}</p>}
         </div>

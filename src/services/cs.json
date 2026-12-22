@@ -518,5 +518,20 @@
   "Božićni ukras": "Vánoční výzdoba",
   "Raspored voznog reda trenutačno nije dostupan.": "Rozpis oběhu teď není k dispozici.",
   "Za ovaj vozni red danas nema vožnji u voznom redu.": "Tento oběh dnes nemá žádné spoje.",
-  "Današnje vožnje voznog reda": "Dnešní spoje tohoto oběhu"
+  "Današnje vožnje voznog reda": "Dnešní spoje tohoto oběhu",
+  "Na liniji {0} sada vozi {1} od {2} vozila po voznom redu.": "Na lince {0} teď jede {1} z {2} vozidel podle jízdního řádu.",
+  "Linija {0}: {1} od {2} vozila": "Linka {0}: {1} z {2} vozidel",
+  "Moje vožnje": "Moje jízdy",
+  "Kad uđeš u vozilo, u njegovoj kartici dodirni „Vozim se ovim”. Ako nešto zaboraviš u vozilu, ZET-ovim izgubljenim stvarima javi ZET ID i vrijeme vožnje. Popis se sprema samo na ovom uređaju.": "Když nastoupíš, klepni v kartě vozidla na „Jedu tímto“. Když něco zapomeneš ve vozidle, sděl ztrátám a nálezům ZET ID a čas jízdy. Seznam se ukládá jen v tomto zařízení.",
+  "Još nema zabilježenih vožnji.": "Zatím žádné uložené jízdy.",
+  "Obrisati sve zabilježene vožnje?": "Smazat všechny uložené jízdy?",
+  "Obriši popis": "Smazat seznam",
+  "Vozim se ovim": "Jedu tímto",
+  "Zabilježeno u Moje vožnje": "Uloženo do Mých jízd",
+  "Slušam…": "Poslouchám…",
+  "Pretraži glasom": "Hledat hlasem",
+  "Pretraži glasom, npr. „kad ide šestica s Trga”": "Hledat hlasem, např. „kdy jede šestka z Trgu“",
+  "Sva vozila kroz cijeli dan, ubrzano: cijeli dan u otprilike minutu. Crveno su tramvaji, plavo autobusi.": "Všechna vozidla celý den, zrychleně: den asi za minutu. Červené jsou tramvaje, modré autobusy.",
+  "Za ovaj dan nema zabilježenih vožnji.": "Pro tento den nejsou zaznamenané jízdy.",
+  "Zagreb u 24 h": "Záhřeb za 24 h"
 }

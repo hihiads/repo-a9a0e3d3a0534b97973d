@@ -985,5 +985,20 @@
   "Božićni ukras": "Christmas decorations",
   "Raspored voznog reda trenutačno nije dostupan.": "The run schedule is not available right now.",
   "Za ovaj vozni red danas nema vožnji u voznom redu.": "This run has no trips in today's timetable.",
-  "Današnje vožnje voznog reda": "Today's trips of this run"
+  "Današnje vožnje voznog reda": "Today's trips of this run",
+  "Na liniji {0} sada vozi {1} od {2} vozila po voznom redu.": "Line {0} has {1} of {2} scheduled vehicles running now.",
+  "Linija {0}: {1} od {2} vozila": "Line {0}: {1} of {2} vehicles",
+  "Moje vožnje": "My rides",
+  "Kad uđeš u vozilo, u njegovoj kartici dodirni „Vozim se ovim”. Ako nešto zaboraviš u vozilu, ZET-ovim izgubljenim stvarima javi ZET ID i vrijeme vožnje. Popis se sprema samo na ovom uređaju.": "When you board, tap “I'm on this” in the vehicle's card. If you leave something behind, give ZET's lost property the ZET ID and the time of the ride. The list is saved only on this device.",
+  "Još nema zabilježenih vožnji.": "No rides saved yet.",
+  "Obrisati sve zabilježene vožnje?": "Delete all saved rides?",
+  "Obriši popis": "Clear list",
+  "Vozim se ovim": "I'm on this",
+  "Zabilježeno u Moje vožnje": "Saved to My rides",
+  "Slušam…": "Listening…",
+  "Pretraži glasom": "Search by voice",
+  "Pretraži glasom, npr. „kad ide šestica s Trga”": "Search by voice, e.g. “when is the 6 from Trg”",
+  "Sva vozila kroz cijeli dan, ubrzano: cijeli dan u otprilike minutu. Crveno su tramvaji, plavo autobusi.": "Every vehicle through the whole day, sped up: a day in about a minute. Red are trams, blue are buses.",
+  "Za ovaj dan nema zabilježenih vožnji.": "No rides recorded for this day.",
+  "Zagreb u 24 h": "Zagreb in 24 h"
 }

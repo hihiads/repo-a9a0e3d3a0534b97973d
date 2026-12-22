@@ -45,7 +45,7 @@ import { createPlusRecorder, validDay, validZetId } from './services/plusData.js
 import { createOffRouteTracker } from './services/offRoute.js';
 import { nightRouteIds } from './services/nightLines.js';
 import { bikeStations } from './services/bikeShare.js';
-import { runSchedule, tripBounds } from './services/runSchedule.js';
+import { runSchedule, scheduledTripsNow, tripBounds } from './services/runSchedule.js';
 import { buildSeoIndex, byLine, renderLineIndex, renderLinePage, renderSitemap, renderStopIndex, renderStopPage, slugify } from './services/seoPages.js';
 import { plusFree } from './services/designPayments.js';
 import { readAnnouncement } from './services/siteAnnouncement.js';
@@ -1093,6 +1093,22 @@ app.get('/api/rare-vehicles', asyncRoute(async (req, res) => {
     .map(row => ({ zetId: String(row._id), type: row.type, model: row.model || null })));
 }));
 
+// Zagreb u 24 sata: tragovi svih vozila za dan; završeni dani se ne mijenjaju, današnji se osvježava svakih 10 min
+const dayReplayCache = new Map();
+app.get('/api/plus/day', ...plusAccess, asyncRoute(async (req, res) => {
+  const day = String(req.query.day ?? '');
+  if (!validDay(day)) return res.status(400).json({ error: 'Neispravan datum.' });
+  const today = zagrebDateParts(new Date());
+  const isToday = day === `${today.year}-${String(today.month).padStart(2, '0')}-${String(today.day).padStart(2, '0')}`;
+  let cached = dayReplayCache.get(day);
+  if (!cached || (isToday && Date.now() - cached.at > 10 * 60_000)) {
+    cached = { at: Date.now(), json: JSON.stringify({ day, vehicles: await plusData.readDay(day) }) };
+    if (dayReplayCache.size >= 2) dayReplayCache.delete(dayReplayCache.keys().next().value);
+    dayReplayCache.set(day, cached);
+  }
+  res.type('application/json').send(cached.json);
+}));
+
 app.get('/api/plus/line/:line', ...plusAccess, asyncRoute(async (req, res) => {
   const { line } = req.params;
   if (!/^[A-Za-z0-9-]{1,16}$/.test(line)) return res.status(400).json({ error: 'Neispravna linija.' });
@@ -1453,6 +1469,28 @@ app.get('/api/:cityId/route/:routeId/stops', (req, res) => {
   const directions = cache.get(key);
   res.json({ directions, status: directions.length ? 'loaded' : 'unavailable' });
 });
+
+// Koliko vozila po liniji vozi uživo u odnosu na vožnje koje po voznom redu upravo traju
+let lineStatusCache = { at: 0, body: null };
+app.get('/api/zagreb/line-status', asyncRoute(async (req, res) => {
+  const data = cityData('zagreb');
+  if (!cityLoaded('zagreb') || !(data.stopTimesByStop instanceof Map)) return res.status(503).json({ error: 'Vozni red se učitava.' });
+  if (!lineStatusCache.body || Date.now() - lineStatusCache.at > 60_000) {
+    let bounds = tripBoundsCache.get(data.trips);
+    if (!bounds) tripBoundsCache.set(data.trips, bounds = tripBounds(data.trips.length, data.stopTimesByStop));
+    const now = zagrebDateParts(new Date());
+    const scheduled = scheduledTripsNow({ trips: data.trips, routesById: data.routesById, bounds,
+      servicesToday: activeServicesFor(data, now), servicesYesterday: activeServicesFor(data, addCalendarDays(now, -1)),
+      nowSeconds: now.hour * 3600 + now.minute * 60 + now.second });
+    const realtime = await cityRealtime('zagreb').catch(() => null);
+    const live = new Map();
+    for (const vehicle of realtime?.vehicles ?? []) live.set(vehicle.line, (live.get(vehicle.line) ?? 0) + 1);
+    const lines = {};
+    for (const line of new Set([...scheduled.keys(), ...live.keys()])) lines[line] = { scheduled: scheduled.get(line) ?? 0, live: live.get(line) ?? 0 };
+    lineStatusCache = { at: Date.now(), body: { lines, realtime: Boolean(realtime) } };
+  }
+  res.set('Cache-Control', 'public, max-age=60').json(lineStatusCache.body);
+}));
 
 // Dnevni raspored voznog reda (npr. 161/1 = 16101): sve današnje vožnje tog voznog reda, i na drugim linijama
 const tripBoundsCache = new WeakMap();

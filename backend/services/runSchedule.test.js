@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { runCode, runSchedule, tripBounds } from './runSchedule.js';
+import { runCode, runSchedule, scheduledTripsNow, tripBounds } from './runSchedule.js';
 
 test('a run lists today\'s trips on every line it serves, in time order', () => {
   const trips = [
@@ -26,4 +26,18 @@ test('a run lists today\'s trips on every line it serves, in time order', () => 
   ]);
   assert.equal(runCode('0_1_17605_177_10033'), '17605');
   assert.equal(runCode('weird'), null);
+});
+
+test('scheduled trips in progress are counted per line, including yesterday after midnight', () => {
+  const trips = [
+    { trip_id: 'a', route_id: '6', service_id: 'today' },
+    { trip_id: 'b', route_id: '6', service_id: 'today' },
+    { trip_id: 'c', route_id: '6', service_id: 'other' },
+    { trip_id: 'd', route_id: '31', service_id: 'yesterday' }
+  ];
+  const h = hours => hours * 3600;
+  const bounds = tripBounds(4, new Map([['A', [0, h(0), 1, 1, h(0.2), 1, 2, h(0), 1, 3, h(24.1), 1]], ['B', [0, h(0.5), 2, 1, h(0.25), 2, 2, h(1), 2, 3, h(24.6), 2]]]));
+  const counts = scheduledTripsNow({ trips, bounds, routesById: new Map([['6', { route_short_name: '6' }], ['31', { route_short_name: '31' }]]),
+    servicesToday: new Set(['today']), servicesYesterday: new Set(['yesterday']), nowSeconds: h(0.3) });
+  assert.deepEqual(Object.fromEntries(counts), { 6: 1, 31: 1 });
 });

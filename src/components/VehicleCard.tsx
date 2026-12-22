@@ -17,6 +17,8 @@ import { vehicleTypeColor } from '../services/vehicleType';
 import { isPrague } from '../services/network';
 import { Share2 } from 'lucide-react';
 import { useLineStats, type LineStats } from '../services/lineStats';
+import { useLineStatus } from '../services/lineStatus';
+import { addRide } from '../services/myRides';
 
 type RunTrip = { tripId: string; line: string; type: Vehicle['type']; headsign: string; start: string; end: string; from: string; to: string };
 
@@ -104,6 +106,8 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
   const lowFloor = vehicleLowFloor(vehicle);
   const runNumber = zetRunNumber(vehicle.tripId);
   const [showRun, setShowRun] = useState(false);
+  const [riding, setRiding] = useState(false);
+  const lineStatus = useLineStatus(vehicle.line, vehicle.source === 'realtime' && !isPrague);
   // ZET ID i model u kartici; model autobusa dolazi s popisa vozila (kao u punom profilu)
   const [busModel, setBusModel] = useState<string | null>(null);
   useEffect(() => {
@@ -201,6 +205,9 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
             <div className="flex items-center gap-2 text-sm text-slate-700">{t("Kašnjenje") + ":"} <DelayBadge seconds={vehicle.delaySeconds} /></div>
           )}
           {usualText && <p className="text-sm text-slate-600">{usualText}</p>}
+          {lineStatus && lineStatus.scheduled > 0 && <p className={`text-sm ${lineStatus.live < lineStatus.scheduled ? 'text-amber-800' : 'text-slate-600'}`}>
+            {t("Na liniji {0} sada vozi {1} od {2} vozila po voznom redu.", vehicle.line, lineStatus.live, lineStatus.scheduled)}
+          </p>}
 
           <p className="border-t border-gray-200 pt-2 text-xs text-gray-600">
             {getSourceLabel(vehicle.source)} · {relativeUpdateTime(vehicle.lastUpdate)}
@@ -229,6 +236,12 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
           >{t("Otvori puni profil")}</button>
           {onReplay && vehicle.zetId && <button type="button" onClick={onReplay}
             className="min-h-10 flex-1 rounded-lg border border-slate-300 px-2 text-xs font-semibold md:text-sm">{t("Reprodukcija vožnje")}</button>}
+          {vehicle.zetId && <button type="button" disabled={riding} onClick={() => {
+            addRide({ zetId: vehicle.zetId!, type: vehicle.type, line: vehicle.line, direction: vehicle.direction, model: model ?? null, at: Date.now() });
+            setRiding(true);
+          }} className="min-h-10 flex-1 rounded-lg border border-slate-300 px-2 text-xs font-semibold disabled:opacity-70 md:text-sm">
+            {riding ? t("Zabilježeno u Moje vožnje") : t("Vozim se ovim")}
+          </button>}
           </div>
           {message && <p role="status" className="text-sm text-slate-700">{message}</p>}
         </div>

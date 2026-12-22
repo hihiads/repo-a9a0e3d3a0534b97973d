@@ -164,5 +164,16 @@ export function createPlusRecorder() {
     return { days: [...new Set(docs.map(doc => doc.day))].sort().reverse(), type: match?.type ?? null, points: match?.pts ?? [] };
   }
 
-  return { record, readPunctuality, readLine, readTrack };
+  /** Tragovi svih vozila za dan (Zagreb u 24 sata): svaka treća točka (~3 min), samo [sekunda, lat, lon]; prorjeđuje baza. */
+  async function readDay(day) {
+    const { tracks } = await collections();
+    return tracks.aggregate([
+      { $match: { day } },
+      { $project: { _id: 0, z: '$zetId', t: '$type', p: { $map: {
+        input: { $range: [0, { $size: '$pts' }, 3] }, as: 'i', in: { $slice: [{ $arrayElemAt: ['$pts', '$$i'] }, 3] }
+      } } } }
+    ], { maxTimeMS: 8000 }).toArray();
+  }
+
+  return { record, readPunctuality, readLine, readTrack, readDay };
 }
