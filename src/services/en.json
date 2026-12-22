@@ -1001,5 +1001,11 @@
   "Sva vozila kroz cijeli dan, ubrzano: cijeli dan u otprilike minutu. Crveno su tramvaji, plavo autobusi.": "Every vehicle through the whole day, sped up: a day in about a minute. Red are trams, blue are buses.",
   "Za ovaj dan nema zabilježenih vožnji.": "No rides recorded for this day.",
   "Zagreb u 24 h": "Zagreb in 24 h",
-  "Čini se da si u ovom vozilu. Zabilježiti vožnju?": "Looks like you're on this vehicle. Save the ride?"
+  "Čini se da si u ovom vozilu. Zabilježiti vožnju?": "Looks like you're on this vehicle. Save the ride?",
+  "Plus je poklonjen računu {0}.": "Plus was given to {0}.",
+  "Plus je poklonjen računu {0}, ali email još nije potvrđen.": "Plus was given to {0}, but the email is not confirmed yet.",
+  "Poklon je uklonjen s računa {0}.": "The gift was removed from {0}.",
+  "Plus se otključava na računu kao da je kupljen. Dok je Plus besplatan svima, poklon se ne vidi, a vrijedi čim se uključi naplata.": "Plus is unlocked on the account as if bought. While Plus is free for everyone the gift is invisible; it applies once payment is turned on.",
+  "Pokloni Plus": "Give Plus",
+  "Ukloniti poklonjeni Plus s računa {0}?": "Remove the gifted Plus from {0}?"
 }

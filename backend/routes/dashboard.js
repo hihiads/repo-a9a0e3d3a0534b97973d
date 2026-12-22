@@ -153,6 +153,34 @@ router.put('/report-restriction',
     res.json({ until });
   }));
 
+// Pokloni Transitly Plus (npr. korisnicima koji šalju prijedloge): isto kao kupnja, ali s oznakom "gift"
+router.get('/plus-gifts', asyncRoute(async (req, res) => {
+  const users = await User.find({ premiumDesignPaymentId: /^gift:/ }).select('email +premiumDesignPurchasedAt').sort('email').limit(500).lean();
+  res.json(users.map(user => ({ email: user.email, since: user.premiumDesignPurchasedAt })));
+}));
+router.put('/plus-gift',
+  body('email').isString().bail().trim().toLowerCase().isLength({ max: 254 }).isEmail(),
+  body('active').isBoolean(),
+  asyncRoute(async (req, res) => {
+    if (!validationResult(req).isEmpty() || typeof req.body.active !== 'boolean') return res.sendStatus(400);
+    // Registracija sprema Gmail adrese bez točaka i dodatka iza "+" (normalizeEmail), pa se traže oba oblika
+    const [local, domain] = req.body.email.split('@');
+    const gmail = ['gmail.com', 'googlemail.com'].includes(domain) ? `${local.split('+')[0].replace(/\./g, '')}@gmail.com` : req.body.email;
+    const user = await User.findOne({ email: { $in: [req.body.email, gmail] } }).select('email emailVerified +premiumDesignPurchasedAt +premiumDesignPaymentId').lean();
+    if (!user) return res.status(404).json({ error: 'Račun nije pronađen.' });
+    const gift = typeof user.premiumDesignPaymentId === 'string' && user.premiumDesignPaymentId.startsWith('gift:');
+    if (req.body.active) {
+      if (user.premiumDesignPurchasedAt && !gift) return res.status(409).json({ error: 'Račun već ima kupljen Transitly Plus.' });
+      await User.updateOne({ _id: user._id }, { $set: { premiumDesignPurchasedAt: user.premiumDesignPurchasedAt ?? new Date(), premiumDesignPaymentId: `gift:${new Date().toISOString().slice(0, 10)}` } });
+    } else {
+      // Ukida se samo poklon, nikad plaćena kupnja
+      if (!gift) return res.status(409).json({ error: 'Ovaj račun nema poklonjen Plus.' });
+      await User.updateOne({ _id: user._id }, { $set: { premiumDesignPurchasedAt: null, premiumDesignPaymentId: null } });
+    }
+    await auditDashboard(req.body.active ? 'plus.gift' : 'plus.ungift');
+    res.json({ email: user.email, active: req.body.active, emailVerified: Boolean(user.emailVerified) });
+  }));
+
 router.get('/feedback', asyncRoute(async (req, res) => {
   const rows = await (await feedbackCollection()).find({ expiresAt: { $gt: new Date() } }, { projection: { photo: 0 } })
     .sort({ state: 1, createdAt: -1 }).limit(80).toArray();

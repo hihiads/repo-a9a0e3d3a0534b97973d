@@ -321,6 +321,31 @@ export function DashboardReports({ request }: { request: AdminRequest }) {
   </>;
 }
 
+/** Poklon Transitly Plusa: otključava Plus na računu kao kupnja (vrijedi kad Plus više nije besplatan svima) */
+export function DashboardPlusGifts({ request }: { request: AdminRequest }) {
+  const path = '/dashboard/plus-gifts';
+  const panel = usePanel<{ email: string; since: string }[]>(request, path, []);
+  const [email, setEmail] = useState('');
+  const [result, setResult] = useState('');
+  const save = (target: string, active: boolean) => panel.act(async () => {
+    const saved = await request<{ email: string; active: boolean; emailVerified: boolean }>('/dashboard/plus-gift', edit('PUT', { email: target, active }));
+    setResult(saved.active ? (saved.emailVerified ? t("Plus je poklonjen računu {0}.", saved.email) : t("Plus je poklonjen računu {0}, ali email još nije potvrđen.", saved.email)) : t("Poklon je uklonjen s računa {0}.", saved.email));
+    setEmail('');
+  });
+  return <AdminSection title="Pokloni Transitly Plus">
+    <form className="space-y-3" onSubmit={event => { event.preventDefault(); setResult(''); void save(email.trim(), true); }}>
+      <p className="text-sm text-slate-600">{t("Plus se otključava na računu kao da je kupljen. Dok je Plus besplatan svima, poklon se ne vidi, a vrijedi čim se uključi naplata.")}</p>
+      <label className="block text-sm">{t("Email korisničkog računa")}<input type="email" required maxLength={254} className={input} value={email} onChange={event => { setEmail(event.target.value); setResult(''); }} /></label>
+      <button className={primary} disabled={panel.busy}>{t("Pokloni Plus")}</button>
+    </form>
+    {panel.data.length > 0 && <ul className="mt-3 divide-y divide-slate-200 text-sm">{panel.data.map(gift => <li key={gift.email} className="flex flex-wrap items-center justify-between gap-2 py-2">
+      <span className="break-all">{gift.email}</span>
+      <button type="button" className={button} disabled={panel.busy} onClick={() => { if (window.confirm(t("Ukloniti poklonjeni Plus s računa {0}?", gift.email))) void save(gift.email, false); }}>{t("Ukloni")}</button>
+    </li>)}</ul>}
+    <Result message={result || panel.message} />
+  </AdminSection>;
+}
+
 export function DashboardFeedback({ request }: { request: AdminRequest }) {
   const path = '/dashboard/feedback';
   const panel = usePanel<Feedback[]>(request, path, []);
@@ -352,6 +377,7 @@ const auditLabels: Record<string, string> = {
   'rare.save': 'Vozilo spremljeno', 'rare.restore': 'Prethodni podaci vozila vraćeni', 'rare.delete': 'Vozilo uklonjeno',
   'report.hidden': 'Dojava skrivena', 'report.resolved': 'Dojava riješena', 'report.visible': 'Dojava vraćena',
   'restriction.set': 'Slanje dojava ograničeno', 'restriction.clear': 'Ograničenje dojava ukinuto',
+  'plus.gift': 'Plus poklonjen', 'plus.ungift': 'Poklon Plusa uklonjen',
   'feedback.resolved': 'Greška označena riješenom', 'feedback.open': 'Prijava greške ponovno otvorena',
   'sessions.revoke': 'Sesija odjavljena', 'sessions.revoke_others': 'Ostale sesije odjavljene',
   'timetable.refresh': 'Vozni red osvježen', 'realtime.refresh': 'Lokacije osvježene',
