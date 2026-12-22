@@ -540,5 +540,6 @@
   "Poklon je uklonjen s računa {0}.": "Dar byl z účtu {0} odebrán.",
   "Plus se otključava na računu kao da je kupljen. Dok je Plus besplatan svima, poklon se ne vidi, a vrijedi čim se uključi naplata.": "Plus se na účtu odemkne jako po nákupu. Dokud je Plus zdarma pro všechny, dar není vidět; platí po zapnutí plateb.",
   "Pokloni Plus": "Darovat Plus",
-  "Ukloniti poklonjeni Plus s računa {0}?": "Odebrat darovaný Plus z účtu {0}?"
+  "Ukloniti poklonjeni Plus s računa {0}?": "Odebrat darovaný Plus z účtu {0}?",
+  "Zabilježeno": "Uloženo"
 }

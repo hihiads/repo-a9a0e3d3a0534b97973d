@@ -15,7 +15,7 @@ import { api } from '../api';
 import { vehicleTramModel } from '../services/zetTramModel';
 import { vehicleTypeColor } from '../services/vehicleType';
 import { isPrague } from '../services/network';
-import { Share2 } from 'lucide-react';
+import { Flag, PlayCircle, Share2, Ticket } from 'lucide-react';
 import { useLineStats, type LineStats } from '../services/lineStats';
 import { useLineStatus } from '../services/lineStatus';
 import { addRide, readRides } from '../services/myRides';
@@ -174,116 +174,112 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
     return source;
   };
 
+  const rideAction = () => {
+    addRide({ zetId: vehicle.zetId!, type: vehicle.type, line: vehicle.line, direction: vehicle.direction, model: model ?? null, at: Date.now() });
+    setRiding(true);
+  };
+  const canReport = vehicle.source === 'realtime' && Boolean(vehicle.tripId) && vehicle.type !== 'unknown' && !reported && Boolean(user || onRequireLogin);
+  const notice = 'border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950';
+  const smallAction = 'flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg border border-slate-300 px-1 text-[11px] font-semibold leading-tight text-slate-800 hover:bg-slate-50 disabled:opacity-70 md:text-xs';
+  // Stanje linije i uobičajeno kašnjenje u jednom sitnom retku
+  const lineInfo = [
+    lineStatus && lineStatus.scheduled > 0 ? t("Na liniji {0} sada vozi {1} od {2} vozila po voznom redu.", vehicle.line, lineStatus.live, lineStatus.scheduled) : '',
+    usualText
+  ].filter(Boolean).join(' ');
+
   return (
     <div className="native-sheet-offset fixed bottom-0 left-0 right-0 z-[1000] max-h-[44dvh] overflow-y-auto rounded-t-2xl bg-white text-slate-900 shadow-2xl md:bottom-4 md:left-auto md:right-4 md:max-h-[80dvh] md:w-96 md:rounded-2xl">
       <div className="px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] md:px-4 md:pt-4 md:pb-4">
-        <div className="mb-2 flex items-start justify-between gap-2 md:mb-3">
-          <div>
-            <div className="text-xs text-gray-500 uppercase tracking-wide">
-              {vehicleTypeLabel(vehicle.type)}
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h2 className="text-lg font-bold leading-tight text-primary md:text-2xl">{t("Linija") + " "}{vehicle.line}</h2>
+              {vehicle.source === 'realtime' && <DelayBadge seconds={vehicle.delaySeconds} />}
             </div>
-            <div className="text-lg font-bold leading-tight text-primary md:text-2xl">{t("Linija") + " "}{vehicle.line}{runNumber && <button type="button" aria-expanded={showRun} onClick={() => setShowRun(value => !value)}
-              className="ml-2 text-sm font-semibold text-slate-600 underline decoration-dotted underline-offset-4 md:text-base">{t("Vozni red") + " "}{runNumber}</button>}</div>
-            <p className="mt-0.5 text-sm font-medium leading-snug text-slate-700">{vehicle.direction}</p>
+            <p className="mt-0.5 text-sm font-medium leading-snug text-slate-700">→ {vehicle.direction}</p>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
-          {vehicle.zetId && <button type="button" onClick={() => void shareRide()} title={t("Podijeli vožnju")}
-            className="flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-gray-600 hover:bg-slate-100">
-            <Share2 size={18} aria-hidden="true" />{t("Podijeli")}
-          </button>}
-          {onToggleFavoriteLine && vehicle.line && (
+          <div className="flex shrink-0 items-center">
+            {vehicle.zetId && <button type="button" onClick={() => void shareRide()} title={t("Podijeli vožnju")}
+              className="flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-gray-600 hover:bg-slate-100">
+              <Share2 size={16} aria-hidden="true" />{t("Podijeli")}
+            </button>}
+            {onToggleFavoriteLine && vehicle.line && (
+              <button
+                type="button"
+                onClick={onToggleFavoriteLine}
+                aria-pressed={isFavoriteLine}
+                aria-label={isFavoriteLine ? t("Ukloni iz omiljenih") : t("Dodaj u omiljene")}
+                title={isFavoriteLine ? t("Ukloni iz omiljenih") : t("Dodaj u omiljene")}
+                className={`grid size-10 place-items-center rounded-lg ${isFavoriteLine ? 'bg-amber-400 text-black' : 'text-gray-600 hover:bg-slate-100'}`}
+              >
+                <svg className="size-5" viewBox="0 0 24 24" fill={isFavoriteLine ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8L3.5 9.7l5.9-.8L12 3.5z" /></svg>
+              </button>
+            )}
             <button
-              type="button"
-              onClick={onToggleFavoriteLine}
-              aria-pressed={isFavoriteLine}
-              aria-label={isFavoriteLine ? t("Ukloni iz omiljenih") : t("Dodaj u omiljene")}
-              title={isFavoriteLine ? t("Ukloni iz omiljenih") : t("Dodaj u omiljene")}
-              className={`grid size-10 place-items-center rounded-lg ${isFavoriteLine ? 'bg-amber-400 text-black' : 'text-gray-600 hover:bg-slate-100'}`}
+              onClick={onClose}
+              aria-label={t("Zatvori")}
+              className="grid size-10 shrink-0 place-items-center rounded-lg text-gray-600 hover:bg-slate-100"
             >
-              <svg className="size-6" viewBox="0 0 24 24" fill={isFavoriteLine ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8L3.5 9.7l5.9-.8L12 3.5z" /></svg>
+              <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
             </button>
-          )}
-          <button
-            onClick={onClose}
-            aria-label={t("Zatvori")}
-            className="grid size-10 shrink-0 place-items-center rounded-lg text-gray-600 hover:bg-slate-100"
-          >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
           </div>
         </div>
 
-        <div className="space-y-2 md:space-y-3">
-          {vehicle.offRoute && <p role="status" className="border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">{t("Vozi izvan uobičajene trase. Moguć je obilazak, pa neke stanice možda preskače.")}</p>}
-          {onBoard && !riding && <div role="status" className="flex flex-wrap items-center gap-2 border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-            <span className="min-w-0 flex-1 font-semibold">{t("Čini se da si u ovom vozilu. Zabilježiti vožnju?")}</span>
-            <button type="button" onClick={() => {
-              addRide({ zetId: vehicle.zetId!, type: vehicle.type, line: vehicle.line, direction: vehicle.direction, model: model ?? null, at: Date.now() });
-              setRiding(true);
-            }} className="min-h-9 bg-slate-900 px-3 font-semibold text-white">{t("Da")}</button>
-            <button type="button" onClick={() => setOnBoard(false)} className="min-h-9 px-2 font-semibold underline">{t("Ne")}</button>
-          </div>}
-          <NextStops vehicle={vehicle} />
-          {caught && <p role="status" className="border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">{t("Ulovio si rijetko vozilo! Dodano je u tvoju kolekciju (Transitly Plus → Kolekcija).")}</p>}
-          {vehicle.rare && vehicle.zetId && <RareVehicleFollows vehicleId={vehicle.zetId} onRequireLogin={onRequireLogin} />}
+        {/* Vozilo u jednom retku: vrsta · ZET ID · model · vozni red; niskopodnost samo kad vozilo nije potpuno niskopodno */}
+        <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+          <span className="uppercase tracking-wide">{vehicleTypeLabel(vehicle.type)}</span>
+          {vehicle.zetId && <> · <span className="font-semibold tabular-nums text-slate-800">ZET {vehicle.zetId}</span></>}
+          {model && <> · {model}</>}
+          {runNumber && <> · <button type="button" aria-expanded={showRun} onClick={() => setShowRun(value => !value)}
+            className="font-semibold text-slate-700 underline decoration-dotted underline-offset-2">{t("Vozni red") + " "}{runNumber}</button></>}
+          {lowFloor && lowFloor !== 'full' && <> · <span className={lowFloor === 'none' ? '' : 'text-green-700'}>
+            {lowFloor === 'partial' ? t("Djelomično niskopodno (srednja vrata)") : t("Visokopodno vozilo (stepenice)")}</span></>}
+        </p>
 
+        <div className="mt-2 space-y-2">
           {showRun && vehicle.tripId && !isPrague && <RunSchedule tripId={vehicle.tripId} />}
-          {vehicle.zetId && <p className="text-sm text-slate-700"><span className="font-semibold tabular-nums">ZET {vehicle.zetId}</span>{model && ` · ${model}`}</p>}
-          {/* Većina voznog parka je niskopodna: oznaka samo kad vozilo nije potpuno niskopodno */}
-          {lowFloor && lowFloor !== 'full' && (
-            <div className={`flex items-center gap-2 text-sm ${lowFloor === 'none' ? 'text-slate-600' : 'text-green-700'}`}>
-              <svg className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="11" cy="4" r="1.6" fill="currentColor" stroke="none" /><path d="M11 7.5v6h5l2.5 5" /><path d="M11 10.5h4.5" /><path d="M8.2 11.2a5 5 0 1 0 6.6 6.3" />
-              </svg>
-              {lowFloor === 'partial' ? t("Djelomično niskopodno (srednja vrata)") : t("Visokopodno vozilo (stepenice)")}
-            </div>
-          )}
+          {vehicle.offRoute && <p role="status" className={notice}>{t("Vozi izvan uobičajene trase. Moguć je obilazak, pa neke stanice možda preskače.")}</p>}
+          {onBoard && !riding && <div role="status" className={`flex flex-wrap items-center gap-2 ${notice}`}>
+            <span className="min-w-0 flex-1">{t("Čini se da si u ovom vozilu. Zabilježiti vožnju?")}</span>
+            <button type="button" onClick={rideAction} className="min-h-9 bg-slate-900 px-3 text-white">{t("Da")}</button>
+            <button type="button" onClick={() => setOnBoard(false)} className="min-h-9 px-2 underline">{t("Ne")}</button>
+          </div>}
+          {caught && <p role="status" className={notice}>{t("Ulovio si rijetko vozilo! Dodano je u tvoju kolekciju (Transitly Plus → Kolekcija).")}</p>}
+          <NextStops vehicle={vehicle} />
+          {vehicle.rare && vehicle.zetId && <RareVehicleFollows vehicleId={vehicle.zetId} onRequireLogin={onRequireLogin} />}
+          {lineInfo && <p className={`text-xs leading-relaxed ${lineStatus && lineStatus.live < lineStatus.scheduled ? 'text-amber-800' : 'text-slate-600'}`}>{lineInfo}</p>}
 
-          {vehicle.source === 'realtime' && vehicle.delaySeconds != null && (
-            <div className="flex items-center gap-2 text-sm text-slate-700">{t("Kašnjenje") + ":"} <DelayBadge seconds={vehicle.delaySeconds} /></div>
-          )}
-          {usualText && <p className="text-sm text-slate-600">{usualText}</p>}
-          {lineStatus && lineStatus.scheduled > 0 && <p className={`text-sm ${lineStatus.live < lineStatus.scheduled ? 'text-amber-800' : 'text-slate-600'}`}>
-            {t("Na liniji {0} sada vozi {1} od {2} vozila po voznom redu.", vehicle.line, lineStatus.live, lineStatus.scheduled)}
-          </p>}
-
-          <p className="border-t border-gray-200 pt-2 text-xs text-gray-600">
-            {getSourceLabel(vehicle.source)} · {relativeUpdateTime(vehicle.lastUpdate)}
-          </p>
-
-          <div className="flex flex-wrap items-stretch gap-2">
-          {vehicle.source === 'realtime' && vehicle.tripId && vehicle.type !== 'unknown' && !reported && (user || onRequireLogin) &&
-            (showReport && user ? <form onSubmit={submitReport} className="flex w-full flex-wrap items-end gap-2 border-t border-slate-200 pt-2">
-              <label className="min-w-0 flex-1 text-xs font-medium text-slate-700">
-                {t("Razlog prijave")}
-                <select value={reason} onChange={event => setReason(event.target.value === 'delay' ? 'delay' : 'breakdown')}
-                  className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2 text-base" disabled={submitting}>
-                  <option value="breakdown">{t("Kvar vozila")}</option>
-                  <option value="delay">{t("Kašnjenje")}</option>
-                </select>
-              </label>
-              <button type="submit" disabled={submitting} className="min-h-11 rounded-lg bg-[#102638] px-3 text-sm font-semibold text-white disabled:opacity-60">{submitting ? t("Šaljem…") : t("Pošalji prijavu")}</button>
-              <button type="button" disabled={submitting} aria-label={t("Odustani")} onClick={() => { setShowReport(false); setMessage(''); }} className="min-h-11 px-2 text-sm underline">{t("Odustani")}</button>
-            </form> : <button type="button" onClick={() => user ? setShowReport(true) : onRequireLogin?.()}
-              className="min-h-10 flex-1 rounded-lg border border-slate-300 px-2 text-xs font-semibold md:text-sm">
-              {user ? t("Prijavi problem") : t("Prijavi se za dojavu")}
-            </button>)}
           <button
             onClick={onViewProfile}
-            className="min-h-10 flex-1 rounded-lg bg-primary px-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 md:text-sm"
+            className="min-h-11 w-full rounded-lg bg-primary px-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
           >{t("Otvori puni profil")}</button>
-          {onReplay && vehicle.zetId && <button type="button" onClick={onReplay}
-            className="min-h-10 flex-1 rounded-lg border border-slate-300 px-2 text-xs font-semibold md:text-sm">{t("Reprodukcija vožnje")}</button>}
-          {vehicle.zetId && <button type="button" disabled={riding} onClick={() => {
-            addRide({ zetId: vehicle.zetId!, type: vehicle.type, line: vehicle.line, direction: vehicle.direction, model: model ?? null, at: Date.now() });
-            setRiding(true);
-          }} className="min-h-10 flex-1 rounded-lg border border-slate-300 px-2 text-xs font-semibold disabled:opacity-70 md:text-sm">
-            {riding ? t("Zabilježeno u Moje vožnje") : t("Vozim se ovim")}
-          </button>}
-          </div>
+          {(vehicle.zetId || canReport) && <div className="flex gap-2">
+            {vehicle.zetId && <button type="button" disabled={riding} onClick={rideAction} className={smallAction}>
+              <Ticket size={16} aria-hidden="true" />{riding ? t("Zabilježeno") : t("Vozim se ovim")}
+            </button>}
+            {onReplay && vehicle.zetId && <button type="button" onClick={onReplay} className={smallAction}>
+              <PlayCircle size={16} aria-hidden="true" />{t("Reprodukcija vožnje")}
+            </button>}
+            {canReport && !showReport && <button type="button" onClick={() => user ? setShowReport(true) : onRequireLogin?.()} className={smallAction}>
+              <Flag size={16} aria-hidden="true" />{user ? t("Prijavi problem") : t("Prijavi se za dojavu")}
+            </button>}
+          </div>}
+          {canReport && showReport && user && <form onSubmit={submitReport} className="flex w-full flex-wrap items-end gap-2 border-t border-slate-200 pt-2">
+            <label className="min-w-0 flex-1 text-xs font-medium text-slate-700">
+              {t("Razlog prijave")}
+              <select value={reason} onChange={event => setReason(event.target.value === 'delay' ? 'delay' : 'breakdown')}
+                className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2 text-base" disabled={submitting}>
+                <option value="breakdown">{t("Kvar vozila")}</option>
+                <option value="delay">{t("Kašnjenje")}</option>
+              </select>
+            </label>
+            <button type="submit" disabled={submitting} className="min-h-11 rounded-lg bg-[#102638] px-3 text-sm font-semibold text-white disabled:opacity-60">{submitting ? t("Šaljem…") : t("Pošalji prijavu")}</button>
+            <button type="button" disabled={submitting} aria-label={t("Odustani")} onClick={() => { setShowReport(false); setMessage(''); }} className="min-h-11 px-2 text-sm underline">{t("Odustani")}</button>
+          </form>}
           {message && <p role="status" className="text-sm text-slate-700">{message}</p>}
+          <p className="text-[11px] text-slate-500">{getSourceLabel(vehicle.source)} · {relativeUpdateTime(vehicle.lastUpdate)}</p>
         </div>
       </div>
     </div>
