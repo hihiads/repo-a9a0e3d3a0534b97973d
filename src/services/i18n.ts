@@ -8,8 +8,11 @@ export const languageCookie = 'transitly-language';
 const languages: Language[] = ['hr', 'en', 'cs'];
 const chosen = document.cookie.split(';').map(cookie => cookie.trim())
   .find(cookie => cookie.startsWith(`${languageCookie}=`))?.slice(languageCookie.length + 1) as Language | undefined;
+// ?lang=en (npr. s engleskih stranica za pretraživače) ima prednost i pamti se
+const fromUrl = new URLSearchParams(location.search).get('lang') as Language | null;
 // Odabrani jezik; bez odabira češki na /praha/ i hrvatski drugdje
-export const language: Language = chosen && languages.includes(chosen) ? chosen : isPrague ? 'cs' : 'hr';
+export const language: Language = fromUrl && languages.includes(fromUrl) ? fromUrl : chosen && languages.includes(chosen) ? chosen : isPrague ? 'cs' : 'hr';
+if (fromUrl && languages.includes(fromUrl) && fromUrl !== chosen) rememberLanguage(fromUrl);
 // Prvi posjet Pragu pamti češki, pa i stranice izvan /praha/ (potvrda emaila, nova lozinka) ostaju na češkom
 if (isPrague && !chosen) rememberLanguage('cs');
 

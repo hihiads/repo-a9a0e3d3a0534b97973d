@@ -46,7 +46,7 @@ import { createOffRouteTracker } from './services/offRoute.js';
 import { nightRouteIds } from './services/nightLines.js';
 import { bikeStations } from './services/bikeShare.js';
 import { runSchedule, scheduledTripsNow, tripBounds } from './services/runSchedule.js';
-import { buildSeoIndex, byLine, renderLineIndex, renderLinePage, renderSitemap, renderStopIndex, renderStopPage, slugify } from './services/seoPages.js';
+import { buildSeoIndex, byLine, renderEnglishLanding, renderLineIndex, renderLinePage, renderSitemap, renderStopIndex, renderStopPage, slugify } from './services/seoPages.js';
 import { plusFree } from './services/designPayments.js';
 import { readAnnouncement } from './services/siteAnnouncement.js';
 import { startAnnouncementWorker } from './services/announcements.js';
@@ -1997,7 +1997,20 @@ app.get('/stanica/:slug', asyncRoute(async (req, res, next) => {
   seoCache(res, 60).type('html').send(renderStopPage({ group, lines: [...lines.values()].sort((a, b) => byLine(a.short, b.short)), departures, now: Date.now() }));
 }));
 
-app.get('/linija/:short', (req, res, next) => {
+app.get('/en/zagreb-trams-live', (req, res) => {
+  const seo = seoIndex();
+  if (!seo) return seoUnavailable(res);
+  seoCache(res, 300).type('html').send(renderEnglishLanding({ lineCount: seo.index.lines.size, stopCount: seo.index.groups.size,
+    liveVehicles: Date.now() - realtimeCacheTime < 120_000 ? realtimeCache?.vehicles?.length ?? 0 : 0 }));
+});
+
+app.get('/en/lines', (req, res) => {
+  const seo = seoIndex();
+  if (!seo) return seoUnavailable(res);
+  seoCache(res, 3600).type('html').send(renderLineIndex([...seo.index.lines.values()], 'en'));
+});
+
+app.get(['/linija/:short', '/en/line/:short'], (req, res, next) => {
   const seo = seoIndex();
   if (!seo) return seoUnavailable(res);
   const line = seo.index.lines.get(String(req.params.short));
@@ -2010,7 +2023,7 @@ app.get('/linija/:short', (req, res, next) => {
       return { name, slug: slugify(name) };
     })
   }));
-  seoCache(res, 3600).type('html').send(renderLinePage({ line, directions }));
+  seoCache(res, 3600).type('html').send(renderLinePage({ line, directions, lang: req.path.startsWith('/en/') ? 'en' : 'hr' }));
 });
 
 app.use('/hzpp', express.static(hzppDist, staticOptions));

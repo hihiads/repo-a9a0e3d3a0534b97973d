@@ -36,3 +36,17 @@ test('sitemap lists index, line and stop pages', () => {
   const xml = renderSitemap([{ slug: 'crnomerec' }], [{ short: '6' }], '2026-12-20');
   for (const url of ['/stanice', '/linije', '/linija/6', '/stanica/crnomerec']) assert.ok(xml.includes(`<loc>https://transitly.eu${url}</loc>`), url);
 });
+
+test('English pages: tourist landing with FAQ data and English line pages linked to the Croatian ones', async () => {
+  const { renderEnglishLanding, renderLinePage } = await import('./seoPages.js');
+  const landing = renderEnglishLanding({ lineCount: 150, stopCount: 1350, liveVehicles: 300 });
+  assert.ok(landing.includes('<html lang="en">'));
+  assert.ok(landing.includes('"@type":"FAQPage"'));
+  assert.ok(landing.includes('How can I see Zagreb trams in real time?'));
+  assert.ok(landing.includes('Right now 300 ZET vehicles'));
+  const line = renderLinePage({ line: { short: '6', type: 'tram', longName: 'Črnomerec-Sopot' }, directions: [], lang: 'en' });
+  assert.ok(line.includes('<link rel="canonical" href="https://transitly.eu/en/line/6">'));
+  assert.ok(line.includes('hreflang="hr" href="https://transitly.eu/linija/6"'));
+  assert.ok(line.includes('/?linija=6&lang=en'));
+  assert.ok(line.includes('Zagreb tram 6'));
+});
