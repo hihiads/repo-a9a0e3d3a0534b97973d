@@ -9,7 +9,7 @@ const languages: Language[] = ['hr', 'en', 'cs'];
 const chosen = document.cookie.split(';').map(cookie => cookie.trim())
   .find(cookie => cookie.startsWith(`${languageCookie}=`))?.slice(languageCookie.length + 1) as Language | undefined;
 // ?lang=en (npr. s engleskih stranica za pretraživače) ima prednost i pamti se
-const fromUrl = new URLSearchParams(location.search).get('lang') as Language | null;
+const fromUrl = (/[?&]lang=(hr|en|cs)(?:&|$)/.exec(window.location.search ?? '')?.[1] ?? null) as Language | null;
 // Odabrani jezik; bez odabira češki na /praha/ i hrvatski drugdje
 export const language: Language = fromUrl && languages.includes(fromUrl) ? fromUrl : chosen && languages.includes(chosen) ? chosen : isPrague ? 'cs' : 'hr';
 if (fromUrl && languages.includes(fromUrl) && fromUrl !== chosen) rememberLanguage(fromUrl);
