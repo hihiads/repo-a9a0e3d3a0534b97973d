@@ -294,7 +294,9 @@ export function planDepartures(network, net, from, to, time, limit = 5) {
     if (found.length >= limit) break;
     departAt = Math.min(...next.map(journey => journey.leave)) + 30;
   }
-  return found.slice(0, limit);
+  // Putovanje koje traje puno dulje od najbržeg (npr. pola sata čekanja usred puta) nije koristan izbor
+  const fastest = Math.min(...found.map(journey => journey.arrive - journey.leave));
+  return found.filter(journey => journey.arrive - journey.leave <= fastest * 1.3 + 600).slice(0, limit);
 }
 
 /**

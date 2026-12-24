@@ -6,6 +6,8 @@ export default function MenuHelp({ rail = false }: { rail?: boolean }) {
   return <details className="transit-menu-help">
     <summary className="transit-menu-row"><CircleHelp size={19} aria-hidden="true" /><span>{t("Pomoć i informacije")}</span><ChevronRight size={17} aria-hidden="true" /></summary>
     <nav aria-label={t("Pomoć")} className="transit-help-links">
+      <a href="/tocnost">{t("Točnost ZET-ovih linija")}</a>
+      <a href="/za-firme">{t("Zaslon polazaka za firme")}</a>
       <a href={'/status' + suffix}>{t("Stanje usluga")}</a>
       <a href={'/feedback' + suffix}>{t("Prijavi grešku")}</a>
       <a href="/about/">{t("O Transitlyju")}</a>

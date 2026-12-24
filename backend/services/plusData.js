@@ -8,6 +8,8 @@ const zagrebHour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Zagreb',
 export const hourOf = time => zagrebHour.format(time);
 const dayMs = 86_400_000;
 export const STATS_DAYS = 7;
+/** Zbrojevi po danu čuvaju se dulje od prikaza, za usporedbu tjedana u javnom indeksu točnosti. */
+const STATS_KEEP_DAYS = 100;
 export const TRACK_DAYS = 3;
 const LATE_SECONDS = 180;
 const EARLY_SECONDS = -60;
@@ -101,7 +103,7 @@ export function createPlusRecorder() {
         inc[`lines.${line}.h.${hour}.n`] = entry.n;
         inc[`lines.${line}.h.${hour}.sum`] = entry.sum;
       }
-      await stats.updateOne({ _id: day }, { $setOnInsert: { expiresAt: new Date(Date.parse(day) + (STATS_DAYS + 1) * dayMs) }, $inc: inc }, { upsert: true });
+      await stats.updateOne({ _id: day }, { $setOnInsert: { expiresAt: new Date(Date.parse(day) + STATS_KEEP_DAYS * dayMs) }, $inc: inc }, { upsert: true });
     }
     if (points.length) {
       await tracks.bulkWrite(points.map(({ key, day: pointDay, type, zetId, point }) => ({ updateOne: {
@@ -171,6 +173,34 @@ export function createPlusRecorder() {
     return new Map([...totals].filter(([, total]) => total.n >= 20).map(([key, total]) => [key, Math.round(total.sum / total.n)]));
   }
 
+  /**
+   * Zbrojevi za javni indeks točnosti: zadnjih STATS_DAYS završenih dana i isto toliko prije njih.
+   * Današnji dan se ne računa da se objavljeni brojevi ne mijenjaju tijekom dana.
+   */
+  async function readIndex(now = Date.now()) {
+    const { stats } = await collections();
+    const from = dayOf(now - STATS_DAYS * dayMs), to = dayOf(now - dayMs);
+    const docs = await stats.find({ _id: { $gte: dayOf(now - 2 * STATS_DAYS * dayMs), $lte: to } }, { maxTimeMS: 5000 }).toArray();
+    const empty = () => ({ n: 0, sum: 0, late: 0, early: 0 });
+    const add = (total, entry) => { for (const field of ['n', 'sum', 'late', 'early']) total[field] += entry[field] ?? 0; };
+    const lines = new Map(), hours = new Map(), total = empty(), before = empty();
+    for (const doc of docs) for (const [line, entry] of Object.entries(doc.lines ?? {})) {
+      if (doc._id < from) { add(before, entry); continue; }
+      add(total, entry);
+      if (!lines.has(line)) lines.set(line, empty());
+      add(lines.get(line), entry);
+      for (const [hour, value] of Object.entries(entry.h ?? {})) {
+        const sum = hours.get(hour) ?? { n: 0, sum: 0 };
+        sum.n += value.n ?? 0;
+        sum.sum += value.sum ?? 0;
+        hours.set(hour, sum);
+      }
+    }
+    const days = docs.filter(doc => doc._id >= from).map(doc => doc._id).sort();
+    return { from: days[0] ?? from, to, days: days.length, total, lines, hours,
+      before: docs.filter(doc => doc._id < from).length === STATS_DAYS ? before : null };
+  }
+
   /** Trag vozila za dan: točke [sekunda, lat, lon, linija] i dani za koje postoji trag. */
   async function readTrack(zetId, day) {
     const { tracks } = await collections();
@@ -190,5 +220,5 @@ export function createPlusRecorder() {
     ], { maxTimeMS: 8000 }).toArray();
   }
 
-  return { record, readPunctuality, readUsual, readLine, readTrack, readDay };
+  return { record, readPunctuality, readIndex, readUsual, readLine, readTrack, readDay };
 }

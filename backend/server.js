@@ -46,7 +46,7 @@ import { createOffRouteTracker } from './services/offRoute.js';
 import { nightRouteIds } from './services/nightLines.js';
 import { bikeStations } from './services/bikeShare.js';
 import { runSchedule, scheduledTripsNow, tripBounds } from './services/runSchedule.js';
-import { buildSeoIndex, byLine, renderEnglishLanding, renderLineIndex, renderLinePage, renderSitemap, renderStopIndex, renderStopPage, slugify } from './services/seoPages.js';
+import { buildSeoIndex, byLine, renderEnglishLanding, renderLineIndex, renderLinePage, renderSitemap, renderStopIndex, renderStopPage, routeType, slugify } from './services/seoPages.js';
 import { plusFree } from './services/designPayments.js';
 import { readAnnouncement } from './services/siteAnnouncement.js';
 import { startAnnouncementWorker } from './services/announcements.js';
@@ -60,6 +60,8 @@ import { getAllowedOrigins, isNativeAppOrigin, requireTrustedOrigin } from './co
 import { createTrustProxy } from './config/trustProxy.js';
 import { createPlanner, validPlanRequest } from './services/planService.js';
 import { normalizeName, searchPlaces } from './services/places.js';
+import { renderBusinessPage, renderScreen, screenOptions } from './services/screenPage.js';
+import { punctualityCsv, punctualityIndex, renderPunctualityPage } from './services/punctualityPage.js';
 import { checkLeaveAlerts, leaveAlertCollection, MAX_ALERTS_PER_DEVICE, newLeaveAlert, validLeaveAlert } from './services/leaveAlerts.js';
 
 const app = express();
@@ -2069,6 +2071,13 @@ app.get('/sitemap-zet.xml', (req, res) => {
   seoCache(res, 3600).type('application/xml').send(renderSitemap([...seo.index.groups.values()], [...seo.index.lines.values()], lastmod));
 });
 
+async function groupDepartures(group) {
+  const results = await Promise.all(group.stopIds.slice(0, 12).map(stopId => computeStopDepartures('zagreb', stopId).catch(() => null)));
+  // Vozila kojima je ova stanica zadnja (smjer = ime stanice) ovdje ne kreću dalje
+  return results.flatMap(result => result?.body?.departures ?? []).filter(departure => slugify(departure.direction) !== group.slug)
+    .sort((a, b) => a.timestamp - b.timestamp);
+}
+
 app.get('/stanica/:slug', asyncRoute(async (req, res, next) => {
   const seo = seoIndex();
   if (!seo) return seoUnavailable(res);
@@ -2083,11 +2092,42 @@ app.get('/stanica/:slug', asyncRoute(async (req, res, next) => {
       if (line) lines.set(line.short, line);
     }
   }
-  const results = await Promise.all(group.stopIds.slice(0, 12).map(stopId => computeStopDepartures('zagreb', stopId).catch(() => null)));
-  // Vozila kojima je ova stanica zadnja (smjer = ime stanice) ovdje ne kreću dalje
-  const departures = results.flatMap(result => result?.body?.departures ?? []).filter(departure => slugify(departure.direction) !== group.slug)
-    .sort((a, b) => a.timestamp - b.timestamp).slice(0, 15);
+  const departures = (await groupDepartures(group)).slice(0, 15);
   seoCache(res, 60).type('html').send(renderStopPage({ group, lines: [...lines.values()].sort((a, b) => byLine(a.short, b.short)), departures, now: Date.now() }));
+}));
+
+// Zaslon polazaka smije se ugraditi na tuđe stranice; na njemu nema prijave ni osobnih podataka
+app.get('/zaslon/:slug', helmet.contentSecurityPolicy({ directives: { ...cspDirectives, frameAncestors: ['*'] } }), asyncRoute(async (req, res, next) => {
+  const seo = seoIndex();
+  if (!seo) return seoUnavailable(res);
+  const group = seo.index.groups.get(String(req.params.slug));
+  if (!group) return next();
+  res.removeHeader('X-Frame-Options');
+  seoCache(res, 15).type('html').send(renderScreen({ group, departures: await groupDepartures(group), options: screenOptions(req.query), now: Date.now() }));
+}));
+app.get('/za-firme', (req, res) => {
+  const seo = seoIndex();
+  if (!seo) return seoUnavailable(res);
+  seoCache(res, 3600).type('html').send(renderBusinessPage(seo.index.groups.values()));
+});
+
+// Javni indeks točnosti (services/punctualityPage.js): brojevi se mijenjaju jednom dnevno, pa se drže u memoriji
+let punctualityCache = { at: 0, value: null };
+async function readPunctualityIndex() {
+  if (Date.now() - punctualityCache.at > 30 * 60_000) {
+    const types = new Map(gtfsData.routes.map(route => [String(route.route_short_name), routeType(route.route_type)]));
+    punctualityCache = { at: Date.now(), value: punctualityIndex(await plusData.readIndex(), types) };
+  }
+  return punctualityCache.value;
+}
+app.get(['/tocnost', '/en/punctuality'], asyncRoute(async (req, res) => {
+  const index = await readPunctualityIndex().catch(() => null);
+  seoCache(res, index ? 3600 : 60).type('html').send(renderPunctualityPage(index, req.path.startsWith('/en/') ? 'en' : 'hr'));
+}));
+app.get('/tocnost.csv', asyncRoute(async (req, res) => {
+  const index = await readPunctualityIndex().catch(() => null);
+  if (!index) return res.status(503).type('text/plain').send('Indeks trenutačno nije dostupan.');
+  seoCache(res, 3600).type('text/csv').attachment(`transitly-tocnost-${index.to}.csv`).send(punctualityCsv(index));
 }));
 
 app.get('/en/zagreb-trams-live', (req, res) => {

@@ -42,7 +42,7 @@ export function buildSeoIndex(stops, routes) {
 }
 
 
-function page({ title, description, path, body, jsonLd, lang = 'hr', alternates = [] }) {
+export function page({ title, description, path, body, jsonLd, lang = 'hr', alternates = [] }) {
   const en = lang === 'en';
   return `<!doctype html>
 <html lang="${lang}">
@@ -66,7 +66,7 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
 ${body}
 </main>
 ${en ? `<footer>Transitly is an independent project, not an official ZET app. Data: ZET (GTFS and GTFS-Realtime). <a href="/en/zagreb-trams-live">Zagreb trams live</a> · <a href="/en/lines">All lines</a> · <a href="/about/en/">About Transitly</a></footer>`
-  : `<footer>Transitly je neovisan projekt i nije službena aplikacija ZET-a. Podaci: ZET (GTFS i GTFS-Realtime). <a href="/stanice">Sve stanice</a> · <a href="/linije">Sve linije</a> · <a href="/about/">O Transitlyju</a></footer>`}
+  : `<footer>Transitly je neovisan projekt i nije službena aplikacija ZET-a. Podaci: ZET (GTFS i GTFS-Realtime). <a href="/stanice">Sve stanice</a> · <a href="/linije">Sve linije</a> · <a href="/tocnost">Točnost linija</a> · <a href="/za-firme">Za firme</a> · <a href="/about/">O Transitlyju</a></footer>`}
 </body>
 </html>`;
 }
@@ -193,7 +193,7 @@ ${faq.map(([question, answer]) => `<h2>${escapeHtml(question)}</h2><p>${escapeHt
 }
 
 export function renderSitemap(groups, lines, lastmod) {
-  const urls = ['/en/zagreb-trams-live', '/stanice', '/linije', '/en/lines', ...lines.flatMap(line => [`/linija/${encodeURIComponent(line.short)}`, `/en/line/${encodeURIComponent(line.short)}`]),
+  const urls = ['/en/zagreb-trams-live', '/tocnost', '/en/punctuality', '/za-firme', '/stanice', '/linije', '/en/lines', ...lines.flatMap(line => [`/linija/${encodeURIComponent(line.short)}`, `/en/line/${encodeURIComponent(line.short)}`]),
     ...groups.map(group => `/stanica/${group.slug}`)];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

@@ -8,6 +8,8 @@ Transitly is not an official ZET or HŽPP app. It uses ZET's public GTFS and GTF
 
 - Live positions of ZET trams and buses on a map of Zagreb, with each vehicle's delay and estimated arrival at its next stops
 - Departures from every stop, line timetables by direction, the line's route on the map, and the nearest stop
+- Door-to-door trip planner for Zagreb over ZET trams, buses and HŽPP trains with live delays, arrive-by search and a notification when it is time to leave
+- Weekly punctuality index: share of ZET vehicles on time and a ranking of all lines, free to reuse with attribution (CC BY 4.0)
 - Vehicle details: fleet (garage) number, model, bus registration, run number (e.g. 234/2) and a low-floor filter
 - Vehicle history: which vehicle ran on which line in the last 7 days
 - Favourite lines and stops, tracked departures and arrival alerts (optional free account)
@@ -23,5 +25,7 @@ Transitly is not an official ZET or HŽPP app. It uses ZET's public GTFS and GTF
 - [All lines in English](https://transitly.eu/en/lines)
 - [All ZET lines](https://transitly.eu/linije) and [all stops](https://transitly.eu/stanice): one page per line (stops by direction) and per stop (next departures, live)
 - [About Transitly (Croatian)](https://transitly.eu/about/) and [in English](https://transitly.eu/about/en/): features, FAQ, data sources
+- [ZET punctuality index (Croatian)](https://transitly.eu/tocnost), [in English](https://transitly.eu/en/punctuality) and [as CSV](https://transitly.eu/tocnost.csv)
+- [Trip planner](https://transitly.eu/?put=1)
 - [Service status](https://transitly.eu/status)
 - Contact: info@transitly.eu
