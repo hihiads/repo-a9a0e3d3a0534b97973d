@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import DeleteAccountDialog from './DeleteAccountDialog';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import Presence from './Presence';
 
 export interface HeaderProps {
   vehicleCount: number;
@@ -78,10 +79,10 @@ export default function Header({
             <button type="button" aria-label={t("Izbornik")} aria-expanded={menuOpen} aria-controls="site-menu" onClick={onMenuToggle} className="flex min-h-10 items-center gap-1.5 rounded-xl border border-white/15 px-2.5 py-2 text-xs font-semibold text-white transition hover:bg-white/10 sm:gap-2 sm:px-3 sm:text-sm">
               <span aria-hidden="true" className="text-base leading-none">☰</span><span className="hidden min-[380px]:inline">{t("Izbornik")}</span>
             </button>
-            {menuOpen && <div id="site-menu" className="absolute left-3 right-3 top-full z-[1200] mt-1 max-h-[min(75dvh,38rem)] overflow-y-auto rounded-2xl border border-white/70 bg-[#f3f7f6]/95 p-3 text-slate-800 shadow-2xl backdrop-blur sm:left-0 sm:right-auto sm:mt-2 sm:w-[21rem] sm:p-4">
+            <Presence>{menuOpen && <div id="site-menu" className="anim-drop absolute left-3 right-3 top-full z-[1200] mt-1 max-h-[min(75dvh,38rem)] overflow-y-auto rounded-2xl border border-white/70 bg-[#f3f7f6]/95 p-3 text-slate-800 shadow-2xl backdrop-blur sm:left-0 sm:right-auto sm:mt-2 sm:w-[21rem] sm:p-4">
               {menuContent}
               {user && <button type="button" onClick={() => { onMenuToggle(); openDeleteDialog(); }} className="mt-2 min-h-10 rounded-lg px-2 text-sm font-semibold text-red-800 underline underline-offset-2 hover:bg-white sm:hidden">{t("Obriši račun")}</button>}
-            </div>}
+            </div>}</Presence>
           </div>
           <button type="button" aria-label={t("Pretraži vozila i stajališta")} aria-expanded={searchOpen} aria-controls="vehicle-search" onClick={onSearchToggle}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/15 hover:bg-white/10 aria-expanded:bg-white/15">
@@ -110,8 +111,8 @@ export default function Header({
           ) : null}
         </div>
       </div>
-      {searchOpen && searchContent}
-      {showDelete && <DeleteAccountDialog onClose={() => setShowDelete(false)} />}
+      <Presence>{searchOpen && searchContent}</Presence>
+      <Presence>{showDelete && <DeleteAccountDialog onClose={() => setShowDelete(false)} />}</Presence>
     </header>
   );
 }

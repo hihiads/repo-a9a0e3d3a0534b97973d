@@ -156,6 +156,21 @@ export function createPlusRecorder() {
     };
   }
 
+  /** Uobičajeno kašnjenje (sekunde) po liniji i satu iz zadnjih STATS_DAYS dana, ključ "linija:sat" (barem 20 uzoraka). */
+  async function readUsual(now = Date.now()) {
+    const { stats } = await collections();
+    const totals = new Map();
+    for (const doc of await stats.find({ _id: { $gte: dayOf(now - (STATS_DAYS - 1) * dayMs) } }, { maxTimeMS: 5000 }).toArray()) {
+      for (const [line, entry] of Object.entries(doc.lines ?? {})) for (const [hour, value] of Object.entries(entry.h ?? {})) {
+        const total = totals.get(`${line}:${hour}`) ?? { n: 0, sum: 0 };
+        total.n += value.n ?? 0;
+        total.sum += value.sum ?? 0;
+        totals.set(`${line}:${hour}`, total);
+      }
+    }
+    return new Map([...totals].filter(([, total]) => total.n >= 20).map(([key, total]) => [key, Math.round(total.sum / total.n)]));
+  }
+
   /** Trag vozila za dan: točke [sekunda, lat, lon, linija] i dani za koje postoji trag. */
   async function readTrack(zetId, day) {
     const { tracks } = await collections();
@@ -175,5 +190,5 @@ export function createPlusRecorder() {
     ], { maxTimeMS: 8000 }).toArray();
   }
 
-  return { record, readPunctuality, readLine, readTrack, readDay };
+  return { record, readPunctuality, readUsual, readLine, readTrack, readDay };
 }

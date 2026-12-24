@@ -9,7 +9,7 @@ export default function DeleteAccountDialog({ onClose }: { onClose: () => void }
   const [deleteError, setDeleteError] = useState('');
   const [deletePassword, setDeletePassword] = useState('');
   return (
-  <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/60 p-4" role="presentation">
+  <div className="anim-fade fixed inset-0 z-[2000] flex items-center justify-center bg-black/60 p-4" role="presentation">
           <section role="dialog" aria-modal="true" aria-labelledby="delete-account-title" aria-describedby="delete-account-description" onKeyDown={event => {
             if (event.key === 'Escape' && !deleting) onClose();
             if (event.key === 'Tab') {
@@ -18,7 +18,7 @@ export default function DeleteAccountDialog({ onClose }: { onClose: () => void }
               if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
               else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
             }
-          }} className="w-full max-w-md rounded-2xl bg-white p-6 text-slate-900 shadow-2xl">
+          }} className="anim-pop w-full max-w-md rounded-2xl bg-white p-6 text-slate-900 shadow-2xl">
             <h2 id="delete-account-title" className="text-xl font-bold">{t("Trajno brisanje računa")}</h2>
             <p id="delete-account-description" className="mt-3 text-sm leading-6 text-slate-700">{t("Izbrisat ćemo račun i njegove podatke iz Transitlyja. Omiljene linije i praćeni polasci spremljeni u ovom pregledniku također će se ukloniti. Ovu radnju nije moguće poništiti.")}</p>
             <label className="mt-4 block text-sm font-medium">{t("Potvrdite lozinku")}

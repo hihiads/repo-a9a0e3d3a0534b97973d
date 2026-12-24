@@ -86,8 +86,8 @@ export default function InstallAppPrompt() {
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="install-app-title"
-      className="fixed inset-0 z-[2000] flex items-end justify-center bg-black/40 p-4 sm:items-center">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-slate-900 shadow-xl">
+      className="anim-fade fixed inset-0 z-[2000] flex items-end justify-center bg-black/40 p-4 sm:items-center">
+      <div className="anim-pop w-full max-w-sm rounded-2xl bg-white p-5 text-slate-900 shadow-xl">
         <h2 id="install-app-title" className="text-lg font-bold">{t("Instaliraj Transitly")}</h2>
         <p className="mt-2 text-sm text-slate-700">
           {isIos()

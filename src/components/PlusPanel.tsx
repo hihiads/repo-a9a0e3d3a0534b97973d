@@ -331,7 +331,7 @@ export default function PlusPanel({ onClose, unlocked, free = false, cityId, fav
   const [tab, setTab] = useState<Tab>(initialZetId ? 'replay' : 'board');
   const tabs: [Tab, string][] = [['board', t("Moja ploča")], ['punctuality', t("Točnost linija")], ['replay', t("Reprodukcija vožnje")], ['collection', t("Kolekcija")], ['day', t("Zagreb u 24 h")]];
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="plus-title" className="fixed inset-0 z-[1500] flex flex-col bg-white">
+    <div role="dialog" aria-modal="true" aria-labelledby="plus-title" className="anim-panel fixed inset-0 z-[1500] flex flex-col bg-white">
       <header className="flex items-center justify-between gap-3 bg-slate-800 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] text-white">
         <h1 id="plus-title" className="text-xl font-bold">Transitly Plus</h1>
         <button type="button" onClick={onClose} aria-label={t("Zatvori")} className="p-2 hover:bg-white/10"><X size={22} aria-hidden="true" /></button>

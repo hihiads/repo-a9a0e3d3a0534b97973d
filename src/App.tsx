@@ -17,17 +17,19 @@ const SchedulePanel = lazy(() => import('./components/SchedulePanel'));
 const AuthModal = lazy(() => import('./components/Auth/AuthModal'));
 const PlusPanel = lazy(() => import('./components/PlusPanel'));
 const MyRidesPanel = lazy(() => import('./components/MyRidesPanel'));
+const PlannerPanel = lazy(() => import('./components/PlannerPanel'));
 import { api, AuthStatus } from './api';
 import { useAuth } from './contexts/AuthContext';
 import { Vehicle, City, Route, Stop, TransitShape, BikeStation } from './types';
 import CookieNotice from './components/CookieNotice';
+import Presence from './components/Presence';
 import { readStoredStringList } from './services/localPreferences';
 import { applyTheme, readTheme } from './services/theme';
 import { getDevicePosition } from './services/deviceLocation';
 import { API_ROOT, isNativeApp } from './services/platform';
 import NativeTabBar, { type NativeTab } from './components/NativeTabBar';
 import DeleteAccountDialog from './components/DeleteAccountDialog';
-import { Bell, CalendarDays, ChevronRight, Gem, History, LocateFixed, MapPin, Search as SearchIcon, Moon, Ticket } from 'lucide-react';
+import { Bell, CalendarDays, ChevronRight, Navigation, Gem, History, LocateFixed, MapPin, Search as SearchIcon, Moon, Ticket } from 'lucide-react';
 import { alertsAllowed, showAlert } from './services/alerts';
 import InstallAppPrompt from './components/InstallAppPrompt';
 import TransitLoadingAnimation from './components/TransitLoadingAnimation';
@@ -40,6 +42,7 @@ import StopNextDepartures from './components/StopNextDepartures';
 import NotificationsPanel from './components/NotificationsPanel';
 import { distanceMeters, walkingMinutes } from './services/geo';
 import { isStepFree } from './services/lowFloor';
+import { emptyDraft, type PlanDraft } from './services/planner';
 
 // Na mobitelu kartica vozila prekriva donju polovicu karte: centar se spušta da vozilo ostane vidljivo iznad nje
 // (~1,7 m po pikselu na zoomu 16 u Zagrebu)
@@ -81,6 +84,10 @@ function App() {
   const [showRides, setShowRides] = useState(false);
   // Transitly Plus panel; zetId otvara reprodukciju tog vozila
   const [plus, setPlus] = useState<{ zetId: string } | null>(null);
+  // Planer puta: unos ostaje zapamćen dok se odredište bira na karti i nakon zatvaranja
+  const [showPlanner, setShowPlanner] = useState(false);
+  const [planDraft, setPlanDraft] = useState<PlanDraft>(emptyDraft);
+  const [pickingPlace, setPickingPlace] = useState<'from' | 'to' | null>(null);
   const [darkMode, setDarkMode] = useState(() => readTheme() === 'dark');
   const [loading, setLoading] = useState(true);
   const [transitDataLoading, setTransitDataLoading] = useState(true);
@@ -502,6 +509,11 @@ function App() {
       params.delete('ploca');
       window.history.replaceState(null, '', `${window.location.pathname}${params.toString() ? `?${params}` : ''}${window.location.hash}`);
     }
+    if (params.has('put')) {
+      if (!isPrague) setShowPlanner(true);
+      params.delete('put');
+      window.history.replaceState(null, '', `${window.location.pathname}${params.toString() ? `?${params}` : ''}${window.location.hash}`);
+    }
     if (params.has('moja-stanica') && stops.length) {
       params.delete('moja-stanica');
       window.history.replaceState(null, '', `${window.location.pathname}${params.toString() ? `?${params}` : ''}${window.location.hash}`);
@@ -647,11 +659,23 @@ function App() {
       </button>}
     </section>
   );
+  const planning = selectedCity.id === 'zagreb';
   const scheduleAction = (
-    <button type="button" onClick={() => setShowSchedule('menu')} className="transit-map-action-primary">
-      <CalendarDays size={18} aria-hidden="true" />{t("Vozni red")}
-    </button>
+    <>
+      {planning && <button type="button" onClick={() => setShowPlanner(true)} className="transit-map-action-primary">
+        <Navigation size={18} aria-hidden="true" />{t("Kamo ideš?")}
+      </button>}
+      <button type="button" onClick={() => setShowSchedule('menu')} className={planning ? undefined : 'transit-map-action-primary'}>
+        <CalendarDays size={18} aria-hidden="true" />{t("Vozni red")}
+      </button>
+    </>
   );
+  // Točka odabrana na karti: dugim pritiskom postaje odredište, a iz planera polje koje se upravo bira
+  const pickPoint = (lat: number, lon: number) => {
+    setPlanDraft(draft => ({ ...draft, [pickingPlace ?? 'to']: { name: t("Točka na karti"), kind: 'point', lat, lon } }));
+    setPickingPlace(null);
+    setShowPlanner(true);
+  };
   const historyAction = (
     <a href={isPrague ? '/praha/vehicle-history' : '/vehicle-history'}><History size={18} aria-hidden="true" />{t("Povijest vozila")}</a>
   );
@@ -662,9 +686,9 @@ function App() {
     </>
   );
   const SiteHeader = appearance.design === 'minimal' ? MinimalHeader : Header;
-  const mapArea = (selectedCity.status === 'active' ? <MapView vehicles={filteredVehicles} stops={showStops ? stops : []} shapes={shapes} center={mapCenter} zoom={mapZoom} userLocation={userLocation} showStops={showStops} selectedRouteIds={showSelectedRoute ? selectedRouteIds : []} routeStops={showSelectedRoute ? tripStops : []} darkMode={darkMode} minimalDesign={appearance.design === 'minimal'} vehicleIconStyle={vehicleIconStyle} selectedStop={selectedStop} selectedVehicleId={selectedVehicle?.id ?? null} onVehicleClick={setSelectedVehicle} onStopClick={(stop) => { setNearestDistance(null); setSelectedStop(stop); }} onUserMove={() => setFollowVehicleId(null)} bikeStations={showBikes && selectedCity.id === 'zagreb' ? bikeStations : []} /> : <div className="flex h-full w-full items-center justify-center bg-gray-100"><div className="max-w-md p-8 text-center"><div className="mb-2 text-2xl font-bold text-gray-800">{selectedCity.name}</div><div className="mb-4 text-gray-600">{t("Podaci uživo trenutno nisu dostupni za ovaj grad.")}</div><div className="text-sm text-gray-500">{t("Uskoro ćemo dodati podršku za više gradova.")}</div></div></div>);
+  const mapArea = (selectedCity.status === 'active' ? <MapView vehicles={filteredVehicles} stops={showStops ? stops : []} shapes={shapes} center={mapCenter} zoom={mapZoom} userLocation={userLocation} showStops={showStops} selectedRouteIds={showSelectedRoute ? selectedRouteIds : []} routeStops={showSelectedRoute ? tripStops : []} darkMode={darkMode} minimalDesign={appearance.design === 'minimal'} vehicleIconStyle={vehicleIconStyle} selectedStop={selectedStop} selectedVehicleId={selectedVehicle?.id ?? null} onVehicleClick={setSelectedVehicle} onStopClick={(stop) => { setNearestDistance(null); setSelectedStop(stop); }} onUserMove={() => setFollowVehicleId(null)} bikeStations={showBikes && selectedCity.id === 'zagreb' ? bikeStations : []} onPickPoint={planning ? pickPoint : undefined} picking={pickingPlace !== null} /> : <div className="flex h-full w-full items-center justify-center bg-gray-100"><div className="max-w-md p-8 text-center"><div className="mb-2 text-2xl font-bold text-gray-800">{selectedCity.name}</div><div className="mb-4 text-gray-600">{t("Podaci uživo trenutno nisu dostupni za ovaj grad.")}</div><div className="text-sm text-gray-500">{t("Uskoro ćemo dodati podršku za više gradova.")}</div></div></div>);
   const overlays = (<>
-      {selectedVehicle && (
+      <Presence>{selectedVehicle && (
         <VehicleCard
           key={`${selectedVehicle.id}:${selectedVehicle.tripId ?? ''}`}
           vehicle={vehicles.find(vehicle => vehicle.id === selectedVehicle.id && vehicle.tripId === selectedVehicle.tripId) ?? selectedVehicle}
@@ -679,12 +703,12 @@ function App() {
             setSelectedVehicle(null);
           }}
         />
-      )}
-      {profileVehicle && (
+      )}</Presence>
+      <Presence>{profileVehicle && (
         <Suspense fallback={null}><VehicleProfileModal key={profileVehicle.id} vehicle={profileVehicle} onClose={() => setProfileVehicle(null)} /></Suspense>
-      )}
+      )}</Presence>
 
-      {selectedStop && (
+      <Presence>{selectedStop && (
         <div className="native-sheet-offset fixed bottom-0 left-0 right-0 z-[1000] max-h-[50vh] overflow-y-auto rounded-t-3xl border border-slate-200 bg-white shadow-[0_-12px_40px_rgba(15,35,50,0.18)] md:bottom-4 md:left-auto md:right-4 md:w-96 md:rounded-3xl">
           <div className="p-4">
             <div className="flex justify-between items-start mb-3">
@@ -726,30 +750,47 @@ function App() {
             >{t("Pogledaj polaske")}</button>
           </div>
         </div>
-      )}
+      )}</Presence>
 
-      {showSchedule && (
-        <Suspense fallback={<div className="fixed inset-0 z-[1500] flex items-center justify-center bg-white"><TransitLoadingAnimation mode="bus" label={t("Učitavam linije i stanice…")} /></div>}><SchedulePanel
+      <Presence>{showSchedule && (
+        <div className="anim-panel fixed inset-0 z-[1500] bg-white"><Suspense fallback={<div className="fixed inset-0 flex items-center justify-center bg-white"><TransitLoadingAnimation mode="bus" label={t("Učitavam linije i stanice…")} /></div>}><SchedulePanel
           cityId={selectedCity.id}
           initialStopId={showSchedule === 'stop' ? selectedStop?.id : undefined}
           onClose={() => setShowSchedule(false)}
           onRequireLogin={() => setShowAuthModal(true)}
-        /></Suspense>
-      )}
+        /></Suspense></div>
+      )}</Presence>
 
-      {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} darkMode={darkMode}
+      <Presence>{showPlanner && <Suspense fallback={null}><PlannerPanel draft={planDraft} onDraft={setPlanDraft} onClose={() => setShowPlanner(false)}
+        onPickOnMap={field => { setPickingPlace(field); setShowPlanner(false); setSelectedVehicle(null); setSelectedStop(null); if (native) setTab('map'); }}
+        onShowVehicle={tripId => {
+          const vehicle = vehicles.find(item => item.tripId === tripId);
+          if (!vehicle) return false;
+          setShowPlanner(false);
+          setSelectedStop(null);
+          setMapCenter(vehicleFocus(vehicle));
+          setMapZoom(16);
+          setSelectedVehicle(vehicle);
+          setFollowVehicleId(vehicle.id);
+          return true;
+        }} /></Suspense>}</Presence>
+      {pickingPlace && <div role="status" className="anim-panel fixed inset-x-0 bottom-24 z-[1600] mx-auto flex w-[min(92vw,24rem)] items-center justify-between gap-3 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-lg">
+        {pickingPlace === 'to' ? t("Dodirni kartu na mjestu odredišta") : t("Dodirni kartu na mjestu polazišta")}
+        <button type="button" onClick={() => { setPickingPlace(null); setShowPlanner(true); }} className="min-h-10 shrink-0 px-2 underline underline-offset-2">{t("Odustani")}</button>
+      </div>}
+      <Presence>{showSettings && <SettingsDialog onClose={() => setShowSettings(false)} darkMode={darkMode}
         onThemeToggle={() => setDarkMode(enabled => !enabled)} appearance={appearance} mapSettings={mapSettings}
-        onRequireLogin={authReady && (authStatus.loginEnabled || authStatus.registrationEnabled) ? () => { setShowSettings(false); setShowAuthModal(true); } : undefined} />}
-      {showNotifications && <NotificationsPanel onClose={() => setShowNotifications(false)} />}
-      {showRides && <Suspense fallback={null}><MyRidesPanel onClose={() => setShowRides(false)} /></Suspense>}
-      {plus && <Suspense fallback={null}><PlusPanel key={plus.zetId} onClose={() => setPlus(null)} unlocked={appearance.unlocked} free={appearance.free} cityId={selectedCity.id}
+        onRequireLogin={authReady && (authStatus.loginEnabled || authStatus.registrationEnabled) ? () => { setShowSettings(false); setShowAuthModal(true); } : undefined} />}</Presence>
+      <Presence>{showNotifications && <NotificationsPanel onClose={() => setShowNotifications(false)} />}</Presence>
+      <Presence>{showRides && <Suspense fallback={null}><MyRidesPanel onClose={() => setShowRides(false)} /></Suspense>}</Presence>
+      <Presence>{plus && <Suspense fallback={null}><PlusPanel key={plus.zetId} onClose={() => setPlus(null)} unlocked={appearance.unlocked} free={appearance.free} cityId={selectedCity.id}
         favoriteStops={favorites.stops} initialZetId={plus.zetId} minimal={appearance.design === 'minimal'}
-        onUnlock={() => { setPlus(null); setShowSettings(true); }} /></Suspense>}
+        onUnlock={() => { setPlus(null); setShowSettings(true); }} /></Suspense>}</Presence>
 
-      {showAuthModal && (
+      <Presence>{showAuthModal && (
         <Suspense fallback={null}><AuthModal onClose={() => setShowAuthModal(false)} loginEnabled={authStatus.loginEnabled} registrationEnabled={authStatus.registrationEnabled} /></Suspense>
-      )}
-      {shareNotice && <p role="status" className="fixed bottom-6 left-1/2 z-[1600] w-[min(90vw,24rem)] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-3 text-center text-sm text-white shadow-lg">{shareNotice}</p>}
+      )}</Presence>
+      {shareNotice && <p role="status" className="anim-panel fixed inset-x-0 bottom-6 z-[1600] mx-auto w-[min(90vw,24rem)] rounded-xl bg-slate-900 px-4 py-3 text-center text-sm text-white shadow-lg">{shareNotice}</p>}
       <CookieNotice />
     </>);
 
@@ -769,6 +810,8 @@ function App() {
                 className="flex min-h-12 flex-1 items-center gap-3 rounded-2xl bg-white px-4 text-left text-sm text-slate-500 shadow-[0_8px_30px_rgba(22,45,58,0.18)]">
                 <SearchIcon size={18} aria-hidden="true" />{t("Linija, ZET ID ili stajalište")}
               </button>
+              {planning && <button type="button" onClick={() => setShowPlanner(true)} aria-label={t("Kamo ideš?")} title={t("Kamo ideš?")}
+                className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary text-white shadow-[0_8px_30px_rgba(22,45,58,0.18)]"><Navigation size={20} aria-hidden="true" /></button>}
               <span className="flex min-h-12 items-center gap-1.5 rounded-2xl bg-white px-3 text-xs font-bold tabular-nums text-slate-800 shadow-[0_8px_30px_rgba(22,45,58,0.18)]">
                 <span className={`size-2 rounded-full ${statusDot}`} aria-hidden="true" />{filteredVehicles.length}
               </span>
@@ -808,7 +851,7 @@ function App() {
         )}
 
         {showVehicleSearch && (
-          <div className="fixed inset-0 z-[1400] bg-white pt-[env(safe-area-inset-top)]">{searchContent}</div>
+          <div className="anim-fade fixed inset-0 z-[1400] bg-white pt-[env(safe-area-inset-top)]">{searchContent}</div>
         )}
         {overlays}
         {showDeleteAccount && <DeleteAccountDialog onClose={() => setShowDeleteAccount(false)} />}

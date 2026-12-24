@@ -371,3 +371,61 @@ html.xmas .vehicle-marker-line::before {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 18'%3E%3Cpath d='M2 14 L10 2 L18 14 Z' fill='%23c8211b'/%3E%3Crect x='1' y='13' width='18' height='4' rx='2' fill='%23fff'/%3E%3Ccircle cx='10' cy='3' r='2.5' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 html.xmas .vm-dense .vehicle-marker:not(.vehicle-marker-selected) .vehicle-marker-line::before { display: none; }
+
+/* ── Pokreti prozora, kartica i izbornika ──────────────────────────────────────────────────────────
+   Samo transform i opacity, jednokratno i kratko (bez stalnih animacija koje troše mobitel).
+   Izlaz pokreće <Presence> atributom data-leaving; trajanje mora biti kraće od EXIT_MS. */
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(18px); } }
+@keyframes rise-out { to { opacity: 0; transform: translateY(18px); } }
+@keyframes pop-in { from { opacity: 0; transform: scale(.94) translateY(10px); } }
+@keyframes pop-out { to { opacity: 0; transform: scale(.96); } }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-8px) scale(.98); } }
+@keyframes drop-out { to { opacity: 0; transform: translateY(-8px) scale(.98); } }
+@keyframes drawer-in { from { transform: translateX(100%); } }
+@keyframes drawer-out { to { transform: translateX(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes check-in { from { transform: scale(.6); } 60% { transform: scale(1.12); } }
+
+:root { --ease-out: cubic-bezier(.2, .8, .2, 1); }
+.native-sheet-offset, .anim-sheet { animation: sheet-in .28s var(--ease-out); }
+.anim-panel { animation: rise-in .22s var(--ease-out); }
+.anim-pop, .transit-settings[open] { animation: pop-in .22s var(--ease-out); }
+.anim-drop, #vehicle-search { animation: drop-in .16s var(--ease-out); transform-origin: top; }
+.anim-drawer { animation: drawer-in .26s var(--ease-out); }
+.anim-fade, .transit-settings[open]::backdrop { animation: fade-in .2s ease-out; }
+[data-leaving] :is(.native-sheet-offset, .anim-sheet) { animation: sheet-out .16s ease-in forwards; }
+[data-leaving] .anim-panel { animation: rise-out .15s ease-in forwards; }
+[data-leaving] :is(.anim-pop, .transit-settings) { animation: pop-out .15s ease-in forwards; }
+[data-leaving] :is(.anim-drop, #vehicle-search) { animation: drop-out .13s ease-in forwards; }
+[data-leaving] .anim-drawer { animation: drawer-out .16s ease-in forwards; }
+[data-leaving] .anim-fade, [data-leaving] .transit-settings::backdrop { animation: fade-out .16s ease-in forwards; }
+@media (min-width: 768px) {
+  /* Na računalu kartice stoje u kutu, pa se samo podignu umjesto da dolaze s ruba ekrana */
+  .native-sheet-offset, .anim-sheet { animation: pop-in .22s var(--ease-out); }
+  [data-leaving] :is(.native-sheet-offset, .anim-sheet) { animation: pop-out .15s ease-in forwards; }
+}
+
+/* Fokus u planeru pokazuje okvir cijelog polja, ne još jedan oko unosa */
+input.planner-input:focus-visible, html.ui-min input.planner-input:focus-visible { outline: none; box-shadow: none !important; }
+/* Mjesto rezultata dok se put računa */
+.planner-skeleton { animation: skeleton 1s ease-in-out infinite alternate; }
+@keyframes skeleton { to { opacity: .45; } }
+
+/* Odziv na dodir i promjenu stanja */
+:where(button, .transit-map-actions a, .transit-menu-row) { transition: scale .12s ease-out, background-color .15s, color .15s; }
+:where(button, .transit-map-actions a):active:not(:disabled) { scale: .97; }
+.transit-switch { transition: background-color .18s; }
+.transit-switch::after { transition: transform .18s var(--ease-out); }
+button[aria-pressed='true'] > svg { animation: check-in .25s var(--ease-out); }
+.transit-menu-help svg:last-child { transition: transform .18s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .native-sheet-offset, .anim-sheet, .anim-panel, .anim-pop, .anim-drop, .anim-drawer, .anim-fade, #vehicle-search,
+  .transit-settings[open], .transit-settings[open]::backdrop, button[aria-pressed='true'] > svg,
+  .planner-skeleton, [data-leaving] * { animation: none !important; }
+  :where(button, .transit-map-actions a, .transit-menu-row), .transit-switch, .transit-switch::after { transition: none; }
+  :where(button, .transit-map-actions a):active:not(:disabled) { scale: none; }
+}

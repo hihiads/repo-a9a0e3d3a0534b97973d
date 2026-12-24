@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import DeleteAccountDialog from './DeleteAccountDialog';
 import { useState } from 'react';
 import type { HeaderProps } from './Header';
+import Presence from './Presence';
 
 export default function MinimalHeader({
   vehicleCount,
@@ -69,11 +70,11 @@ export default function MinimalHeader({
           )}
         </div>
       </div>
-      {searchOpen && searchContent}
-      {menuOpen && <>
-        <div className="fixed inset-0 z-[1190] bg-black/30" onClick={onMenuToggle} aria-hidden="true" />
+      <Presence>{searchOpen && searchContent}</Presence>
+      <Presence>{menuOpen && <>
+        <div className="anim-fade fixed inset-0 z-[1190] bg-black/30" onClick={onMenuToggle} aria-hidden="true" />
         <aside id="site-menu" aria-label={t("Izbornik")} onKeyDown={event => { if (event.key === 'Escape') onMenuToggle(); }}
-          className="fixed inset-y-0 right-0 z-[1200] flex w-full flex-col border-l-2 border-[color:var(--ink)] bg-[color:var(--paper)] text-[color:var(--ink)] sm:w-[24rem]">
+          className="anim-drawer fixed inset-y-0 right-0 z-[1200] flex w-full flex-col border-l-2 border-[color:var(--ink)] bg-[color:var(--paper)] text-[color:var(--ink)] sm:w-[24rem]">
           <div className="flex items-center justify-between border-b-2 border-[color:var(--ink)] px-4 py-3">
             <span className="ui-mono text-sm font-bold uppercase tracking-[0.18em]">{t("Izbornik")}</span>
             <button type="button" autoFocus onClick={onMenuToggle} aria-label={t("Zatvori")} className="grid size-10 place-items-center border border-[color:var(--ink)] hover:bg-[color:var(--ink)] hover:text-[color:var(--paper)]"><X size={18} aria-hidden="true" /></button>
@@ -89,8 +90,8 @@ export default function MinimalHeader({
             {menuContent}
           </div>
         </aside>
-      </>}
-      {showDelete && <DeleteAccountDialog onClose={() => setShowDelete(false)} />}
+      </>}</Presence>
+      <Presence>{showDelete && <DeleteAccountDialog onClose={() => setShowDelete(false)} />}</Presence>
     </header>
   );
 }

@@ -11,7 +11,7 @@ const when = new Intl.DateTimeFormat('hr-HR', { timeZone: 'Europe/Zagreb', dateS
 export default function MyRidesPanel({ onClose }: { onClose: () => void }) {
   const [rides, setRides] = useState(readRides);
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="rides-title" className="fixed inset-0 z-[1500] flex flex-col bg-white">
+    <div role="dialog" aria-modal="true" aria-labelledby="rides-title" className="anim-panel fixed inset-0 z-[1500] flex flex-col bg-white">
       <header className="flex items-center justify-between gap-3 bg-slate-800 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] text-white">
         <h1 id="rides-title" className="text-xl font-bold">{t("Moje vožnje")}</h1>
         <button type="button" onClick={onClose} aria-label={t("Zatvori")} className="p-2 hover:bg-white/10"><X size={22} aria-hidden="true" /></button>

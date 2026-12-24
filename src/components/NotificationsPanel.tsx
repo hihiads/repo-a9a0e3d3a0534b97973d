@@ -34,7 +34,7 @@ export default function NotificationsPanel({ onClose }: { onClose: () => void })
   ] : [];
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="notifications-title" className="fixed inset-0 z-[1500] flex flex-col bg-white">
+    <div role="dialog" aria-modal="true" aria-labelledby="notifications-title" className="anim-panel fixed inset-0 z-[1500] flex flex-col bg-white">
       <header className="flex items-center justify-between gap-3 bg-slate-800 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] text-white">
         <h1 id="notifications-title" className="text-xl font-bold">{t("Obavijesti")}</h1>
         <button type="button" onClick={onClose} aria-label={t("Zatvori")} className="rounded-lg p-2 hover:bg-white/10"><X size={22} aria-hidden="true" /></button>

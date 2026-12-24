@@ -31,6 +31,17 @@ interface MapViewProps {
   onUserMove?: () => void;
   /** Bajs stanice; prazno = sloj isključen */
   bikeStations?: BikeStation[];
+  /** Dugi pritisak (ili desni klik) na kartu; uz `picking` i običan dodir */
+  onPickPoint?: (lat: number, lon: number) => void;
+  picking?: boolean;
+}
+
+function PointPicker({ onPick, picking }: { onPick: (lat: number, lon: number) => void; picking: boolean }) {
+  useMapEvents({
+    contextmenu: event => onPick(event.latlng.lat, event.latlng.lng),
+    click: event => { if (picking) onPick(event.latlng.lat, event.latlng.lng); }
+  });
+  return null;
 }
 
 function MapController({ center, zoom, onUserMove }: { center: [number, number]; zoom: number; onUserMove?: () => void }) {
@@ -267,6 +278,8 @@ export default function MapView({
   onStopClick,
   onUserMove,
   bikeStations = [],
+  onPickPoint,
+  picking = false,
 }: MapViewProps) {
   const headings = useRef(new HeadingTracker());
   useMemo(() => {
@@ -284,6 +297,7 @@ export default function MapView({
     >
       <ZoomControl zoomInTitle={t("Povećaj kartu")} zoomOutTitle={t("Smanji kartu")} />
       <MapController center={center} zoom={zoom} onUserMove={onUserMove} />
+      {onPickPoint && <PointPicker onPick={onPickPoint} picking={picking} />}
       <VehicleScaleController />
       <VehicleStyleController style={vehicleIconStyle} />
       <TileLayer

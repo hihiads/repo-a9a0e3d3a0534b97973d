@@ -32,7 +32,7 @@ export function pushSupport(): PushSupport {
 
 const jsonHeaders = { 'Content-Type': 'application/json' };
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+export async function post<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(`${API_ROOT}/push/${path}`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) });
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => ({}));
@@ -57,7 +57,7 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
 }
 
 /** Traži dozvolu i pretplaćuje preglednik; ključ poslužitelja se uspoređuje da stara pretplata ne ostane neupotrebljiva. */
-async function subscribe(): Promise<PushSubscription> {
+export async function subscribe(): Promise<PushSubscription> {
   const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
   if (permission !== 'granted') throw new Error(t("Obavijesti su blokirane u postavkama preglednika."));
   const keyResponse = await fetch(`${API_ROOT}/push/public-key`);

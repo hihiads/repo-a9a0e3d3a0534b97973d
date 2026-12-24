@@ -58,6 +58,9 @@ import { activateAuthentication, getAuthenticationSessionMiddleware } from './se
 import { getRuntimeSettings, isAuthenticationEnabled, loadRuntimeSettings, missingAuthenticationEnvironment } from './config/runtimeSettings.js';
 import { getAllowedOrigins, isNativeAppOrigin, requireTrustedOrigin } from './config/origins.js';
 import { createTrustProxy } from './config/trustProxy.js';
+import { createPlanner, validPlanRequest } from './services/planService.js';
+import { normalizeName, searchPlaces } from './services/places.js';
+import { checkLeaveAlerts, leaveAlertCollection, MAX_ALERTS_PER_DEVICE, newLeaveAlert, validLeaveAlert } from './services/leaveAlerts.js';
 
 const app = express();
 const PORT = Number(process.env.PORT || 3001);
@@ -109,7 +112,7 @@ app.use(helmet({
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
 }));
 app.use((req, res, next) => {
-  res.set('Permissions-Policy', 'camera=(), microphone=(), payment=(), geolocation=(self)');
+  res.set('Permissions-Policy', 'camera=(), microphone=(self), payment=(), geolocation=(self)');
   next();
 });
 
@@ -1219,6 +1222,37 @@ setInterval(() => {
   }).catch(error => console.error('[Arrival alerts]', error.name));
 }, 30_000).unref();
 
+// "Javi mi kad trebam krenuti" (services/leaveAlerts.js)
+const publicLeaveAlert = alert => ({ id: String(alert._id), name: alert.name, arriveBy: alert.arriveBy, days: alert.days, date: alert.date });
+app.post('/api/push/leave-alerts', requireTrustedOrigin, rateLimit({ ...pushLimit, limit: 20 }), asyncRoute(async (req, res) => {
+  const request = validLeaveAlert(req.body);
+  if (!request) return res.status(400).json({ error: 'Neispravan zahtjev.' });
+  if (!process.env.MONGODB_URI || !(await vapidPublicKey().catch(() => null))) return res.status(503).json({ error: 'Obavijesti trenutačno nisu dostupne.' });
+  const alert = newLeaveAlert(request, Date.now(), zagrebCalendar);
+  if (!alert) return res.status(422).json({ error: 'Odabrano vrijeme je već prošlo.' });
+  const collection = await leaveAlertCollection();
+  if (await collection.countDocuments({ endpoint: alert.endpoint }) >= MAX_ALERTS_PER_DEVICE) {
+    return res.status(409).json({ error: `Najviše ${MAX_ALERTS_PER_DEVICE} podsjetnika za polazak. Ukloni neki od postojećih.` });
+  }
+  const { insertedId } = await collection.insertOne(alert);
+  res.status(201).json({ alert: publicLeaveAlert({ ...alert, _id: insertedId }) });
+}));
+app.post('/api/push/leave-alerts/list', requireTrustedOrigin, rateLimit({ ...pushLimit, limit: 120 }), asyncRoute(async (req, res) => {
+  const endpoint = validEndpoint(req.body?.endpoint);
+  if (!endpoint) return res.status(400).json({ error: 'Neispravan zahtjev.' });
+  if (!process.env.MONGODB_URI) return res.json({ alerts: [] });
+  res.set('Cache-Control', 'no-store').json({ alerts: (await (await leaveAlertCollection()).find({ endpoint }).limit(10).toArray()).map(publicLeaveAlert) });
+}));
+app.post('/api/push/leave-alerts/delete', requireTrustedOrigin, rateLimit({ ...pushLimit, limit: 60 }), asyncRoute(async (req, res) => {
+  const endpoint = validEndpoint(req.body?.endpoint), id = req.body?.id;
+  if (!endpoint || typeof id !== 'string' || !/^[a-f0-9]{24}$/.test(id)) return res.status(400).json({ error: 'Neispravan zahtjev.' });
+  await (await leaveAlertCollection()).deleteOne({ _id: new mongoose.Types.ObjectId(id), endpoint });
+  res.sendStatus(204);
+}));
+setInterval(() => {
+  if (gtfsLoaded) void checkLeaveAlerts(planJourney, zagrebCalendar).catch(error => console.error('[Leave alerts]', error.name));
+}, 30_000).unref();
+
 app.get('/api/announcement', asyncRoute(async (req, res) => {
   const audience = req.query.audience === 'hzpp' ? 'hzpp' : 'zet';
   const options = await readDashboardSettings();
@@ -1793,6 +1827,63 @@ async function computeStopDepartures(cityId, stopId) {
         : 'Prikazan je službeni vozni red.'
   } };
 }
+
+// Planer puta (services/journeyPlanner.js): POST da koordinate polazišta i odredišta ne ostanu u zapisima adresa
+const zagrebCalendar = {
+  dateParts: time => zagrebDateParts(new Date(time)),
+  addDays: addCalendarDays,
+  epoch: (date, seconds) => {
+    const wall = new Date(Date.UTC(date.year, date.month - 1, date.day) + seconds * 1000);
+    return zagrebTimeToEpoch({ year: wall.getUTCFullYear(), month: wall.getUTCMonth() + 1, day: wall.getUTCDate(),
+      hour: wall.getUTCHours(), minute: wall.getUTCMinutes(), second: wall.getUTCSeconds() });
+  }
+};
+const planZagreb = createPlanner({
+  // Vlakovi HŽPP-a u okolici Zagreba: iz Sesveta, Zaprešića ili Velike Gorice često su brži od autobusa
+  feeds: () => hzppLoaded ? [gtfsData, hzppData] : [gtfsData],
+  servicesOn: activeServicesFor,
+  ...zagrebCalendar
+});
+let usualDelays = { at: 0, map: null };
+async function usualDelayMap() {
+  if (!process.env.MONGODB_URI) return null;
+  if (Date.now() - usualDelays.at > 60 * 60_000) {
+    usualDelays.at = Date.now();
+    usualDelays.map = await plusData.readUsual().catch(() => usualDelays.map);
+  }
+  return usualDelays.map;
+}
+async function planJourney(request) {
+  const [realtime, usual] = await Promise.all([
+    readDashboardSettings().then(settings => settings.hideLiveVehicles ? null : cityRealtime('zagreb')).catch(() => null), usualDelayMap()
+  ]);
+  return { ...planZagreb(request, { realtime, usual }), live: Boolean(realtime) };
+}
+app.post('/api/plan', asyncRoute(async (req, res) => {
+  const request = validPlanRequest(req.body);
+  if (!request) return res.status(400).json({ error: 'Neispravan zahtjev.' });
+  if (!gtfsLoaded) return res.status(503).json({ error: 'Vozni red se učitava. Pokušaj za minutu.' });
+  res.set('Cache-Control', 'no-store').json(await planJourney(request));
+}));
+
+// Stanice po imenu za pretragu odredišta; slaže se jednom po učitanom voznom redu
+const placeStopCache = new WeakMap();
+function placeStops() {
+  let list = placeStopCache.get(gtfsData.stops);
+  if (!list) {
+    const groups = new Map();
+    for (const stop of gtfsData.stops) {
+      const name = String(stop.stop_name ?? ''), key = normalizeName(name), lat = Number(stop.stop_lat), lon = Number(stop.stop_lon);
+      if (key && !groups.has(key) && gtfsData.stopTimesByStop.has?.(String(stop.stop_id))) groups.set(key, { name, kind: 'stop', key, lat, lon });
+    }
+    placeStopCache.set(gtfsData.stops, list = [...groups.values()]);
+  }
+  return list;
+}
+app.get('/api/places', (req, res) => {
+  if (!gtfsLoaded) return res.status(503).json({ error: 'Vozni red se učitava. Pokušaj za minutu.' });
+  res.set('Cache-Control', 'no-store').json({ places: searchPlaces(placeStops(), typeof req.query.q === 'string' ? req.query.q : '') });
+});
 
 const journeyStopsCache = new Map();
 app.get('/hzpp-api/journey-stops', heavyLimiter, asyncRoute(async (req, res) => {

@@ -23,6 +23,18 @@
   ],
   "shortcuts": [
     {
+      "name": "Kamo ideš?",
+      "short_name": "Kamo ideš?",
+      "description": "Kad krenuti i čime, s kašnjenjima uživo",
+      "url": "/?put=1",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
       "name": "Moja stanica",
       "short_name": "Moja stanica",
       "description": "Polasci s prve omiljene stanice",

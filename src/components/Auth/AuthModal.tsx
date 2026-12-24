@@ -30,7 +30,7 @@ export default function AuthModal({ onClose, loginEnabled, registrationEnabled }
   }
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[2000] p-4">
+    <div className="anim-fade fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[2000] p-4">
       <div role="dialog" aria-modal="true" aria-label={t("Prijava ili registracija u Transitly")} onKeyDown={event => {
         if (event.key === 'Escape') onClose();
         if (event.key === 'Tab') {
@@ -39,7 +39,7 @@ export default function AuthModal({ onClose, loginEnabled, registrationEnabled }
           if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
           else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
         }
-      }} className="relative w-full max-w-md max-h-[90vh] overflow-y-auto">
+      }} className="anim-pop relative w-full max-w-md max-h-[90vh] overflow-y-auto">
         <button
           type="button"
           autoFocus
