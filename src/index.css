@@ -410,6 +410,8 @@ html.xmas .vm-dense .vehicle-marker:not(.vehicle-marker-selected) .vehicle-marke
 
 /* Fokus u planeru pokazuje okvir cijelog polja, ne još jedan oko unosa */
 input.planner-input:focus-visible, html.ui-min input.planner-input:focus-visible { outline: none; box-shadow: none !important; }
+html[data-theme='dark'] input.planner-input:not([type='checkbox']):not([type='radio']) { background-color: transparent !important; }
+html.ui-min[data-theme='dark'] .bg-slate-200 { background-color: var(--line) !important; }
 /* Mjesto rezultata dok se put računa */
 .planner-skeleton { animation: skeleton 1s ease-in-out infinite alternate; }
 @keyframes skeleton { to { opacity: .45; } }

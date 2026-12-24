@@ -704,6 +704,8 @@ async function loadZagrebData() {
 // HŽPP vozni red isto učitaj pri pokretanju i osvježi dnevno; inače ga tek prvi zahtjev učita.
 // Prag (najveći feed) tek kad su Zagreb i HŽPP učitani, a osvježava se dnevno od tog trenutka.
 void Promise.all([loadZagrebData().then(monitorVehicles), loadHzppData()]).then(async () => {
+  // Prvi izračun puta slaže mrežu stanica; ovdje se napravi unaprijed da ga prvi putnik ne čeka
+  if (gtfsData.stops.length) await planJourney(validPlanRequest({ from: { lat: 45.813, lon: 15.977 }, to: { lat: 45.7709, lon: 15.9399 }, mode: 'now' })).catch(error => console.error('[Planer]', error.message));
   if (!prahaEnabled) return;
   await loadPrahaData();
   setInterval(() => void loadPrahaData(), 24 * 60 * 60 * 1000).unref();
