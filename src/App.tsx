@@ -794,12 +794,17 @@ function App() {
       <CookieNotice />
     </>);
 
+  // Status "unavailable" za Zagreb šalje samo naš server kad ne dobije ZET-ov feed
+  const feedDown = networkCityId === 'zagreb' && !maintenance && dataStatus === 'unavailable'
+    ? t("ZET trenutačno ne šalje položaje vozila. Vozni red i planer rade i bez njih.") : '';
+
   if (native) {
     const statusDot = dataStatus === 'live' ? 'bg-emerald-500' : dataStatus === 'demo' ? 'bg-amber-400' : 'bg-rose-500';
     return (
       <div className="native-app relative h-full w-full overflow-hidden bg-[#f3f7f6]">
         <SiteAnnouncement line={selectedVehicle?.line || selectedLine} />
         {maintenance && <p className="relative z-[1001] bg-amber-100 px-3 py-2 text-sm text-amber-950">{t("Lokacije vozila privremeno su skrivene.")}</p>}
+        {feedDown && <p role="status" className="relative z-[1001] bg-amber-100 px-3 py-2 text-sm text-amber-950">{feedDown}</p>}
         <div className="native-tab-page absolute inset-x-0 top-0" onPointerDownCapture={event => reportActivity(event.nativeEvent)}>
           {mapArea}
           {nightChip}
@@ -864,6 +869,7 @@ function App() {
     <div className="w-full h-full flex flex-col">
       <SiteAnnouncement line={selectedVehicle?.line || selectedLine} />
       {maintenance && <p className="shrink-0 bg-amber-100 px-3 py-2 text-sm text-amber-950">{t("Lokacije vozila privremeno su skrivene.")}</p>}
+      {feedDown && <p role="status" className="shrink-0 bg-amber-100 px-3 py-2 text-sm text-amber-950">{feedDown}</p>}
       <SiteHeader
         vehicleCount={filteredVehicles.length}
         totalVehicles={vehicles.length}

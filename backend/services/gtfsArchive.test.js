@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import AdmZip from 'adm-zip';
-import { extractFeed } from './gtfsArchive.js';
+import { extractFeed, archiveName } from './gtfsArchive.js';
 
 const archive = files => {
   const zip = new AdmZip();
@@ -20,6 +20,11 @@ test('extracts only the allowed GTFS files and refuses an oversized archive', as
   await extractFeed(archive({ 'stops.txt': 'stop_id\nS1\n', 'stop_times.txt': stopTimes, 'notes.txt': 'skip me' }), directory, ['stops.txt', 'stop_times.txt']);
   assert.deepEqual((await readdir(directory)).sort(), ['stop_times.txt', 'stops.txt'], 'the downloaded archive is removed and unlisted files skipped');
   assert.equal(await readFile(join(directory, 'stop_times.txt'), 'utf8'), stopTimes);
+
+  const kept = await mkdtemp(join(tmpdir(), 'gtfs-test-'));
+  t.after(() => rm(kept, { recursive: true, force: true }));
+  await extractFeed(archive({ 'stops.txt': 'stop_id\nS1\n' }), kept, ['stops.txt'], undefined, true);
+  assert.deepEqual((await readdir(kept)).sort(), [archiveName, 'stops.txt'].sort(), 'the archive stays when a copy will be stored');
 
   const small = await mkdtemp(join(tmpdir(), 'gtfs-test-'));
   t.after(() => rm(small, { recursive: true, force: true }));

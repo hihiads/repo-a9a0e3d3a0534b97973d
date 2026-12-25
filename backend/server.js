@@ -13,7 +13,8 @@ import { createReadStream, existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { fetchFeed, extractFeed } from './services/gtfsArchive.js';
+import { archiveName, fetchFeed, extractFeed } from './services/gtfsArchive.js';
+import { readFeedBackup, saveFeedBackup } from './services/feedBackup.js';
 import { estimateNextStop, vehicleHasPassedStop } from './services/vehiclePosition.js';
 import { parse } from 'csv-parse/sync';
 import { parse as parseStream } from 'csv-parse';
@@ -378,14 +379,15 @@ let gtfsFeedVersion = null;
 
 // keepRoute: only these routes and their trips are kept (Prague drops trains and regional buses)
 // accept: checked on the small files, before the heavy stop_times index; a rejected feed returns null
-async function readStaticFeed(response, publishMetadata, includeTripTimes = false, keepRoute = null, accept = null) {
+// onArchive: gets the path of the zip once the whole feed has proved good
+async function readStaticFeed(response, publishMetadata, includeTripTimes = false, keepRoute = null, accept = null, onArchive = null) {
   if (!response.ok) {
     response.body?.destroy();
     throw new Error(`HTTP ${response.status}`);
   }
   const directory = await mkdtemp(join(tmpdir(), 'transitly-gtfs-'));
   try {
-    await extractFeed(response, directory, Object.keys(gtfsFiles));
+    await extractFeed(response, directory, Object.keys(gtfsFiles), undefined, Boolean(onArchive));
     const data = {};
     for (const [file, key] of Object.entries(gtfsFiles)) {
       if (key === 'stopTimes' || key === 'shapes') continue;
@@ -413,6 +415,7 @@ async function readStaticFeed(response, publishMetadata, includeTripTimes = fals
     data.stopTimesByTripStride = includeTripTimes ? 4 : 2;
     data.stopTimeCount = indexed.count;
     data.shapeResponse = await buildShapeResponse(data, join(directory, 'shapes.txt'));
+    await onArchive?.(join(directory, archiveName));
     return data;
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -433,6 +436,29 @@ async function zetListedFeeds(allowedOrigin, options) {
     .map(href => new URL(href, allowedOrigin).href);
 }
 
+// Vikendom ZET kao "latest" objavi vozni red koji vrijedi tek od idućeg tjedna: s njim danas nema polazaka,
+// a vožnje uživo nisu u njemu. Takav feed se odbija prije indeksiranja stop_times (ne zauzima memoriju);
+// zadrži se učitani ili se traži stariji zip s /gtfs2.
+const runsToday = data => activeServicesFor(data, zagrebDateParts(new Date())).size > 0;
+
+// Pri pokretanju prvo zadnji ispravan vozni red iz baze: stranica ga ima odmah i kad zet.hr ne radi
+async function loadGtfsBackup() {
+  if (!process.env.MONGODB_URI || gtfsLoaded) return;
+  try {
+    const backup = await readFeedBackup();
+    if (!backup) return;
+    const data = await oneFeedAtATime(() => readStaticFeed({ ok: true, body: backup.body }, null, false, null, runsToday));
+    if (!data) return;
+    gtfsData = data;
+    gtfsFeedVersion = backup.version;
+    lastGtfsUpdate = backup.savedAt;
+    gtfsLoaded = true;
+    console.log(`[GTFS Static] ✓ Učitana kopija iz baze (${backup.savedAt.toISOString()})`);
+  } catch (error) {
+    console.error('[GTFS Static] Kopija iz baze:', error.message);
+  }
+}
+
 async function loadGtfsData() {
   if (gtfsLoadInProgress) return;
   gtfsLoadInProgress = true;
@@ -442,10 +468,6 @@ async function loadGtfsData() {
 
   try {
     const loaded = await oneFeedAtATime(async () => {
-      // Vikendom ZET kao "latest" objavi vozni red koji vrijedi tek od idućeg tjedna: s njim danas nema polazaka,
-      // a vožnje uživo nisu u njemu. Takav feed se odbija prije indeksiranja stop_times (ne zauzima memoriju);
-      // zadrži se učitani ili se traži stariji zip s /gtfs2.
-      const runsToday = data => activeServicesFor(data, zagrebDateParts(new Date())).size > 0;
       if (gtfsLoaded && !runsToday(gtfsData)) gtfsFeedVersion = null;
       const publish = metadata => {
         if (!gtfsLoaded) {
@@ -477,7 +499,9 @@ async function loadGtfsData() {
           return false;
         }
         fallbackUrl ??= response.url;
-        const data = await readStaticFeed(response, publish, false, null, runsToday);
+        const keepCopy = process.env.MONGODB_URI
+          ? path => saveFeedBackup(path, version).catch(error => console.error('[GTFS Static] Kopija nije spremljena:', error.message)) : null;
+        const data = await readStaticFeed(response, publish, false, null, runsToday, keepCopy);
         if (data) {
           gtfsData = data;
           gtfsFeedVersion = version;
@@ -699,6 +723,7 @@ const prahaRealtime = createRealtimeCache(async () => {
 
 // Učitavaj feedove jedan po jedan kako se veliki stop_times CSV-ovi ne bi parsirali istodobno.
 async function loadZagrebData() {
+  await loadGtfsBackup();
   await loadGtfsData();
 }
 // HŽPP vozni red isto učitaj pri pokretanju i osvježi dnevno; inače ga tek prvi zahtjev učita.

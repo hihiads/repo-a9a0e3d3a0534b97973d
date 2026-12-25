@@ -39,12 +39,15 @@ function byteLimit(limit, message) {
   });
 }
 
+export const archiveName = '.feed.zip';
+
 /**
  * Writes the allowed GTFS files of the archive in `response` to `directory`, streaming the download and every
  * entry through disk so a large feed (Prague's stop_times is 150 MB) never sits in memory whole.
+ * `keepArchive` leaves the zip in the directory as archiveName.
  */
-export async function extractFeed(response, directory, allowedFiles, maxArchiveBytes = 64 * MiB) {
-  const archivePath = join(directory, '.feed.zip');
+export async function extractFeed(response, directory, allowedFiles, maxArchiveBytes = 64 * MiB, keepArchive = false) {
+  const archivePath = join(directory, archiveName);
   await pipeline(response.body, byteLimit(maxArchiveBytes, 'GTFS archive is too large'), createWriteStream(archivePath, { flags: 'wx' }));
   const zip = await new Promise((resolve, reject) =>
     yauzl.open(archivePath, { lazyEntries: true, autoClose: false }, (error, file) => error ? reject(error) : resolve(file)));
@@ -77,6 +80,6 @@ export async function extractFeed(response, directory, allowedFiles, maxArchiveB
     }
   } finally {
     zip.close();
-    await rm(archivePath, { force: true });
+    if (!keepArchive) await rm(archivePath, { force: true });
   }
 }
