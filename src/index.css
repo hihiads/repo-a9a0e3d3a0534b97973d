@@ -117,13 +117,13 @@ html[data-theme='dark'] .text-rose-800 { color:#fda4af !important; }
   width: calc(var(--iw) * var(--k) * 1px); height: calc(var(--ih) * var(--k) * 1px);
   margin-left: calc(var(--iw) * var(--k) * -0.5px); margin-top: calc(var(--ih) * var(--k) * -0.5px);
   transform: rotate(var(--rot)) scaleX(var(--flip));
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45)); pointer-events: none; user-select: none; }
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45)); user-select: none; }
 .vehicle-marker-unknown { border-radius: 9999px; background: #64748b; border: 2px solid #fff; color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); filter: none; }
 .vehicle-marker-line { position: absolute; left: 0; translate: -50% 0; top: calc((var(--ih) * 0.5 + var(--ext)) * var(--k) * 1px + 2px);
   min-width: 24px; height: 18px; padding: 0 6px; border-radius: 9px; background: #0b3d91; color: #fff; border: 1.5px solid #fff; font-size: 12px; font-weight: 800; line-height: 15px; text-align: center; letter-spacing: 0.01em; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); white-space: nowrap; box-sizing: content-box; }
 .vs-small .vehicle-marker-line { min-width: 18px; height: 14px; padding: 0 4px; border-radius: 7px; font-size: 10px; line-height: 11px; }
 /* Izgled "Krugovi": isti marker, umjesto slike vozila vidi se krug s oznakom tipa (klasu .vi-circles postavlja MapView) */
-.vehicle-marker-glyph { display: none; position: absolute; left: 0; top: 0; box-sizing: border-box; border-radius: 9999px; border-style: solid; border-color: #fff; pointer-events: none;
+.vehicle-marker-glyph { display: none; position: absolute; left: 0; top: 0; box-sizing: border-box; border-radius: 9999px; border-style: solid; border-color: #fff;
   width: calc(32 * var(--k) * 1px); height: calc(32 * var(--k) * 1px);
   margin-left: calc(32 * var(--k) * -0.5px); margin-top: calc(32 * var(--k) * -0.5px);
   border-width: calc(max(1, 2 * var(--k)) * 1px); box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3); }
