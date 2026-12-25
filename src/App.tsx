@@ -796,7 +796,7 @@ function App() {
 
   // Status "unavailable" za Zagreb šalje samo naš server kad ne dobije ZET-ov feed
   const feedDown = networkCityId === 'zagreb' && !maintenance && dataStatus === 'unavailable'
-    ? t("ZET trenutačno ne šalje položaje vozila. Vozni red i planer rade i bez njih.") : '';
+    ? t("Položaji vozila trenutačno nisu dostupni. Vozni red i planer rade i bez njih.") : '';
 
   if (native) {
     const statusDot = dataStatus === 'live' ? 'bg-emerald-500' : dataStatus === 'demo' ? 'bg-amber-400' : 'bg-rose-500';

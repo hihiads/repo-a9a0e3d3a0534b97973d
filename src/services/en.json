@@ -68,7 +68,7 @@
   "Opišite problem u 10 do 600 znakova.": "Describe the issue in 10 to 600 characters.",
   "Postavke karte": "Map settings",
   "O aplikaciji i pravne informacije": "About and legal information",
-  "ZET trenutačno ne šalje položaje vozila. Vozni red i planer rade i bez njih.": "ZET is not sending vehicle positions right now. The timetable and trip planner still work.",
+  "Položaji vozila trenutačno nisu dostupni. Vozni red i planer rade i bez njih.": "Vehicle positions are unavailable right now. The timetable and trip planner still work.",
   "Lokacije vozila privremeno su skrivene.": "Live vehicle locations are temporarily hidden.",
   "Rijetko vozilo": "Rare vehicle",
   "Obavijesti o prometu": "Service notices",
