@@ -1073,5 +1073,11 @@
   "Planer puta": "Trip planner",
   "Koordinate polazišta i odredišta koristimo samo za izračun puta i ne spremamo ih. Ako uključite „Javi mi kad trebam krenuti”, na poslužitelju spremamo adresu push pretplate preglednika, naziv odredišta, željeno vrijeme dolaska te polazište i odredište zaokružene na oko 100 m. Podaci nisu povezani s računom i brišu se kad obavijest uklonite, dan nakon jednokratnog puta ili 120 dana nakon zadnje obavijesti.": "We use the coordinates of your start and destination only to calculate the trip and do not store them. If you turn on “Tell me when to leave”, the server stores your browser's push subscription address, the destination name, the desired arrival time, and the start and destination rounded to about 100 m. This data is not linked to an account and is deleted when you remove the notification, one day after a one-time trip, or 120 days after the last notification.",
   "Točnost ZET-ovih linija": "ZET line punctuality",
-  "Zaslon polazaka za firme": "Departure screen for businesses"
+  "Zaslon polazaka za firme": "Departure screen for businesses",
+  "3D karta": "3D map",
+  "3D karta se na ovom uređaju ne može prikazati. Vraćena je obična karta.": "This device can't show the 3D map. The regular map is back.",
+  "Okreni kartu prema sjeveru": "Turn the map north",
+  "3D karta javnog prijevoza": "3D public transport map",
+  "Zaustavi vožnju": "Stop riding",
+  "Vozi se s njim": "Ride along"
 }

@@ -17,7 +17,7 @@ const BACKWARD_JITTER_METERS = 20;
 // Gdje se točka nalazi na trasi: duljina puta od početka trase i udaljenost od nje.
 // S `fromArc` bira najbliži mogući položaj ispred vozila, ne globalno najbliži: trasa koja istom ulicom
 // ide tamo i natrag, ima petlju na okretištu ili se križa sama sa sobom inače se prilijepi na krivi krak.
-function locate(xy: { x: number; y: number }[], cumulative: number[], p: { x: number; y: number }, fromArc?: number) {
+export function locate(xy: { x: number; y: number }[], cumulative: number[], p: { x: number; y: number }, fromArc?: number) {
   const candidates: { arc: number; off: number }[] = [];
   for (let i = 1; i < xy.length; i++) {
     const dx = xy[i].x - xy[i - 1].x, dy = xy[i].y - xy[i - 1].y;

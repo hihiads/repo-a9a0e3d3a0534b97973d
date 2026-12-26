@@ -604,5 +604,11 @@
   "Vozni red se učitava. Pokušaj za minutu.": "Jízdní řád se načítá. Zkus to za minutu.",
   "Put trenutačno nije moguće izračunati.": "Cestu teď nelze spočítat.",
   "Točnost ZET-ovih linija": "Přesnost linek ZET",
-  "Zaslon polazaka za firme": "Odjezdová tabule pro firmy"
+  "Zaslon polazaka za firme": "Odjezdová tabule pro firmy",
+  "3D karta": "3D mapa",
+  "3D karta se na ovom uređaju ne može prikazati. Vraćena je obična karta.": "Toto zařízení neumí zobrazit 3D mapu. Vrátila se běžná mapa.",
+  "Okreni kartu prema sjeveru": "Otočit mapu na sever",
+  "3D karta javnog prijevoza": "3D mapa veřejné dopravy",
+  "Zaustavi vožnju": "Ukončit jízdu",
+  "Vozi se s njim": "Jet s ním"
 }

@@ -1,7 +1,8 @@
 import { t } from './services/i18n';
 import { isPrague, networkCityId } from './services/network';
 import { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
-import MapView from './components/MapView';
+import MapView, { type MapPosition, type MapViewProps } from './components/MapView';
+import MapFallback from './components/city3d/MapFallback';
 import SiteAnnouncement from './components/SiteAnnouncement';
 import Header from './components/Header';
 import MinimalHeader from './components/MinimalHeader';
@@ -17,6 +18,7 @@ const SchedulePanel = lazy(() => import('./components/SchedulePanel'));
 const AuthModal = lazy(() => import('./components/Auth/AuthModal'));
 const PlusPanel = lazy(() => import('./components/PlusPanel'));
 const MyRidesPanel = lazy(() => import('./components/MyRidesPanel'));
+const CityMap = lazy(() => import('./components/city3d/CityMap'));
 const PlannerPanel = lazy(() => import('./components/PlannerPanel'));
 import { api, AuthStatus } from './api';
 import { useAuth } from './contexts/AuthContext';
@@ -133,6 +135,15 @@ function App() {
 
   const [selectedType, setSelectedType] = useState<'all' | 'bus' | 'tram' | 'trolleybus'>('all');
   const [selectedLine, setSelectedLine] = useState<string>('');
+  // 3D karta grada: uključuje se gumbom, pa je sporiji mobiteli ne učitavaju bez pitanja
+  const [show3d, setShow3d] = useState(() => { try { return localStorage.getItem('transit-map-3d') === '1'; } catch { return false; } });
+  const [notice3d, setNotice3d] = useState(false);
+  const mapPosition = useRef<MapPosition | null>(null);
+  const change3d = (next: boolean) => {
+    setShow3d(next);
+    setNotice3d(false);
+    try { localStorage.setItem('transit-map-3d', next ? '1' : '0'); } catch { /* preference applies this visit */ }
+  };
   const [vehicleIconStyle, setVehicleIconStyle] = useVehicleIconStyle();
   const { favorites, toggleLine: toggleFavoriteLine, toggleStop: toggleFavoriteStop } = useFavorites();
   const [onlyFavorites, setOnlyFavorites] = useState(() => localStorage.getItem('transit-only-favorites') === '1');
@@ -681,12 +692,39 @@ function App() {
   );
   const locateActions = (
     <>
+      {selectedCity.id === 'zagreb' && !isPrague && <button type="button" aria-pressed={show3d} onClick={() => change3d(!show3d)} aria-label={t("3D karta")} title={t("3D karta")} className="font-extrabold">{show3d ? '2D' : '3D'}</button>}
       <button type="button" onClick={findMyLocation} disabled={locating} aria-label={t("Moja lokacija")} title={t("Moja lokacija")}><LocateFixed size={21} aria-hidden="true" /></button>
       <button type="button" onClick={findNearestStop} disabled={locating} aria-label={t("Moja najbliža stanica")} title={t("Moja najbliža stanica")}><MapPin size={21} aria-hidden="true" /></button>
     </>
   );
   const SiteHeader = appearance.design === 'minimal' ? MinimalHeader : Header;
-  const mapArea = (selectedCity.status === 'active' ? <MapView vehicles={filteredVehicles} stops={showStops ? stops : []} shapes={shapes} center={mapCenter} zoom={mapZoom} userLocation={userLocation} showStops={showStops} selectedRouteIds={showSelectedRoute ? selectedRouteIds : []} routeStops={showSelectedRoute ? tripStops : []} darkMode={darkMode} minimalDesign={appearance.design === 'minimal'} vehicleIconStyle={vehicleIconStyle} selectedStop={selectedStop} selectedVehicleId={selectedVehicle?.id ?? null} onVehicleClick={setSelectedVehicle} onStopClick={(stop) => { setNearestDistance(null); setSelectedStop(stop); }} onUserMove={() => setFollowVehicleId(null)} bikeStations={showBikes && selectedCity.id === 'zagreb' ? bikeStations : []} onPickPoint={planning ? pickPoint : undefined} picking={pickingPlace !== null} /> : <div className="flex h-full w-full items-center justify-center bg-gray-100"><div className="max-w-md p-8 text-center"><div className="mb-2 text-2xl font-bold text-gray-800">{selectedCity.name}</div><div className="mb-4 text-gray-600">{t("Podaci uživo trenutno nisu dostupni za ovaj grad.")}</div><div className="text-sm text-gray-500">{t("Uskoro ćemo dodati podršku za više gradova.")}</div></div></div>);
+  const mapProps: MapViewProps = {
+    vehicles: filteredVehicles,
+    stops: showStops ? stops : [],
+    shapes,
+    center: mapCenter,
+    zoom: mapZoom,
+    userLocation,
+    showStops,
+    selectedRouteIds: showSelectedRoute ? selectedRouteIds : [],
+    routeStops: showSelectedRoute ? tripStops : [],
+    darkMode,
+    minimalDesign: appearance.design === 'minimal',
+    vehicleIconStyle,
+    selectedStop,
+    selectedVehicleId: selectedVehicle?.id ?? null,
+    onVehicleClick: setSelectedVehicle,
+    onStopClick: (stop) => { setNearestDistance(null); setSelectedStop(stop); },
+    onUserMove: () => setFollowVehicleId(null),
+    bikeStations: showBikes && selectedCity.id === 'zagreb' ? bikeStations : [],
+    onPickPoint: planning ? pickPoint : undefined,
+    picking: pickingPlace !== null,
+    position: mapPosition,
+  };
+  const can3d = selectedCity.id === 'zagreb' && !isPrague;
+  const map3d = show3d && can3d;
+  const fail3d = () => { change3d(false); setNotice3d(true); };
+  const mapArea = (selectedCity.status === 'active' ? map3d ? <MapFallback onFail={fail3d}><Suspense fallback={<div className="grid h-full place-items-center bg-[#eceae3]"><TransitLoadingAnimation mode="tram" label={t("Učitavam…")} /></div>}><CityMap {...mapProps} onFail={fail3d} /></Suspense></MapFallback> : <MapView {...mapProps} /> : <div className="flex h-full w-full items-center justify-center bg-gray-100"><div className="max-w-md p-8 text-center"><div className="mb-2 text-2xl font-bold text-gray-800">{selectedCity.name}</div><div className="mb-4 text-gray-600">{t("Podaci uživo trenutno nisu dostupni za ovaj grad.")}</div><div className="text-sm text-gray-500">{t("Uskoro ćemo dodati podršku za više gradova.")}</div></div></div>);
   const overlays = (<>
       <Presence>{selectedVehicle && (
         <VehicleCard
@@ -824,6 +862,7 @@ function App() {
             <div className="pointer-events-auto"><FilterPanel compact {...filterPanelProps} /></div>
           </div>
           <div className="transit-web-locate">{locateActions}</div>
+          {notice3d && <p role="status" className="absolute bottom-20 left-3 right-3 z-[999] mx-auto max-w-md rounded-xl bg-white p-3 text-sm text-slate-700 shadow-lg">{t("3D karta se na ovom uređaju ne može prikazati. Vraćena je obična karta.")}</p>}
           {locationMessage && tab === 'map' && <p role="status" className="absolute bottom-20 left-3 right-3 z-[999] rounded-xl bg-white p-3 text-sm text-slate-700 shadow-lg">{locationMessage}</p>}
         </div>
 
@@ -908,6 +947,7 @@ function App() {
           {nightChip}
           {lineChip}
           <div className="transit-web-locate">{locateActions}</div>
+          {notice3d && <p role="status" className="absolute bottom-20 left-3 right-3 z-[999] mx-auto max-w-md rounded-xl bg-white p-3 text-sm text-slate-700 shadow-lg">{t("3D karta se na ovom uređaju ne može prikazati. Vraćena je obična karta.")}</p>}
           {locationMessage && <p role="status" className="absolute bottom-20 left-3 right-16 z-[999] rounded-xl bg-white p-3 text-sm text-slate-700 shadow-lg">{locationMessage}</p>}
         </div>
       </div>

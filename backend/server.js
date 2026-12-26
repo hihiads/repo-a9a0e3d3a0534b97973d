@@ -99,7 +99,8 @@ const cspDirectives = {
   styleSrcAttr: ["'unsafe-inline'"],
   // Jedini vanjski izvor slika su OpenStreetMap pločice karte; bilo koji drugi HTTPS izvor ne treba
   imgSrc: ["'self'", 'data:', 'blob:', 'https://tiles.stadiamaps.com'],
-  connectSrc: ["'self'", 'accounts.google.com', 'challenges.cloudflare.com'],
+  // 3D karta učitava vektorske pločice i slova iz istog izvora kao slike 2D karte
+  connectSrc: ["'self'", 'https://tiles.stadiamaps.com', 'accounts.google.com', 'challenges.cloudflare.com'],
   frameSrc: ["'self'", 'challenges.cloudflare.com', 'accounts.google.com'],
   fontSrc: ["'self'", 'data:'],
 };
@@ -135,6 +136,11 @@ app.post('/api/payments/stripe', express.raw({ type: 'application/json', limit: 
 app.use('/api/admin', adminRoutes);
 // Zatvorena stranica (admin: Održavanje i status) — ispod admin rute, pa admin API ostaje dostupan
 app.use(createSiteClosedGate({ readSettings: readDashboardSettings, adminHost: process.env.ADMIN_HOST ?? '' }));
+
+// Pločice 3D zgrada (scripts/city3d): već su gzipane; ruba grada bez zgrada nema među datotekama pa vraćamo prazno
+app.use('/api/city3d', express.static(join(import.meta.dirname, 'city3d'), {
+  setHeaders: res => res.set({ 'Content-Encoding': 'gzip', 'Content-Type': 'application/octet-stream', 'Cache-Control': 'public, max-age=2592000' })
+}), (req, res) => res.set('Cache-Control', 'public, max-age=86400').sendStatus(204));
 
 // Body parsing s ograničenjima
 app.use(express.json({ limit: '10kb' }));

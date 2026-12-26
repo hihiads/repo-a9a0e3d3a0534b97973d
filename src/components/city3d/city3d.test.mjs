@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildMesh } from './tile.ts';
+import { Fleet, sectionsOf, toPlane } from './fleet.ts';
+import { sunPosition } from './sun.ts';
+
+function pack(buildings, trees = []) {
+  const delta = values => values.map((value, i) => (i ? value - values[i - 1] : value) & 0xffff);
+  const u16 = [];
+  u16.push(...buildings.map(b => b.v.length), ...buildings.map(b => b.t.length));
+  for (const axis of [0, 1, 2]) for (const b of buildings) u16.push(...delta(b.v.map(p => p[axis])));
+  for (const b of buildings) u16.push(...delta(b.t.map(t => t[0])));
+  for (const k of [1, 2]) for (const b of buildings) u16.push(...b.t.map(t => (t[k] - t[0]) & 0xffff));
+  for (const axis of [0, 1, 2]) u16.push(...trees.map(tree => tree[axis]));
+  const count = key => buildings.reduce((sum, b) => sum + b[key].length, 0);
+  const buffer = new ArrayBuffer(16 + u16.length * 2);
+  new Uint32Array(buffer, 0, 4).set([buildings.length, count('v'), count('t'), trees.length]);
+  new Uint16Array(buffer, 16).set(u16);
+  return buffer;
+}
+
+test('a roof gets walls down to the ground only along its outer edges', () => {
+  const square = { v: [[-20, 0, 90], [100, 0, 90], [100, 100, 90], [-20, 100, 90]], t: [[0, 1, 2], [0, 2, 3]] };
+  const hut = { v: [[300, 300, 30], [340, 300, 30], [300, 350, 30]], t: [[2, 1, 0]] };
+  const { vertices, indices, levels, trees } = buildMesh(pack([square, hut], [[10, 20, 60]]));
+  assert.deepEqual([...trees], [4, 8, 12]);
+  // 2 roof + 4 * 2 wall triangles, then 1 roof + 3 * 2 wall triangles
+  assert.equal(indices.length, (10 + 7) * 3);
+  assert.equal(vertices.length / 4, 4 + 8 + 3 + 6);
+  assert.deepEqual([...vertices.slice(0, 3)], [-20, 0, 90]);
+  assert.deepEqual(levels, [30, 30, 51]);
+  const heights = new Set();
+  for (let i = 4 * 4; i < 12 * 4; i += 4) heights.add(vertices[i + 2]);
+  assert.deepEqual([...heights].sort(), [0, 90]);
+  assert.ok(vertices[3] & 0x8000);
+  assert.ok(!(vertices[4 * 4 + 3] & 0x8000));
+});
+
+const shape = { id: 's', routeId: '1', coordinates: [[45.81, 15.97], [45.81, 15.98], [45.82, 15.98]] };
+const tram = (lat, lon, extra = {}) => ({ id: 't', type: 'tram', line: '1', lat, lon, zetId: '102234', shapeId: 's', ...extra });
+
+test('a tram bends around the corner, section by section, and glides along the track', () => {
+  const fleet = new Fleet();
+  fleet.setShapes([shape]);
+  fleet.update([tram(45.81, 15.9799)], () => null, 0);
+  fleet.update([tram(45.8101, 15.98)], () => null, 1000);
+  const out = new Float32Array(80);
+  assert.equal(fleet.write('t', 10_000, 1, out, 0), 40);
+  const heading = i => Math.round((Math.atan2(out[i * 8 + 3], out[i * 8 + 2]) * 180) / Math.PI);
+  assert.equal(heading(0), -90, 'front section drives north');
+  assert.equal(heading(4), 0, 'rear section still drives east');
+  assert.deepEqual([0, 1, 4].map(i => out[i * 8 + 7]), [1, 0, 2]);
+  const halfway = fleet.place('t', 5500), start = toPlane(45.81, 15.9799), end = toPlane(45.8101, 15.98);
+  assert.ok(halfway.x > start.x - 5 && halfway.y > end.y - 5);
+  assert.equal(fleet.moving(5500), true);
+  assert.equal(fleet.moving(10_001), false);
+});
+
+test('a vehicle off its route stays at its real position and one that disappears is dropped', () => {
+  const fleet = new Fleet();
+  fleet.setShapes([shape]);
+  fleet.update([tram(45.80, 15.95, { type: 'bus' })], () => 180, 0);
+  const place = fleet.place('t', 0), real = toPlane(45.80, 15.95);
+  assert.ok(Math.hypot(place.x - real.x, place.y - real.y) < 3);
+  assert.equal(Math.round((place.heading * 180) / Math.PI), 90, 'south is down');
+  fleet.update([], () => null, 1);
+  assert.equal(fleet.place('t', 1), null);
+});
+
+test('each tram model has its own sections', () => {
+  const sections = zetId => sectionsOf({ type: 'tram', zetId }).sections.length;
+  assert.deepEqual(['102234', '102405', '10320', '10482', '102110'].map(sections), [5, 3, 2, 2, 3]);
+  assert.deepEqual(sectionsOf({ type: 'bus', zetId: '482' }).sections, [12]);
+});
+
+test('the sun over Zagreb: high in the south at a June noon, below the horizon on a December evening', () => {
+  const noon = sunPosition(new Date('2026-06-21T10:58:00Z'), 45.81, 15.98), evening = sunPosition(new Date('2026-12-26T20:00:00Z'), 45.81, 15.98);
+  assert.ok(Math.abs((noon.altitude * 180) / Math.PI - 67.6) < 1);
+  assert.ok(Math.abs((noon.azimuth * 180) / Math.PI - 180) < 4);
+  assert.ok(evening.altitude < -0.5);
+  assert.ok(sunPosition(new Date('2026-06-21T05:00:00Z'), 45.81, 15.98).azimuth < Math.PI / 2 + 0.1);
+});

@@ -10,7 +10,10 @@ import { setMotionPaused } from '../services/markerMotion';
 import { VehicleIconStyle } from '../services/vehicleIconStyle';
 import { isNativeApp } from '../services/platform';
 
-interface MapViewProps {
+/** Zadnji pogled na kartu (Leaflet zoom); prenosi se između 2D i 3D karte */
+export interface MapPosition { center: [number, number]; zoom: number }
+
+export interface MapViewProps {
   vehicles: Vehicle[];
   stops: Stop[];
   shapes: TransitShape[];
@@ -34,6 +37,7 @@ interface MapViewProps {
   /** Dugi pritisak (ili desni klik) na kartu; uz `picking` i običan dodir */
   onPickPoint?: (lat: number, lon: number) => void;
   picking?: boolean;
+  position?: React.MutableRefObject<MapPosition | null>;
 }
 
 function PointPicker({ onPick, picking }: { onPick: (lat: number, lon: number) => void; picking: boolean }) {
@@ -44,12 +48,15 @@ function PointPicker({ onPick, picking }: { onPick: (lat: number, lon: number) =
   return null;
 }
 
-function MapController({ center, zoom, onUserMove }: { center: [number, number]; zoom: number; onUserMove?: () => void }) {
+function MapController({ center, zoom, onUserMove, position }: Pick<MapViewProps, 'center' | 'zoom' | 'onUserMove' | 'position'>) {
   const map = useMap();
+  // Povratak iz 3D karte: ostajemo gdje je korisnik gledao
+  const restored = useRef(Boolean(position?.current));
   // Pomak koji pokrene aplikacija (centriranje, praćenje vozila) nije korisnikov pomak karte
   const programmatic = useRef(false);
 
   useEffect(() => {
+    if (restored.current) { restored.current = false; return; }
     programmatic.current = true;
     const done = () => { programmatic.current = false; };
     map.once('moveend', done);
@@ -59,7 +66,8 @@ function MapController({ center, zoom, onUserMove }: { center: [number, number];
 
   useMapEvents({
     dragstart: () => onUserMove?.(),
-    zoomstart: () => { if (!programmatic.current) onUserMove?.(); }
+    zoomstart: () => { if (!programmatic.current) onUserMove?.(); },
+    moveend: () => { if (position) { const { lat, lng } = map.getCenter(); position.current = { center: [lat, lng], zoom: map.getZoom() }; } }
   });
 
   return null;
@@ -256,7 +264,7 @@ function VehicleMarkers({ vehicles, headings, shapes, selectedId, onClick }: {
 
 // Stadia Maps umjesto OSM-ovih volonterskih servera, koji aplikacije s većim prometom blokiraju ("Access blocked").
 // Stranicu Stadia prepoznaje po domeni (upisanoj u Stadia računu); aplikacija nema domenu pa šalje ključ.
-const stadiaKey = isNativeApp() ? import.meta.env.VITE_STADIA_API_KEY?.trim() : undefined;
+export const stadiaKey = isNativeApp() ? import.meta.env.VITE_STADIA_API_KEY?.trim() : undefined;
 export const tileUrl = (minimal: boolean) => `https://tiles.stadiamaps.com/tiles/${minimal ? 'alidade_smooth' : 'osm_bright'}/{z}/{x}/{y}{r}.png${stadiaKey ? `?api_key=${encodeURIComponent(stadiaKey)}` : ''}`;
 
 export default function MapView({
@@ -280,6 +288,7 @@ export default function MapView({
   bikeStations = [],
   onPickPoint,
   picking = false,
+  position,
 }: MapViewProps) {
   const headings = useRef(new HeadingTracker());
   useMemo(() => {
@@ -290,13 +299,13 @@ export default function MapView({
   return (
     <div role="region" aria-label={t("Interaktivna karta javnog prijevoza. Koristite kontrole za zumiranje i pomicanje karte.")} className="h-full w-full">
     <MapContainer
-      center={center}
-      zoom={zoom}
+      center={position?.current?.center ?? center}
+      zoom={position?.current ? Math.round(position.current.zoom) : zoom}
       className="w-full h-full"
       zoomControl={false}
     >
       <ZoomControl zoomInTitle={t("Povećaj kartu")} zoomOutTitle={t("Smanji kartu")} />
-      <MapController center={center} zoom={zoom} onUserMove={onUserMove} />
+      <MapController center={center} zoom={zoom} onUserMove={onUserMove} position={position} />
       {onPickPoint && <PointPicker onPick={onPickPoint} picking={picking} />}
       <VehicleScaleController />
       <VehicleStyleController style={vehicleIconStyle} />
