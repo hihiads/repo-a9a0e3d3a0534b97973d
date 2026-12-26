@@ -1,7 +1,8 @@
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as GlMap } from 'maplibre-gl';
-import type { Vehicle } from '../../types';
-import { Fleet, fromPlane, ORIGIN_TILE } from './fleet';
-import { BADGE_FRAGMENT, BADGE_VERTEX, BUILDING_FRAGMENT, BUILDING_VERTEX, TREE_FRAGMENT, TREE_VERTEX, VEHICLE_FRAGMENT, VEHICLE_VERTEX } from './shaders';
+import type { Stop, Vehicle } from '../../types';
+import { Fleet, fromPlane, ORIGIN_TILE, toPlane, type Point } from './fleet';
+import { crowd, PERSON_FLOATS, personMesh } from './people';
+import { BADGE_FRAGMENT, BADGE_VERTEX, BUILDING_FRAGMENT, BUILDING_VERTEX, PERSON_FRAGMENT, PERSON_VERTEX, TREE_FRAGMENT, TREE_VERTEX, VEHICLE_FRAGMENT, VEHICLE_VERTEX } from './shaders';
 import { sunPosition } from './sun';
 import { TILE_METERS, TILE_ZOOM, toTile, type Mesh } from './tile';
 
@@ -10,6 +11,8 @@ const MAX_SECTIONS = 2500, SECTION_FLOATS = 8;
 /** Zgrade se crtaju tek od ovog zooma; dalje su manje od nekoliko piksela */
 const MIN_BUILDING_ZOOM = 13.3;
 const GROW_MS = 700;
+/** Ljudi se vide tek izbliza; raspored se slaže ponovno kad se pogled dovoljno odmakne */
+const MIN_PEOPLE_ZOOM = 16, PEOPLE_RADIUS = 380, PEOPLE_STEP = 120, MAX_PEOPLE = 420;
 
 interface TileState { x: number; y: number; vao: WebGLVertexArrayObject | null; buffers: WebGLBuffer[]; levels: Mesh['levels']; treeVao: WebGLVertexArrayObject | null; trees: number; shown: number; used: number; loading: boolean }
 type Program = { program: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
@@ -89,6 +92,17 @@ export class CityLayer implements CustomLayerInterface {
   private treeBuffer!: WebGLBuffer;
   private treeVertices = 0;
   private buffers: WebGLBuffer[] = [];
+  private person!: Program;
+  private personVao!: WebGLVertexArrayObject;
+  private personBuffer!: WebGLBuffer;
+  private personVertices = 0;
+  private people = 0;
+  private peopleAt: (Point & { night: boolean }) | null = null;
+  private peopleChecked = 0;
+  private stops: Point[] = [];
+  /** Sat za hod teče samo dok se karta crta, pa ljudi nakon stanke nastave gdje su stali */
+  private clock = 0;
+  private lastRender = 0;
   private vehicleVao!: WebGLVertexArrayObject;
   private badgeVao!: WebGLVertexArrayObject;
   private sectionBuffer!: WebGLBuffer;
@@ -136,6 +150,14 @@ export class CityLayer implements CustomLayerInterface {
     gl.bindVertexArray(this.vehicleVao);
     buffer(mesh); attribute(0, 3, 3, 0, false);
     this.sectionBuffer = buffer(this.sections.byteLength); attribute(1, 4, 8, 0, true); attribute(2, 4, 8, 4, true);
+    this.person = this.link(PERSON_VERTEX, PERSON_FRAGMENT);
+    const person = personMesh();
+    this.personVertices = person.length / 4;
+    this.personVao = gl.createVertexArray()!;
+    gl.bindVertexArray(this.personVao);
+    buffer(person); attribute(0, 4, 4, 0, false);
+    this.personBuffer = buffer(MAX_PEOPLE * PERSON_FLOATS * 4); attribute(1, 4, PERSON_FLOATS, 0, true); attribute(2, 2, PERSON_FLOATS, 4, true);
+    this.people = 0; this.peopleAt = null;
     this.badgeVao = gl.createVertexArray()!;
     gl.bindVertexArray(this.badgeVao);
     buffer(new Float32Array([-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5])); attribute(0, 2, 2, 0, false);
@@ -159,8 +181,8 @@ export class CityLayer implements CustomLayerInterface {
     this.release();
     for (const buffer of this.buffers) gl.deleteBuffer(buffer);
     this.buffers = [];
-    gl.deleteVertexArray(this.vehicleVao); gl.deleteVertexArray(this.badgeVao); gl.deleteTexture(this.atlas);
-    for (const { program } of [this.tree, this.building, this.vehicle, this.badge]) gl.deleteProgram(program);
+    gl.deleteVertexArray(this.vehicleVao); gl.deleteVertexArray(this.badgeVao); gl.deleteVertexArray(this.personVao); gl.deleteTexture(this.atlas);
+    for (const { program } of [this.tree, this.building, this.vehicle, this.badge, this.person]) gl.deleteProgram(program);
   }
 
   private link(vertex: string, fragment: string): Program {
@@ -319,6 +341,25 @@ export class CityLayer implements CustomLayerInterface {
     return index;
   }
 
+  setStops(stops: Stop[]) { this.stops = stops.map(stop => toPlane(stop.lat, stop.lon)); this.peopleAt = null; }
+
+  /** Najviše jednom u sekundi provjeri treba li ljude posložiti oko novog pogleda; pločnici dolaze iz pločica podloge */
+  private gather(now: number) {
+    const { map, gl, night } = this;
+    if (now - this.peopleChecked < 1000) return;
+    this.peopleChecked = now;
+    const middle = map.getCenter(), eye = toPlane(middle.lat, middle.lng), old = this.peopleAt;
+    if (old && old.night === night && Math.hypot(eye.x - old.x, eye.y - old.y) < PEOPLE_STEP) return;
+    const paths = map.querySourceFeatures('omt', { sourceLayer: 'transportation', filter: ['all', ['==', ['get', 'class'], 'path'], ['in', ['get', 'subclass'], ['literal', ['footway', 'pedestrian', 'path']]], ['!=', ['get', 'brunnel'], 'tunnel']] })
+      .flatMap(({ geometry }) => geometry.type === 'LineString' ? [geometry.coordinates] : geometry.type === 'MultiLineString' ? geometry.coordinates : [])
+      .map(line => line.map(([lon, lat]) => toPlane(lat, lon)));
+    const limit = Math.round(MAX_PEOPLE * (this.options.light ? 0.4 : 1) * (night ? 0.4 : 1));
+    const people = crowd(eye, PEOPLE_RADIUS, limit, this.stops, paths, this.fleet.lanes(eye, PEOPLE_RADIUS + 60));
+    this.people = people.length / PERSON_FLOATS;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.personBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, people);
+    this.peopleAt = map.isSourceLoaded('omt') ? { ...eye, night } : null;
+  }
+
   /** Na udaljenoj karti vozila su veća nego u stvarnosti, inače bi bila točkice */
   vehicleScale() { return Math.min(7, Math.max(1.15, 2 ** ((16.4 - this.map.getZoom()) * 0.85))); }
 
@@ -351,6 +392,11 @@ export class CityLayer implements CustomLayerInterface {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     }
+
+    if (this.options.animate) this.clock += Math.min(100, now - this.lastRender) / 1000;
+    this.lastRender = now;
+    const crowded = map.getZoom() >= MIN_PEOPLE_ZOOM && this.quality > 0;
+    if (crowded) this.gather(now);
 
     const rider = this.riding && this.selectedId ? this.fleet.place(this.selectedId, now, scale) : null;
     const ahead = rider && this.project(rider.x, rider.y, 2);
@@ -401,6 +447,18 @@ export class CityLayer implements CustomLayerInterface {
       gl.drawArraysInstanced(gl.TRIANGLES, 0, this.vehicleVertices, used / SECTION_FLOATS);
     };
 
+    const drawPeople = (shadow: boolean) => {
+      if (!crowded || !this.people) return;
+      const { program, at } = this.person;
+      gl.useProgram(program);
+      this.scene(at, shadow, cast, fog, reach);
+      gl.uniform1f(at.u_clock, this.clock);
+      gl.uniform1f(at.u_scale, scale * 1.15);
+      gl.uniformMatrix4fv(at.u_matrix, false, this.flatMatrix());
+      gl.bindVertexArray(this.personVao);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, this.personVertices, this.people);
+    };
+
     gl.disable(gl.CULL_FACE);
     if (!this.night) {
       // Sjena je ista geometrija položena na tlo; stencil sprječava da se preklopljene sjene dvaput zatamne
@@ -409,7 +467,7 @@ export class CityLayer implements CustomLayerInterface {
       gl.enable(gl.STENCIL_TEST); gl.stencilMask(0xff); gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT);
       gl.stencilFunc(gl.EQUAL, 0, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
       if (this.quality > 1) { drawBuildings(true); drawTrees(true); }
-      drawVehicles(true);
+      drawVehicles(true); drawPeople(true);
       gl.disable(gl.STENCIL_TEST);
     }
     gl.disable(gl.BLEND);
@@ -417,6 +475,7 @@ export class CityLayer implements CustomLayerInterface {
     drawBuildings(false);
     drawTrees(false);
     drawVehicles(false);
+    drawPeople(false);
 
     if (badges) {
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);

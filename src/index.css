@@ -384,6 +384,8 @@ html.xmas .vm-dense .vehicle-marker:not(.vehicle-marker-selected) .vehicle-marke
 @keyframes check-in { from { transform: scale(.6); } 60% { transform: scale(1.12); } }
 
 :root { --ease-out: cubic-bezier(.2, .8, .2, 1); }
+/* Potpuno neprozirna kartica preko WebGL karte: Chromium ispusti dio karte iznad nje (prazan pravokutnik) */
+.native-sheet-offset { opacity: .999; }
 .native-sheet-offset, .anim-sheet { animation: sheet-in .28s var(--ease-out); }
 .anim-panel { animation: rise-in .22s var(--ease-out); }
 .anim-pop, .transit-settings[open] { animation: pop-in .22s var(--ease-out); }

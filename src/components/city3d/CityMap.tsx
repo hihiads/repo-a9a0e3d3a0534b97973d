@@ -184,6 +184,7 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
   }, [ready, shapes, selectedRouteIds?.join()]);
 
   useEffect(() => {
+    ready?.layer.setStops(stops);
     const feature = (route: boolean) => (stop: Stop) => point(stop.lat, stop.lon, { id: stop.id, name: stop.name, route });
     put('stops', [...stops.map(feature(false)), ...(routeStops ?? []).map(feature(true))]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -203,7 +204,9 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
   useEffect(() => {
     if (!ready) return;
     if (firstCenter.current) { firstCenter.current = false; return; }
-    if (!ride.current) ready.map.easeTo({ center: [center[1], center[0]], zoom: Math.max(zoom - 1, 14), duration: 800 });
+    // Praćenje vozila na mobitelu šalje točku južno od njega (za 2D kartu); ovdje isto radi `padding`, pa ciljamo samo vozilo
+    const followed = vehicles.find(vehicle => vehicle.id === selectedVehicleId && vehicle.lon === center[1]);
+    if (!ride.current) ready.map.easeTo({ center: [center[1], followed?.lat ?? center[0]], zoom: Math.max(zoom - 1, 14), duration: 800 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready?.map, center, zoom]);
 

@@ -201,7 +201,7 @@ export default function FilterPanel({
     return (
       <div className="ui-float rounded-2xl border border-white/70 bg-white p-2 shadow-[0_8px_30px_rgba(22,45,58,0.14)] backdrop-blur">
         <div className="flex flex-wrap items-center gap-1.5">
-          <div role="group" aria-label={t("Vrsta vozila")} className="flex w-full min-w-0 gap-1 min-[400px]:w-auto min-[400px]:flex-1">
+          <div role="group" aria-label={t("Vrsta vozila")} className="flex w-full min-w-0 gap-1 min-[480px]:w-auto min-[480px]:flex-1">
             {compactTypeOptions.map(option => (
               <button key={option.value} type="button" aria-pressed={selectedType === option.value}
                 onClick={() => onTypeChange(option.value)}
@@ -219,7 +219,7 @@ export default function FilterPanel({
             <StarIcon filled={favoritesActive} />
           </button>
           <button type="button" onClick={() => setPickerOpen(open => !open)} aria-expanded={pickerOpen}
-            className={`min-h-10 min-w-0 flex-1 rounded-xl px-2 text-xs font-semibold transition-colors min-[400px]:flex-none min-[400px]:shrink-0 ${selectedLine ? chipOn : chipOff}`}>
+            className={`min-h-10 min-w-0 flex-1 rounded-xl px-2 text-xs font-semibold transition-colors min-[480px]:flex-none min-[480px]:shrink-0 ${selectedLine ? chipOn : chipOff}`}>
             {selectedLine ? `${t("Linija")} ${selectedLine}` : t("Linije")} {pickerOpen ? '▴' : '▾'}
           </button>
           <button type="button" onClick={() => toggleCollapsed(true)} aria-label={t("Sakrij filtere")} title={t("Sakrij filtere")}

@@ -157,6 +157,54 @@ void main() {
   finish(c);
 }`;
 
+export const PERSON_VERTEX = `#version 300 es
+precision highp float;
+uniform mat4 u_matrix;
+uniform vec2 u_cast;
+uniform float u_shadow, u_clock, u_scale;
+layout(location = 0) in vec4 a_shape;  // x naprijed, y u stranu, z gore, dio tijela
+layout(location = 1) in vec4 a_walk;   // od x, y do x, y
+layout(location = 2) in vec2 a_look;   // smjer dok stoji, sjeme
+out vec3 v_pos;
+out float v_depth;
+flat out vec2 v_kind;
+void main() {
+  vec2 way = a_walk.zw - a_walk.xy, spot = a_walk.xy;
+  float length_ = length(way), part = a_shape.w, seed = a_look.y, angle = a_look.x + 0.25 * sin(u_clock * 0.5 + seed * 40.0), swing = 0.0;
+  if (length_ > 0.1) {
+    float gone = u_clock * (1.05 + seed * 0.5) + seed * 2.0 * length_, turn = mod(gone, 2.0 * length_);
+    bool back = turn > length_;
+    spot += way / length_ * (back ? 2.0 * length_ - turn : turn);
+    angle = atan(way.y, way.x) + (back ? 3.14159 : 0.0);
+    swing = sin(gone * 4.2 / u_scale) * 0.55;
+  }
+  vec3 p = a_shape.xyz;
+  // Noge se njišu iz kuka, ruke iz ramena, suprotno jedna drugoj
+  if (part < 1.5) p.x += (0.8 - p.z) * swing * (part < 0.5 ? 1.0 : -1.0);
+  else if (part > 2.5 && part < 4.5) p.x += (1.38 - p.z) * swing * (part < 3.5 ? -0.9 : 0.9);
+  p *= u_scale * (0.92 + 0.14 * fract(seed * 17.0));
+  v_pos = vec3(spot + vec2(p.x * cos(angle) - p.y * sin(angle), p.x * sin(angle) + p.y * cos(angle)), p.z);
+  v_kind = vec2(part, seed);
+  vec3 q = u_shadow > 0.5 ? vec3(v_pos.xy + u_cast * v_pos.z, 0.0) : v_pos;
+  gl_Position = u_matrix * vec4(q, 1.0);
+  v_depth = gl_Position.w;
+}`;
+
+export const PERSON_FRAGMENT = `#version 300 es
+${COMMON}
+flat in vec2 v_kind;
+void main() {
+  if (u_shadow > 0.5) { color = vec4(0.05, 0.08, 0.16, 1.0) * 0.30; return; }
+  clearView();
+  float a = fract(v_kind.y * 7.31), b = fract(v_kind.y * 23.7), c = fract(v_kind.y * 51.3);
+  vec3 coat = a < 0.18 ? vec3(0.80, 0.24, 0.20) : a < 0.34 ? vec3(0.95, 0.73, 0.22) : a < 0.50 ? vec3(0.22, 0.50, 0.44) : a < 0.66 ? vec3(0.90, 0.88, 0.83) : a < 0.82 ? vec3(0.27, 0.36, 0.55) : vec3(0.62, 0.42, 0.58);
+  vec3 trousers = b < 0.4 ? vec3(0.17, 0.22, 0.34) : b < 0.75 ? vec3(0.20, 0.20, 0.22) : vec3(0.52, 0.45, 0.36);
+  vec3 skin = mix(vec3(0.93, 0.76, 0.64), vec3(0.58, 0.40, 0.29), c * c);
+  vec3 hair = b < 0.35 ? vec3(0.20, 0.14, 0.10) : b < 0.7 ? vec3(0.42, 0.28, 0.17) : c < 0.5 ? vec3(0.80, 0.65, 0.40) : vec3(0.70, 0.70, 0.70);
+  float part = v_kind.x;
+  finish(lit(part < 1.5 ? trousers : part < 4.5 ? coat : part < 5.5 ? skin : hair, normal(v_pos)));
+}`;
+
 export const BADGE_VERTEX = `#version 300 es
 precision highp float;
 uniform mat4 u_matrix;

@@ -24,7 +24,8 @@ const ON_ROUTE_METERS = 25;
 /** Toliko unatrag smatramo GPS šumom: vozilo pričeka umjesto da vozi unatrag */
 const JITTER_METERS = 80;
 
-type Point = { x: number; y: number };
+export type Point = { x: number; y: number };
+type Lane = Point & { heading: number };
 interface Path { points: Point[]; arcs: number[] }
 interface Track { vehicle: Vehicle; seen: Point; path: Path; shaped: boolean; from: number; to: number; start: number; sections: number[]; gap: number }
 export interface Placed { vehicle: Vehicle; x: number; y: number; heading: number; length: number }
@@ -56,6 +57,30 @@ export function at(path: Path, arc: number): Point {
   const a = points[low - 1], b = points[low], length = arcs[low] - arcs[low - 1] || 1;
   const f = (arc - arcs[low - 1]) / length;
   return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+}
+
+const CELL_METERS = 2;
+
+/** Trase oko pogleda, uzorkovane u ćelije od 2 m: kamo ljudi na karti ne smiju stati */
+export class Lanes {
+  private cells = new Map<number, Lane>();
+  add(lane: Lane) {
+    const key = this.key(Math.floor(lane.x / CELL_METERS), Math.floor(lane.y / CELL_METERS));
+    if (!this.cells.has(key)) this.cells.set(key, lane);
+  }
+  private key(x: number, y: number) { return x * 1e6 + y; }
+  nearest({ x, y }: Point, radius: number) {
+    const cx = Math.floor(x / CELL_METERS), cy = Math.floor(y / CELL_METERS), reach = Math.ceil(radius / CELL_METERS);
+    let best: Lane | null = null, least = radius;
+    for (let i = cx - reach; i <= cx + reach; i++) for (let j = cy - reach; j <= cy + reach; j++) {
+      const lane = this.cells.get(this.key(i, j));
+      if (!lane) continue;
+      const far = Math.hypot(lane.x - x, lane.y - y);
+      if (far < least) { least = far; best = lane; }
+    }
+    return best;
+  }
+  near(x: number, y: number, radius: number) { return this.nearest({ x, y }, radius) !== null; }
 }
 
 export class Fleet {
@@ -197,4 +222,19 @@ export class Fleet {
   }
 
   ids() { return this.tracks.keys(); }
+
+  lanes(eye: Point, radius: number) {
+    const lanes = new Lanes(), { lat, lon } = fromPlane(eye.x, eye.y), north = radius / 111_000, east = radius / 77_000;
+    for (const box of this.boxes) {
+      if (lat < box.south - north || lat > box.north + north || lon < box.west - east || lon > box.east + east) continue;
+      const points = this.route(box.shape.id)?.points ?? [];
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1], b = points[i], length = Math.hypot(b.x - a.x, b.y - a.y);
+        if (Math.hypot(a.x - eye.x, a.y - eye.y) > radius + length) continue;
+        const heading = Math.atan2(b.y - a.y, b.x - a.x);
+        for (let d = 0; d < length; d += CELL_METERS / 2) lanes.add({ x: a.x + Math.cos(heading) * d, y: a.y + Math.sin(heading) * d, heading });
+      }
+    }
+    return lanes;
+  }
 }
