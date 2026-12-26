@@ -6,7 +6,8 @@ import { Vehicle, Stop, TransitShape, BikeStation } from '../types';
 import { HeadingTracker } from '../services/vehicleHeading';
 import VehicleMarker from './VehicleMarker';
 import { vehicleScale } from './vehicleIcon';
-import { setMotionPaused } from '../services/markerMotion';
+import { followFleet, setMotionPaused } from '../services/markerMotion';
+import { Fleet } from './city3d/fleet';
 import { VehicleIconStyle } from '../services/vehicleIconStyle';
 import BaseLayer from './BaseLayer';
 
@@ -225,14 +226,12 @@ function StopMarkers({ stops, onStopClick }: { stops: Stop[]; onStopClick: (stop
 const DENSE_ENTER = 200;
 const DENSE_EXIT = 150;
 
-function VehicleMarkers({ vehicles, headings, shapes, selectedId, onClick }: {
+function VehicleMarkers({ vehicles, fleet, selectedId, onClick }: {
   vehicles: Vehicle[];
-  headings: HeadingTracker;
-  shapes: TransitShape[];
+  fleet: Fleet;
   selectedId: string | null;
   onClick: (vehicle: Vehicle) => void;
 }) {
-  const shapeCoordinates = useMemo(() => new Map(shapes.map(shape => [shape.id, shape.coordinates] as const)), [shapes]);
   const map = useMap();
   const [bounds, setBounds] = useState(() => map.getBounds().pad(0.6));
   useMapEvents({ moveend: () => setBounds(map.getBounds().pad(0.6)) });
@@ -240,6 +239,7 @@ function VehicleMarkers({ vehicles, headings, shapes, selectedId, onClick }: {
     () => vehicles.filter(vehicle => vehicle.id === selectedId || bounds.contains([vehicle.lat, vehicle.lon])),
     [vehicles, bounds, selectedId]
   );
+  useEffect(() => followFleet(fleet), [vehicles, fleet]);
   const count = visible.length;
   useEffect(() => {
     const container = map.getContainer();
@@ -252,8 +252,7 @@ function VehicleMarkers({ vehicles, headings, shapes, selectedId, onClick }: {
         <VehicleMarker
           key={vehicle.id}
           vehicle={vehicle}
-          bearing={headings.get(vehicle.id)}
-          shape={vehicle.shapeId ? shapeCoordinates.get(vehicle.shapeId) : undefined}
+          fleet={fleet}
           selected={vehicle.id === selectedId}
           onClick={onClick}
         />
@@ -285,11 +284,13 @@ export default function MapView({
   picking = false,
   position,
 }: MapViewProps) {
-  const headings = useRef(new HeadingTracker());
+  const [{ headings, fleet }] = useState(() => ({ headings: new HeadingTracker(), fleet: new Fleet() }));
   useMemo(() => {
-    headings.current.setShapes(shapes);
-    headings.current.update(vehicles);
-  }, [vehicles, shapes]);
+    headings.setShapes(shapes);
+    headings.update(vehicles);
+    fleet.setShapes(shapes);
+    fleet.update(vehicles, id => headings.get(id), performance.now(), !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }, [vehicles, shapes, headings, fleet]);
 
   return (
     <div role="region" aria-label={t("Interaktivna karta javnog prijevoza. Koristite kontrole za zumiranje i pomicanje karte.")} className="h-full w-full">
@@ -356,7 +357,7 @@ export default function MapView({
       {bikeStations.length > 0 && <BikeMarkers stations={bikeStations} />}
 
       {/* Vozila */}
-      <VehicleMarkers vehicles={vehicles} headings={headings.current} shapes={shapes} selectedId={selectedVehicleId} onClick={onVehicleClick} />
+      <VehicleMarkers vehicles={vehicles} fleet={fleet} selectedId={selectedVehicleId} onClick={onVehicleClick} />
     </MapContainer>
     </div>
   );

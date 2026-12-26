@@ -1,6 +1,6 @@
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as GlMap } from 'maplibre-gl';
 import type { Vehicle } from '../../types';
-import { Fleet, ORIGIN_TILE } from './fleet';
+import { Fleet, fromPlane, ORIGIN_TILE } from './fleet';
 import { BADGE_FRAGMENT, BADGE_VERTEX, BUILDING_FRAGMENT, BUILDING_VERTEX, TREE_FRAGMENT, TREE_VERTEX, VEHICLE_FRAGMENT, VEHICLE_VERTEX } from './shaders';
 import { sunPosition } from './sun';
 import { TILE_METERS, TILE_ZOOM, toTile, type Mesh } from './tile';
@@ -252,8 +252,8 @@ export class CityLayer implements CustomLayerInterface {
 
   /** Metri u ravnini karte -> [lon, lat] */
   toLngLat(x: number, y: number): [number, number] {
-    const n = 2 ** TILE_ZOOM, tx = x / TILE_METERS + ORIGIN_TILE.x, ty = y / TILE_METERS + ORIGIN_TILE.y;
-    return [(tx / n) * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - (2 * ty) / n))) * 180) / Math.PI];
+    const { lat, lon } = fromPlane(x, y);
+    return [lon, lat];
   }
 
   private inView(x: number, y: number) {

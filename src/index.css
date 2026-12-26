@@ -106,9 +106,6 @@ html[data-theme='dark'] .text-rose-800 { color:#fda4af !important; }
 
 /* Markeri vozila: slika vozila + broj linije ispod. Veličinu daje --vs (postavlja VehicleScaleController),
    smjer daju --rot, --flip i --ext (postavlja applyVehiclePose). */
-@property --rot { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
-@property --flip { syntax: '<number>'; inherits: true; initial-value: 1; }
-@property --ext { syntax: '<number>'; inherits: true; initial-value: 0; }
 .leaflet-container { --vs: 1; }
 .vehicle-marker { background: none; border: 0; }
 .vm { position: relative; width: 0; height: 0; --k: var(--vs); }
@@ -137,9 +134,6 @@ html[data-theme='dark'] .text-rose-800 { color:#fda4af !important; }
 .vi-circles .vm:not(.vm-unknown) .vehicle-marker-glyph { display: block; }
 .vi-circles .vm:not(.vm-unknown) .vehicle-marker-line { top: calc(16 * var(--k) * 1px + 2px); }
 .rare-marker .vehicle-marker-glyph { outline: 3px solid #d97706; outline-offset: 2px; }
-/* Okretanje slike animira se tek kad je ikona postavljena (klasu dodaje VehicleMarker); zoom se ne animira */
-.vehicle-marker-ready .vm { transition: --rot 0.7s ease, --flip 0.7s ease, --ext 0.7s ease; }
-@media (prefers-reduced-motion: reduce) { .vehicle-marker-ready .vm { transition: none; } }
 /* Gust prikaz (puno vozila u vidnom polju, postavlja MapView): točkice bez slike, sjene i oznake linije.
    Odabrano vozilo ostaje potpuno. Tijekom zumiranja sloj markera se skriva (display:none preskače preračun stila). */
 .vm-dense .vehicle-marker:not(.vehicle-marker-selected) .vehicle-marker-img:not(.vehicle-marker-unknown),

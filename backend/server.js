@@ -1509,8 +1509,8 @@ async function buildShapeResponse(data, filePath) {
       id,
       routeId,
       color: data.routesById.get(routeId)?.route_color || null,
-      // Pojednostavljeno (do 4 m odstupanja): isti izgled na karti, ali ~3 puta manji odgovor
-      coordinates: simplifyShape(points)
+      // Pojednostavljeno (do 1,5 m odstupanja): vozila ostaju na cesti i tračnicama i kad je karta blizu, a odgovor je znatno manji
+      coordinates: simplifyShape(points, { toleranceMeters: 1.5 })
     };
   });
   if (!shapes.length) console.warn(`[GTFS Static] shapes.txt: nema trasa (datoteka ${existsSync(filePath) ? 'postoji' : 'nedostaje u arhivi'})`);

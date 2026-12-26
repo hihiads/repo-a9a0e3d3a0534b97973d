@@ -1,7 +1,7 @@
 import { locate } from '../../services/routePath.ts';
 import { vehicleTramModel } from '../../services/zetTramModel.ts';
 import type { TransitShape, Vehicle } from '../../types';
-import { TILE_METERS, toTile } from './tile.ts';
+import { TILE_METERS, TILE_ZOOM, toTile } from './tile.ts';
 
 // Vozila u ravnini karte: metri istočno i južno od ishodišta (iste jedinice kao zgrade).
 const ORIGIN = toTile(45.813, 15.977);
@@ -10,15 +10,23 @@ export const toPlane = (lat: number, lon: number) => {
   const tile = toTile(lat, lon);
   return { x: (tile.x - ORIGIN_TILE.x) * TILE_METERS, y: (tile.y - ORIGIN_TILE.y) * TILE_METERS };
 };
+export function fromPlane(x: number, y: number) {
+  const n = 2 ** TILE_ZOOM, tx = x / TILE_METERS + ORIGIN_TILE.x, ty = y / TILE_METERS + ORIGIN_TILE.y;
+  return { lat: (Math.atan(Math.sinh(Math.PI * (1 - (2 * ty) / n))) * 180) / Math.PI, lon: (tx / n) * 360 - 180 };
+}
 
 /** Podatak iz feeda stiže svakih ~10 s; klizimo malo kraće od toga (kao i 2D karta) */
 const MOTION_MS = 9000;
 const SNAP_METERS = 1200;
 const MAX_OFF_ROUTE_METERS = 60;
+/** GPS ZET-ovih vozila je unutar ~10 m od ceste; dalje od ovoga vozilo ne vozi tom trasom */
+const ON_ROUTE_METERS = 25;
+/** Toliko unatrag smatramo GPS šumom: vozilo pričeka umjesto da vozi unatrag */
+const JITTER_METERS = 80;
 
 type Point = { x: number; y: number };
 interface Path { points: Point[]; arcs: number[] }
-interface Track { vehicle: Vehicle; path: Path; from: number; to: number; start: number; sections: number[]; gap: number }
+interface Track { vehicle: Vehicle; seen: Point; path: Path; shaped: boolean; from: number; to: number; start: number; sections: number[]; gap: number }
 export interface Placed { vehicle: Vehicle; x: number; y: number; heading: number; length: number }
 
 /** Duljine članaka u metrima, od čela prema kraju */
@@ -55,12 +63,49 @@ export class Fleet {
   private paths = new Map<string, Path>();
   private shapes: TransitShape[] | null = null;
   private byId = new Map<string, TransitShape>();
+  private boxes: { shape: TransitShape; south: number; north: number; west: number; east: number }[] = [];
+  /** Vrsta vozila po liniji, naučena iz samih vozila: tramvaj smije samo na tramvajske trase */
+  private types = new Map<string, Vehicle['type']>();
 
   setShapes(shapes: TransitShape[]) {
     if (shapes === this.shapes) return;
     this.shapes = shapes;
     this.byId = new Map(shapes.map(shape => [shape.id, shape]));
     this.paths.clear();
+    this.boxes = shapes.filter(shape => shape.coordinates.length > 1).map(shape => {
+      const box = { shape, south: 90, north: -90, west: 180, east: -180 };
+      for (const [lat, lon] of shape.coordinates) {
+        box.south = Math.min(box.south, lat); box.north = Math.max(box.north, lat); box.west = Math.min(box.west, lon); box.east = Math.max(box.east, lon);
+      }
+      return box;
+    });
+  }
+
+  /** Vozi li vozilo po ovoj trasi prema naprijed (od `seen` do `point`)? Vraća koliko je daleko od nje, ili null */
+  private follows(path: Path | undefined, point: Point, seen: Point | undefined) {
+    if (!path) return null;
+    const moved = seen ? Math.hypot(point.x - seen.x, point.y - seen.y) : 0;
+    if (!seen || moved < 15) { const { off } = locate(path.points, path.arcs, point); return off <= ON_ROUTE_METERS ? off : null; }
+    const before = locate(path.points, path.arcs, seen), now = locate(path.points, path.arcs, point, before.arc);
+    const ahead = now.arc - before.arc;
+    return before.off <= ON_ROUTE_METERS && now.off <= ON_ROUTE_METERS && ahead > 0 && ahead < 2 * moved + 60 ? before.off + now.off : null;
+  }
+
+  /** Trasa po kojoj vozilo stvarno vozi: svoja, a na obilasku ili putu u spremište bilo koja kojom ide ista vrsta vozila */
+  private track(vehicle: Vehicle, point: Point, old: Track | undefined) {
+    const own = this.route(vehicle.shapeId), current = old?.shaped ? old.path : undefined;
+    if (this.follows(own, point, old?.seen) !== null) return own;
+    if (current && current !== own && this.follows(current, point, old?.seen) !== null) return current;
+    let best: Path | undefined, least = Infinity;
+    const north = 0.0003, east = 0.0004;
+    for (const { shape, ...box } of this.boxes) {
+      if (vehicle.lat < box.south - north || vehicle.lat > box.north + north || vehicle.lon < box.west - east || vehicle.lon > box.east + east) continue;
+      if ((this.types.get(shape.routeId) === 'tram') !== (vehicle.type === 'tram')) continue;
+      const path = this.route(shape.id), off = this.follows(path, point, old?.seen);
+      if (off !== null && off < least) { least = off; best = path; }
+    }
+    if (best) return best;
+    return own && locate(own.points, own.arcs, point).off <= MAX_OFF_ROUTE_METERS ? own : undefined;
   }
 
   private route(id: string | null | undefined) {
@@ -80,28 +125,36 @@ export class Fleet {
 
   update(vehicles: Vehicle[], bearing: (id: string) => number | null, now: number, animate = true) {
     const seen = new Set<string>();
+    for (const { routeId, type } of vehicles) if (routeId) this.types.set(routeId, type);
     for (const vehicle of vehicles) {
       seen.add(vehicle.id);
       const old = this.tracks.get(vehicle.id), spec = sectionsOf(vehicle), point = toPlane(vehicle.lat, vehicle.lon);
-      const route = this.route(vehicle.shapeId);
-      if (route) {
-        const previous = old?.path === route ? this.arc(old, now) : undefined;
-        const place = locate(route.points, route.arcs, point, previous);
-        if (place.off <= MAX_OFF_ROUTE_METERS) {
-          const jump = previous === undefined || !animate || Math.abs(place.arc - previous) > SNAP_METERS;
-          this.tracks.set(vehicle.id, { vehicle, ...spec, path: route, from: jump ? place.arc : previous, to: place.arc, start: now });
-          continue;
+      if (old && old.seen.x === point.x && old.seen.y === point.y && old.shaped) { old.vehicle = vehicle; continue; }
+      const path = this.track(vehicle, point, old);
+      if (path) {
+        // Nastavlja od mjesta na kojem je nacrtano; prelazak na drugu trasu samo ako i ona prolazi tuda
+        let from: number | undefined;
+        if (old?.path === path) from = this.arc(old, now);
+        else if (old) {
+          const place = locate(path.points, path.arcs, at(old.path, this.arc(old, now)));
+          if (place.off <= ON_ROUTE_METERS) from = place.arc;
         }
+        let { arc } = locate(path.points, path.arcs, point, from);
+        const straight = from === undefined ? 0 : Math.hypot(at(path, from).x - point.x, at(path, from).y - point.y);
+        if (from !== undefined && arc < from && from - arc <= JITTER_METERS) arc = from;
+        const jump = from === undefined || !animate || arc < from || arc - from > Math.min(SNAP_METERS, 2 * straight + 300);
+        this.tracks.set(vehicle.id, { vehicle, ...spec, seen: point, path, shaped: true, from: jump ? arc : from!, to: arc, start: now });
+        continue;
       }
-      // Izvan trase: ravno od zadnjeg položaja, a dok stoji u smjeru koji znamo
+      // Ni jedna trasa ne prolazi ovuda (spremište, rub grada): ravno od zadnjeg položaja, a dok stoji u smjeru koji znamo
       const from = old ? at(old.path, this.arc(old, now)) : point;
       const distance = Math.hypot(point.x - from.x, point.y - from.y);
-      if (old && old.path !== route && distance < 3) { old.vehicle = vehicle; continue; }
+      if (old && !old.shaped && distance < 3) { old.vehicle = vehicle; old.seen = point; continue; }
       const angle = distance >= 3 ? Math.atan2(point.y - from.y, point.x - from.x) : (((bearing(vehicle.id) ?? 90) - 90) * Math.PI) / 180;
       const back = { x: point.x - Math.cos(angle) * Math.max(distance, 1), y: point.y - Math.sin(angle) * Math.max(distance, 1) };
-      const path = makePath([back, point]);
+      const straight = makePath([back, point]);
       const moves = animate && distance >= 3 && distance <= SNAP_METERS;
-      this.tracks.set(vehicle.id, { vehicle, ...spec, path, from: moves ? 0 : path.arcs[1], to: path.arcs[1], start: now });
+      this.tracks.set(vehicle.id, { vehicle, ...spec, seen: point, path: straight, shaped: false, from: moves ? 0 : straight.arcs[1], to: straight.arcs[1], start: now });
     }
     for (const id of this.tracks.keys()) if (!seen.has(id)) this.tracks.delete(id);
   }
@@ -115,27 +168,27 @@ export class Fleet {
     return false;
   }
 
-  /** Sredina i smjer vozila; `scale` povećava vozila na udaljenoj karti, a desna strana kolnika razdvaja smjerove */
-  place(id: string, now: number, scale = 1): Placed | null {
+  /** Sredina i smjer vozila; `scale` povećava vozila na udaljenoj karti. Trase su već na pravom kolosijeku, pa nema pomaka u stranu. `reach`: na koliko metara puta ispred i iza gleda smjer */
+  place(id: string, now: number, scale = 1, reach?: number): Placed | null {
     const track = this.tracks.get(id);
     if (!track) return null;
     const length = (track.sections.reduce((sum, part) => sum + part, 0) + track.gap * (track.sections.length - 1)) * scale;
-    const arc = this.arc(track, now), front = at(track.path, arc + length / 4), rear = at(track.path, arc - length / 4);
-    const heading = Math.atan2(front.y - rear.y, front.x - rear.x), side = sideways(track.vehicle, scale), middle = at(track.path, arc);
-    return { vehicle: track.vehicle, x: middle.x - Math.sin(heading) * side, y: middle.y + Math.cos(heading) * side, heading, length };
+    const arc = this.arc(track, now), half = reach ?? length / 4, front = at(track.path, arc + half), rear = at(track.path, arc - half);
+    const heading = Math.atan2(front.y - rear.y, front.x - rear.x);
+    return { vehicle: track.vehicle, ...at(track.path, arc), heading, length };
   }
 
   /** Upisuje članke vozila: x, y, cos, sin, duljina, mjerilo, vrsta (0 tram, 1 bus), položaj (1 čelo, 2 kraj, 3 oboje) */
   write(id: string, now: number, scale: number, out: Float32Array, offset: number) {
     const track = this.tracks.get(id);
     if (!track) return offset;
-    const { sections, gap, path, vehicle } = track, side = sideways(vehicle, scale);
+    const { sections, gap, path, vehicle } = track;
     const total = (sections.reduce((sum, part) => sum + part, 0) + gap * (sections.length - 1)) * scale;
     let head = this.arc(track, now) + total / 2;
     for (let i = 0; i < sections.length && offset + 8 <= out.length; i++) {
       const length = sections[i] * scale, front = at(path, head), rear = at(path, head - length);
       const heading = Math.atan2(front.y - rear.y, front.x - rear.x), cos = Math.cos(heading), sin = Math.sin(heading);
-      out.set([(front.x + rear.x) / 2 - sin * side, (front.y + rear.y) / 2 + cos * side, cos, sin, sections[i], scale, vehicle.type === 'tram' ? 0 : 1,
+      out.set([(front.x + rear.x) / 2, (front.y + rear.y) / 2, cos, sin, sections[i], scale, vehicle.type === 'tram' ? 0 : 1,
         (i === 0 ? 1 : 0) + (i === sections.length - 1 ? 2 : 0)], offset);
       offset += 8;
       head -= length + gap * scale;
@@ -145,5 +198,3 @@ export class Fleet {
 
   ids() { return this.tracks.keys(); }
 }
-
-const sideways = (vehicle: Vehicle, scale: number) => (vehicle.type === 'tram' ? 1.6 : 2.4) * scale;

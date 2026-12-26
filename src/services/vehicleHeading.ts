@@ -103,7 +103,7 @@ export class HeadingTracker {
  * Slike vozila su bokocrt. Vozilo zato nikad ne okrećemo naopako: za smjerove prema zapadu
  * sliku zrcalimo, a rotacijom je nagnemo prema stvarnom smjeru (sjever = vozilo gleda prema gore).
  */
-export function vehicleImagePose(bearing: number | null, step = 15) {
+export function vehicleImagePose(bearing: number | null, step = 5) {
   if (bearing === null) return { flip: false, rotation: 0 };
   let angle = normalize(bearing - 90);
   if (angle > 180) angle -= 360;
