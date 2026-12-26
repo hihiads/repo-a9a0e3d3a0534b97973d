@@ -9,11 +9,16 @@ APP=/opt/transitly/app
 umask 077
 
 read -rsp "Render API key (ne vidi se dok lijepis): " key < /dev/tty; echo
+# A terminal can add invisible characters to the paste, and a blind paste is easily done twice
+key=$(grep -oE 'rnd_[A-Za-z0-9_-]+' <<< "${key//rnd_/ rnd_}" | head -1) ||
+  { echo "Zalijepljeno ne sadrzi Render kljuc (pocinje s rnd_). Nista nije promijenjeno."; exit 1; }
+echo "Primljen kljuc, ${#key} znakova"
 new=$(mktemp)
 trap 'rm -f "$new"' EXIT
 answer=$(printf 'header = "Authorization: Bearer %s"\n' "$key" |
-  curl -fsS -K - "https://api.render.com/v1/services/srv-dbmecisipgvc73cobg60/env-vars?limit=100") ||
-  { echo "Render nije prihvatio kljuc. Nista nije promijenjeno."; exit 1; }
+  curl -sS --fail-with-body -w '\n%{http_code}' -K - "https://api.render.com/v1/services/srv-dbmecisipgvc73cobg60/env-vars?limit=100") ||
+  { echo "Render je odbio kljuc (HTTP $(tail -1 <<< "$answer")). Nista nije promijenjeno."; exit 1; }
+answer=${answer%$'\n'*}
 python3 -c '
 import json, re, sys
 values = {x["envVar"]["key"]: x["envVar"]["value"] for x in json.load(sys.stdin)}
