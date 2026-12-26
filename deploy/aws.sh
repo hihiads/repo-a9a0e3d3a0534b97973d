@@ -1,8 +1,9 @@
 #!/bin/bash
-# Creates the Transitly server on AWS (Frankfurt). Run it in AWS CloudShell; running it again only prints the address.
+# Creates the Transitly server on AWS (Stockholm). Run it in AWS CloudShell; running it again only prints the address.
 # The server starts without a database, sign-in or secrets: those go into /etc/transitly.env on the server.
 set -euo pipefail
-export AWS_DEFAULT_REGION=eu-central-1 AWS_PAGER=""
+# CloudShell sets AWS_REGION to the console's region, and that wins over AWS_DEFAULT_REGION
+export AWS_REGION=eu-north-1 AWS_DEFAULT_REGION=eu-north-1 AWS_PAGER=""
 
 find_server() {
   aws ec2 describe-instances --query "Reservations[].Instances[].$1" --output text \
@@ -14,7 +15,7 @@ if [ -z "$(find_server InstanceId)" ]; then
   group=$(aws ec2 describe-security-groups --filters Name=group-name,Values=transitly --query 'SecurityGroups[].GroupId' --output text)
   if [ -z "$group" ]; then
     # SSH only from the "Connect" button in the AWS console
-    console=$(curl -fsS https://ip-ranges.amazonaws.com/ip-ranges.json | jq -er '.prefixes[] | select(.service == "EC2_INSTANCE_CONNECT" and .region == "eu-central-1") | .ip_prefix' | head -1)
+    console=$(curl -fsS https://ip-ranges.amazonaws.com/ip-ranges.json | jq -er '.prefixes[] | select(.service == "EC2_INSTANCE_CONNECT" and .region == "eu-north-1") | .ip_prefix' | head -1)
     group=$(aws ec2 create-security-group --group-name transitly --description "Transitly web server" --query GroupId --output text)
     aws ec2 authorize-security-group-ingress --group-id "$group" --output text --query Return --ip-permissions \
       "IpProtocol=tcp,FromPort=80,ToPort=80,IpRanges=[{CidrIp=0.0.0.0/0}]" \
