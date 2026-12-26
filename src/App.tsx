@@ -2,6 +2,8 @@ import { t } from './services/i18n';
 import { isPrague, networkCityId } from './services/network';
 import { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import MapView, { type MapPosition, type MapViewProps } from './components/MapView';
+import { loadBaseTiles } from './services/baseTiles';
+import { devicePrefers3d } from './services/mapPower';
 import MapFallback from './components/city3d/MapFallback';
 import SiteAnnouncement from './components/SiteAnnouncement';
 import Header from './components/Header';
@@ -18,7 +20,7 @@ const SchedulePanel = lazy(() => import('./components/SchedulePanel'));
 const AuthModal = lazy(() => import('./components/Auth/AuthModal'));
 const PlusPanel = lazy(() => import('./components/PlusPanel'));
 const MyRidesPanel = lazy(() => import('./components/MyRidesPanel'));
-const CityMap = lazy(() => import('./components/city3d/CityMap'));
+const CityMap = lazy(async () => { const [module] = await Promise.all([import('./components/city3d/CityMap'), loadBaseTiles()]); return module; });
 const PlannerPanel = lazy(() => import('./components/PlannerPanel'));
 import { api, AuthStatus } from './api';
 import { useAuth } from './contexts/AuthContext';
@@ -135,12 +137,14 @@ function App() {
 
   const [selectedType, setSelectedType] = useState<'all' | 'bus' | 'tram' | 'trolleybus'>('all');
   const [selectedLine, setSelectedLine] = useState<string>('');
-  // 3D karta grada: uključuje se gumbom, pa je sporiji mobiteli ne učitavaju bez pitanja
-  const [show3d, setShow3d] = useState(() => { try { return localStorage.getItem('transit-map-3d') === '1'; } catch { return false; } });
+  // 3D karta grada: jači uređaji je dobivaju odmah, slabiji običnu; izbor gumbom ima prednost i pamti se
+  const [show3d, setShow3d] = useState(() => { try { const chosen = localStorage.getItem('transit-map-3d'); return chosen ? chosen === '1' : devicePrefers3d(); } catch { return false; } });
+  const [automatic3d, setAutomatic3d] = useState(() => { try { return !localStorage.getItem('transit-map-3d'); } catch { return true; } });
   const [notice3d, setNotice3d] = useState(false);
   const mapPosition = useRef<MapPosition | null>(null);
   const change3d = (next: boolean) => {
     setShow3d(next);
+    setAutomatic3d(false);
     setNotice3d(false);
     try { localStorage.setItem('transit-map-3d', next ? '1' : '0'); } catch { /* preference applies this visit */ }
   };
@@ -723,8 +727,8 @@ function App() {
   };
   const can3d = selectedCity.id === 'zagreb' && !isPrague;
   const map3d = show3d && can3d;
-  const fail3d = () => { change3d(false); setNotice3d(true); };
-  const mapArea = (selectedCity.status === 'active' ? map3d ? <MapFallback onFail={fail3d}><Suspense fallback={<div className="grid h-full place-items-center bg-[#eceae3]"><TransitLoadingAnimation mode="tram" label={t("Učitavam…")} /></div>}><CityMap {...mapProps} onFail={fail3d} /></Suspense></MapFallback> : <MapView {...mapProps} /> : <div className="flex h-full w-full items-center justify-center bg-gray-100"><div className="max-w-md p-8 text-center"><div className="mb-2 text-2xl font-bold text-gray-800">{selectedCity.name}</div><div className="mb-4 text-gray-600">{t("Podaci uživo trenutno nisu dostupni za ovaj grad.")}</div><div className="text-sm text-gray-500">{t("Uskoro ćemo dodati podršku za više gradova.")}</div></div></div>);
+  const fail3d = () => { change3d(false); setNotice3d(!automatic3d); };
+  const mapArea = (selectedCity.status === 'active' ? map3d ? <MapFallback onFail={fail3d}><Suspense fallback={<div className="grid h-full place-items-center bg-[#eceae3]"><TransitLoadingAnimation mode="tram" label={t("Učitavam…")} /></div>}><CityMap {...mapProps} automatic={automatic3d} onFail={fail3d} /></Suspense></MapFallback> : <MapView {...mapProps} /> : <div className="flex h-full w-full items-center justify-center bg-gray-100"><div className="max-w-md p-8 text-center"><div className="mb-2 text-2xl font-bold text-gray-800">{selectedCity.name}</div><div className="mb-4 text-gray-600">{t("Podaci uživo trenutno nisu dostupni za ovaj grad.")}</div><div className="text-sm text-gray-500">{t("Uskoro ćemo dodati podršku za više gradova.")}</div></div></div>);
   const overlays = (<>
       <Presence>{selectedVehicle && (
         <VehicleCard

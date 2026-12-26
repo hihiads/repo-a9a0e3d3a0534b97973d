@@ -1,12 +1,12 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { X, Play, Pause } from 'lucide-react';
-import { CircleMarker, MapContainer, Polyline, TileLayer, useMap } from 'react-leaflet';
+import { CircleMarker, MapContainer, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { api } from '../api';
 import { API_ROOT } from '../services/platform';
 import { t } from '../services/i18n';
 import { vehicleTypeColor } from '../services/vehicleType';
-import { tileUrl } from './MapView';
+import BaseLayer from './BaseLayer';
 import type { Departure, Stop } from '../types';
 import { fetchLineStats, type LineStats as LineDetail } from '../services/lineStats';
 import { collectionKey, readCollection } from '../services/rareCollection';
@@ -96,7 +96,7 @@ function DayReplay({ minimal }: { minimal: boolean }) {
       : <>
         <div className="h-[55dvh] min-h-64 border border-slate-300">
           <MapContainer center={[45.8075, 15.98]} zoom={12} preferCanvas className="h-full w-full">
-            <TileLayer url={tileUrl(minimal)} attribution='&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' />
+            <BaseLayer minimal={minimal} />
             <DayLayer vehicles={vehicles} at={at} onCount={setCount} />
           </MapContainer>
         </div>
@@ -305,7 +305,7 @@ function Replay({ initialZetId, minimal }: { initialZetId: string; minimal: bool
     {track && track.points.length > 0 && point && <>
       <div className="h-[50dvh] min-h-64 border border-slate-300">
         <MapContainer center={[point[1], point[2]]} zoom={13} className="h-full w-full">
-          <TileLayer url={tileUrl(minimal)} attribution='&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' />
+          <BaseLayer minimal={minimal} />
           <FitTrack points={track.points} />
           <Polyline positions={path} pathOptions={{ color: '#111111', weight: 3, opacity: 0.55 }} />
           <Polyline positions={path.slice(0, index + 1)} pathOptions={{ color: track.type === 'tram' ? '#dc2626' : '#2563eb', weight: 4 }} />

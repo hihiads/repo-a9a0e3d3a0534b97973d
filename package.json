@@ -26,6 +26,7 @@
     "@capacitor/local-notifications": "^8.3.1",
     "@fontsource-variable/dm-sans": "5.2.8",
     "@google/generative-ai": "^0.24.1",
+    "@maplibre/maplibre-gl-leaflet": "^0.1.4",
     "@node-rs/argon2": "^2.2.2",
     "connect-mongo": "^6.0.0",
     "cors": "^2.8.6",

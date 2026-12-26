@@ -31,7 +31,7 @@ jobs:
           java-version: 21
       - name: Build web app and sync Android
         env:
-          # Bez ključa karta u aplikaciji ostaje prazna (Stadia prepoznaje samo domenu transitly.eu)
+          # Samo za rezervnu podlogu karte: Stadia u aplikaciji traži ključ, OpenFreeMap ne
           VITE_STADIA_API_KEY: ${{ secrets.STADIA_API_KEY }}
         run: |
           npm ci

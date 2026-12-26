@@ -97,10 +97,10 @@ const cspDirectives = {
   scriptSrc: ["'self'", "'sha256-HGd77+R4X9wA1al+gI4oP7Q6i0LwiO+DgUCFkEmQxcM='", 'challenges.cloudflare.com', 'accounts.google.com'],
   styleSrc: ["'self'", 'https://accounts.google.com/gsi/style'],
   styleSrcAttr: ["'unsafe-inline'"],
-  // Jedini vanjski izvor slika su OpenStreetMap pločice karte; bilo koji drugi HTTPS izvor ne treba
+  // Jedini vanjski izvor slika su rezervne pločice karte (uređaji bez WebGL-a); bilo koji drugi HTTPS izvor ne treba
   imgSrc: ["'self'", 'data:', 'blob:', 'https://tiles.stadiamaps.com'],
-  // 3D karta učitava vektorske pločice i slova iz istog izvora kao slike 2D karte
-  connectSrc: ["'self'", 'https://tiles.stadiamaps.com', 'accounts.google.com', 'challenges.cloudflare.com'],
+  // Podloga karte (OpenFreeMap); Stadia je rezerva
+  connectSrc: ["'self'", 'https://tiles.openfreemap.org', 'https://tiles.stadiamaps.com', 'accounts.google.com', 'challenges.cloudflare.com'],
   frameSrc: ["'self'", 'challenges.cloudflare.com', 'accounts.google.com'],
   fontSrc: ["'self'", 'data:'],
 };

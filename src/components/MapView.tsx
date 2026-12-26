@@ -1,14 +1,14 @@
 import { t } from '../services/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type L from 'leaflet';
-import { MapContainer, TileLayer, Popup, useMap, useMapEvents, CircleMarker, Polyline, ZoomControl } from 'react-leaflet';
+import { MapContainer, Popup, useMap, useMapEvents, CircleMarker, Polyline, ZoomControl } from 'react-leaflet';
 import { Vehicle, Stop, TransitShape, BikeStation } from '../types';
 import { HeadingTracker } from '../services/vehicleHeading';
 import VehicleMarker from './VehicleMarker';
 import { vehicleScale } from './vehicleIcon';
 import { setMotionPaused } from '../services/markerMotion';
 import { VehicleIconStyle } from '../services/vehicleIconStyle';
-import { isNativeApp } from '../services/platform';
+import BaseLayer from './BaseLayer';
 
 /** Zadnji pogled na kartu (Leaflet zoom); prenosi se između 2D i 3D karte */
 export interface MapPosition { center: [number, number]; zoom: number }
@@ -262,11 +262,6 @@ function VehicleMarkers({ vehicles, headings, shapes, selectedId, onClick }: {
   );
 }
 
-// Stadia Maps umjesto OSM-ovih volonterskih servera, koji aplikacije s većim prometom blokiraju ("Access blocked").
-// Stranicu Stadia prepoznaje po domeni (upisanoj u Stadia računu); aplikacija nema domenu pa šalje ključ.
-export const stadiaKey = isNativeApp() ? import.meta.env.VITE_STADIA_API_KEY?.trim() : undefined;
-export const tileUrl = (minimal: boolean) => `https://tiles.stadiamaps.com/tiles/${minimal ? 'alidade_smooth' : 'osm_bright'}/{z}/{x}/{y}{r}.png${stadiaKey ? `?api_key=${encodeURIComponent(stadiaKey)}` : ''}`;
-
 export default function MapView({
   vehicles,
   stops,
@@ -309,11 +304,7 @@ export default function MapView({
       {onPickPoint && <PointPicker onPick={onPickPoint} picking={picking} />}
       <VehicleScaleController />
       <VehicleStyleController style={vehicleIconStyle} />
-      <TileLayer
-        attribution='&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url={tileUrl(minimalDesign)}
-        maxZoom={20}
-      />
+      <BaseLayer minimal={minimalDesign} />
 
       {userLocation && <CircleMarker center={userLocation} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }}><Popup>{t("Vaša lokacija")}</Popup></CircleMarker>}
 

@@ -75,7 +75,7 @@
             <li><strong>Launched:</strong> November 2026.</li>
             <li><strong>Coverage:</strong> every ZET tram and bus line (about 150) and about 1,200 stops in Zagreb and its surroundings.</li>
             <li><strong>Refresh rate:</strong> vehicle positions from ZET's GTFS-Realtime feed every 10 seconds; the map refreshes every 5 seconds.</li>
-            <li><strong>Data sources:</strong> ZET (GTFS timetable and GTFS-Realtime), HŽPP (train timetable), nextbike (Bajs public bikes, CC0), maps by Stadia Maps and OpenStreetMap.</li>
+            <li><strong>Data sources:</strong> ZET (GTFS timetable and GTFS-Realtime), HŽPP (train timetable), nextbike (Bajs public bikes, CC0), maps by OpenFreeMap (OpenStreetMap data), 3D buildings from the City of Zagreb's ZG3D model, and trees from the Meta/WRI canopy height map.</li>
             <li><strong>Languages:</strong> Croatian, English and Czech. Works in any browser, without an account and without ads.</li>
             <li><strong>Independent:</strong> Transitly is not an official ZET or HŽPP app.</li>
           </ul>
@@ -100,7 +100,7 @@
         <div>
           <p>For Zagreb buses and trams, I start with static GTFS. It contains stops, routes, paths and scheduled times. GTFS Realtime supplies another layer. When the source sends a vehicle position or a departure update, Transitly can match it to the route and show it in the app.</p>
           <p>The map labels timetable departures <strong>Scheduled</strong> and departures with a source update <strong>Live</strong>. If the source data arrives late, the app's display will lag too. Check the operator's notices for service changes.</p>
-          <p>The interface uses React and TypeScript. I draw the map with Leaflet and Stadia Maps tiles built from OpenStreetMap data, and the server runs on Node.js and Express. A separate train view shows connections and transfers using data from HŽPP. I run the project independently of ZET and HŽPP.</p>
+          <p>The interface uses React and TypeScript. I draw the map with Leaflet and MapLibre, using OpenFreeMap tiles built from OpenStreetMap data, and the server runs on Node.js and Express. A separate train view shows connections and transfers using data from HŽPP. I run the project independently of ZET and HŽPP.</p>
         </div>
       </section>
       <section id="prava">
@@ -108,7 +108,7 @@
         <div>
           <p>I keep my original code, copy and graphics for Transitly separate from third-party materials. Git records changes to the code, and I keep notes on sources and licences with the project. Get in touch if you'd like to republish my work or use the logo in another project.</p>
           <dl>
-            <div><dt>Map</dt><dd>Map tiles come from <a href="https://stadiamaps.com/">Stadia Maps</a> (© OpenMapTiles), built from <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> data. That page also explains licensing and attribution.</dd></div>
+            <div><dt>Map</dt><dd>Map tiles come from <a href="https://openfreemap.org/">OpenFreeMap</a> (© OpenMapTiles), built from <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> data. That page also explains licensing and attribution.</dd></div>
             <div><dt>Transport</dt><dd>Timetables and vehicle data come from transport operators. Check each source's terms before reusing its data.</dd></div>
             <div><dt>Libraries and icons</dt><dd>I use third-party libraries such as Leaflet and Lucide icons under their licences. Their authors retain their respective rights.</dd></div>
           </dl>

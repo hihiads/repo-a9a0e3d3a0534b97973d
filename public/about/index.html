@@ -76,7 +76,7 @@
             <li><strong>Pokrenut:</strong> studeni 2026.</li>
             <li><strong>Pokrivenost:</strong> sve ZET tramvajske i autobusne linije (oko 150) i oko 1.200 stajališta u Zagrebu i okolici.</li>
             <li><strong>Osvježavanje:</strong> položaji vozila iz ZET-ova GTFS-Realtime feeda svakih 10 sekundi; karta se osvježava svakih 5 sekundi.</li>
-            <li><strong>Izvori podataka:</strong> ZET (GTFS vozni red i GTFS-Realtime), HŽPP (vozni red vlakova), nextbike (Bajs javni bicikli, CC0), karte Stadia Maps i OpenStreetMap.</li>
+            <li><strong>Izvori podataka:</strong> ZET (GTFS vozni red i GTFS-Realtime), HŽPP (vozni red vlakova), nextbike (Bajs javni bicikli, CC0), karte OpenFreeMap (podaci OpenStreetMap), 3D zgrade iz modela ZG3D Grada Zagreba, a stabla iz karte visine krošnji Meta/WRI.</li>
             <li><strong>Jezici:</strong> hrvatski, engleski i češki. Radi u svakom pregledniku, bez računa i bez oglasa.</li>
             <li><strong>Neovisno:</strong> Transitly nije službena aplikacija ZET-a ni HŽPP-a.</li>
           </ul>
@@ -100,7 +100,7 @@
         <div>
           <p>Za autobuse i tramvaje u Zagrebu krećem od statičkog GTFS-a. U njemu su stanice, linije, trase i planirana vremena. GTFS Realtime donosi drugi sloj podataka. Kad izvor pošalje položaj vozila ili ažuriranje polaska, Transitly ga može povezati s linijom i prikazati u aplikaciji.</p>
           <p>Na karti je bitno razlikovati polazak označen kao <strong>„Po rasporedu”</strong> od onoga označenog kao <strong>„Uživo”</strong>. Prvi čitam iz voznog reda, drugi ima ažuriranje iz izvora. Ako podaci kasne, kasni i slika koju aplikacija može dati. Za promjene na terenu vrijedi pogledati obavijesti prijevoznika.</p>
-          <p>Sučelje je u Reactu i TypeScriptu. Kartu prikazujem Leafletom uz podlogu Stadia Maps izrađenu iz podataka OpenStreetMapa, a poslužiteljski dio radi na Node.js-u i Expressu. Za vlakove postoji zaseban pregled veza i presjedanja prema podacima HŽPP-a. Projekt vodim neovisno o ZET-u i HŽPP-u.</p>
+          <p>Sučelje je u Reactu i TypeScriptu. Kartu prikazujem Leafletom i MapLibreom uz podlogu OpenFreeMap izrađenu iz podataka OpenStreetMapa, a poslužiteljski dio radi na Node.js-u i Expressu. Za vlakove postoji zaseban pregled veza i presjedanja prema podacima HŽPP-a. Projekt vodim neovisno o ZET-u i HŽPP-u.</p>
         </div>
       </section>
       <section id="prava">
@@ -108,7 +108,7 @@
         <div>
           <p>Svoj izvorni kod, tekstove i grafiku za Transitly vodim odvojeno od vanjskih materijala. Povijest izmjena koda čuvam u Gitu, a izvore i napomene o licencama bilježim uz projekt. Za ponovno objavljivanje mojih materijala ili uporabu logotipa u tuđem projektu možeš mi se javiti.</p>
           <dl>
-            <div><dt>Karta</dt><dd>Podlogu karte daje <a href="https://stadiamaps.com/">Stadia Maps</a> (© OpenMapTiles), iz podataka <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. Tamo su i informacije o licenci i navođenju izvora.</dd></div>
+            <div><dt>Karta</dt><dd>Podlogu karte daje <a href="https://openfreemap.org/">OpenFreeMap</a> (© OpenMapTiles), iz podataka <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. Tamo su i informacije o licenci i navođenju izvora.</dd></div>
             <div><dt>Prijevoz</dt><dd>Vozni redovi i podaci o vozilima dolaze iz izvora prijevoznika. Za njihovu ponovnu uporabu provjeri uvjete pojedinog izvora.</dd></div>
             <div><dt>Biblioteke i ikone</dt><dd>Vanjske biblioteke, uključujući Leaflet i Lucide ikone, koristim pod njihovim licencama. Njihovi autori zadržavaju pripadajuća prava.</dd></div>
           </dl>

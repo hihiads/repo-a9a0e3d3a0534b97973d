@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AttributionControl, GeoJSONSource, Map as GlMap, NavigationControl, Popup, setWorkerUrl, type MapMouseEvent } from 'maplibre-gl';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import 'maplibre-gl/dist/maplibre-gl.css';
+import { AttributionControl, GeoJSONSource, Map as GlMap, NavigationControl, Popup, type MapMouseEvent } from 'maplibre-gl';
 import { t } from '../../services/i18n';
+import { lightDevice } from '../../services/mapPower';
 import { API_ROOT } from '../../services/platform';
 import { HeadingTracker } from '../../services/vehicleHeading';
 import type { BikeStation, Stop } from '../../types';
-import { stadiaKey, type MapViewProps } from '../MapView';
+import { baseStyle, FONT_BOLD, LABELS_ABOVE } from '../baseStyle';
+import { LEAN_MAP } from '../glSetup';
+import type { MapViewProps } from '../MapView';
 import { CityLayer } from './cityLayer';
-import { cityStyle, LABELS_ABOVE } from './cityStyle';
-
-setWorkerUrl(workerUrl);
 
 type Feature = { type: 'Feature'; geometry: { type: 'Point'; coordinates: number[] } | { type: 'LineString'; coordinates: number[][] }; properties: Record<string, string | number | boolean> };
 const collection = (features: Feature[]) => ({ type: 'FeatureCollection' as const, features });
@@ -27,13 +25,13 @@ function addOverlays(map: GlMap, layer: CityLayer, night: boolean) {
     'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 3, 17, 8], 'circle-color': '#ffffff', 'circle-stroke-width': 2.5,
     'circle-stroke-color': ['case', ['get', 'route'], '#1d4ed8', '#4b5563'], 'circle-pitch-alignment': 'map' } }, LABELS_ABOVE);
   map.addLayer(layer, LABELS_ABOVE);
-  map.addLayer({ id: 'stop-names', type: 'symbol', source: 'stops', minzoom: 16, layout: { 'text-field': ['get', 'name'], 'text-font': ['Stadia Semibold'], 'text-size': 12, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-max-width': 8 },
+  map.addLayer({ id: 'stop-names', type: 'symbol', source: 'stops', minzoom: 16, layout: { 'text-field': ['get', 'name'], 'text-font': FONT_BOLD, 'text-size': 12, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-max-width': 8 },
     paint: { 'text-color': night ? '#e2e8f0' : '#1f2937', 'text-halo-color': night ? '#0d1322' : '#ffffff', 'text-halo-width': 1.5 } });
   map.addLayer({ id: 'bikes', type: 'circle', source: 'bikes', minzoom: 12, paint: { 'circle-radius': 7, 'circle-color': ['case', ['>', ['get', 'bikes'], 0], '#15803d', '#94a3b8'], 'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' } });
   map.addLayer({ id: 'marks', type: 'circle', source: 'marks', paint: { 'circle-radius': ['case', ['get', 'me'], 8, 11], 'circle-color': ['case', ['get', 'me'], '#2563eb', 'rgba(255,255,255,0.6)'], 'circle-stroke-width': ['case', ['get', 'me'], 3, 4], 'circle-stroke-color': ['case', ['get', 'me'], '#ffffff', '#f59e0b'] } });
 }
 
-export default function CityMap(props: MapViewProps & { onFail: () => void }) {
+export default function CityMap(props: MapViewProps & { onFail: () => void; /** Korisnik nije sam birao 3D, pa ga smijemo vratiti na običnu kartu */ automatic: boolean }) {
   const { vehicles, stops, shapes, center, zoom, selectedRouteIds, routeStops, darkMode = false, selectedStop, selectedVehicleId = null, userLocation, bikeStations, position } = props;
   const latest = useRef(props);
   latest.current = props;
@@ -50,15 +48,14 @@ export default function CityMap(props: MapViewProps & { onFail: () => void }) {
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
-    const light = memory <= 4 || (navigator.hardwareConcurrency || 8) <= 4 || window.matchMedia('(pointer: coarse)').matches;
+    const light = lightDevice();
     const start = position?.current ?? { center, zoom };
     let map: GlMap;
     const layer = new CityLayer({ tileUrl: tile => `${API_ROOT}/city3d/${tile}.bin`, light, animate: !reduced, onLost: () => latest.current.onFail() });
     const dark = layer.setTime(new Date(), latest.current.darkMode ?? false);
     try {
       map = new GlMap({
-        container: container.current!, style: cityStyle(dark, stadiaKey), center: [start.center[1], start.center[0]], zoom: Math.max(start.zoom - 1, 14.8), pitch: 58, bearing: -18,
+        container: container.current!, style: baseStyle(dark ? 'night' : 'day', { solid: true }), ...LEAN_MAP, center: [start.center[1], start.center[0]], zoom: Math.max(start.zoom - 1, 14.8), pitch: 58, bearing: -18,
         minZoom: 9.5, maxZoom: 19.5, maxPitch: 78, maxBounds: [[15.5, 45.5], [16.6, 46.1]], attributionControl: false,
         pixelRatio: Math.min(window.devicePixelRatio || 1, light ? 1.5 : 2), canvasContextAttributes: { antialias: !light, powerPreference: 'high-performance' },
         locale: { 'NavigationControl.ZoomIn': t("Povećaj kartu"), 'NavigationControl.ZoomOut': t("Smanji kartu"), 'NavigationControl.ResetBearing': t("Okreni kartu prema sjeveru"), 'Map.Title': t("3D karta javnog prijevoza") }
@@ -115,7 +112,7 @@ export default function CityMap(props: MapViewProps & { onFail: () => void }) {
         layer.quality--;
         frames = 0; pace = 16;
         if (!layer.quality) map.setPixelRatio(1);
-      }
+      } else if (frames > 60 && pace > 80 && latest.current.automatic) return latest.current.onFail(); // ni najjednostavnije nije glatko
       const id = latest.current.selectedVehicleId;
       const place = ride.current && id ? layer.fleet.place(id, now) : null;
       if (place) {
@@ -131,7 +128,13 @@ export default function CityMap(props: MapViewProps & { onFail: () => void }) {
       wasMoving = moving;
     };
     frame = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(frame); cancel(); map.remove(); };
+    let hidden = 0;
+    const visibility = () => {
+      window.clearTimeout(hidden);
+      if (document.hidden) hidden = window.setTimeout(() => layer.release(), 20_000); else map.triggerRepaint();
+    };
+    document.addEventListener('visibilitychange', visibility);
+    return () => { cancelAnimationFrame(frame); cancel(); window.clearTimeout(hidden); document.removeEventListener('visibilitychange', visibility); map.remove(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- karta se gradi jednom; podaci stižu kroz efekte ispod
   }, []);
 
@@ -144,7 +147,7 @@ export default function CityMap(props: MapViewProps & { onFail: () => void }) {
       if (next === shown.current) return;
       shown.current = next;
       setNight(next);
-      map.setStyle(cityStyle(next, stadiaKey), { diff: false });
+      map.setStyle(baseStyle(next ? 'night' : 'day', { solid: true }), { diff: false });
       map.once('style.load', () => { addOverlays(map, layer, next); setReady({ map, layer }); });
     };
     check();

@@ -5,7 +5,7 @@ import { BADGE_FRAGMENT, BADGE_VERTEX, BUILDING_FRAGMENT, BUILDING_VERTEX, TREE_
 import { sunPosition } from './sun';
 import { TILE_METERS, TILE_ZOOM, toTile, type Mesh } from './tile';
 
-const COLUMNS = 10, ROWS = 42, CELL_WIDTH = 96, CELL_HEIGHT = 48;
+const COLUMNS = 10, ROWS = 20, CELL_WIDTH = 96, CELL_HEIGHT = 48;
 const MAX_SECTIONS = 2500, SECTION_FLOATS = 8;
 /** Zgrade se crtaju tek od ovog zooma; dalje su manje od nekoliko piksela */
 const MIN_BUILDING_ZOOM = 13.3;
@@ -23,8 +23,7 @@ export interface CityOptions {
 }
 
 /** a * b, stupčasto kao u WebGL-u; u dvostrukoj preciznosti jer su koordinate karte mnogo sitnije od metra */
-export function multiply(a: ArrayLike<number>, b: ArrayLike<number>) {
-  const out = new Float64Array(16);
+export function multiply(a: ArrayLike<number>, b: ArrayLike<number>, out: Float64Array | Float32Array = new Float64Array(16)) {
   for (let column = 0; column < 4; column++) for (let row = 0; row < 4; row++) {
     let sum = 0;
     for (let k = 0; k < 4; k++) sum += a[k * 4 + row] * b[column * 4 + k];
@@ -81,6 +80,7 @@ export class CityLayer implements CustomLayerInterface {
   private map!: GlMap;
   private gl!: WebGL2RenderingContext;
   private worker: Worker | null = null;
+  private idle = 0;
   private tiles = new Map<string, TileState>();
   private building!: Program;
   private vehicle!: Program;
@@ -101,6 +101,7 @@ export class CityLayer implements CustomLayerInterface {
   private sections = new Float32Array(MAX_SECTIONS * SECTION_FLOATS);
   private badges = new Float32Array(1000 * 6);
   private matrix = new Float64Array(16);
+  private scratch = new Float32Array(16);
   private ride = [0, 0, 0, 0];
   private sun = { x: 0, y: 0.6, z: 0.8 };
 
@@ -148,16 +149,14 @@ export class CityLayer implements CustomLayerInterface {
     this.atlasCells.clear();
     this.atlasDirty = true;
 
-    this.worker = new Worker(new URL('./tileWorker.ts', import.meta.url), { type: 'module' });
-    this.worker.onmessage = (event: MessageEvent<{ id: string; mesh: Mesh | null }>) => this.receive(event.data.id, event.data.mesh);
     map.getCanvas().addEventListener('webglcontextlost', this.options.onLost);
   }
 
   onRemove() {
     const { gl } = this;
-    this.worker?.terminate();
+    this.stopWorker();
     this.map.getCanvas().removeEventListener('webglcontextlost', this.options.onLost);
-    for (const key of this.tiles.keys()) this.drop(key);
+    this.release();
     for (const buffer of this.buffers) gl.deleteBuffer(buffer);
     this.buffers = [];
     gl.deleteVertexArray(this.vehicleVao); gl.deleteVertexArray(this.badgeVao); gl.deleteTexture(this.atlas);
@@ -187,6 +186,27 @@ export class CityLayer implements CustomLayerInterface {
     return this.night;
   }
 
+  /** Radnik živi samo dok ima posla: ugašen vraća svu memoriju koju je potrošio na raspakiravanje */
+  private request(id: string) {
+    window.clearTimeout(this.idle);
+    if (!this.worker) {
+      this.worker = new Worker(new URL('./tileWorker.ts', import.meta.url), { type: 'module' });
+      this.worker.onmessage = (event: MessageEvent<{ id: string; mesh: Mesh | null }>) => {
+        this.receive(event.data.id, event.data.mesh);
+        window.clearTimeout(this.idle);
+        this.idle = window.setTimeout(() => this.stopWorker(), 4000);
+      };
+    }
+    this.worker.postMessage({ id, url: this.options.tileUrl(id) });
+  }
+
+  private stopWorker() {
+    window.clearTimeout(this.idle);
+    this.worker?.terminate();
+    this.worker = null;
+    for (const [key, tile] of this.tiles) if (tile.loading) this.drop(key);
+  }
+
   private receive(id: string, mesh: Mesh | null) {
     const tile = this.tiles.get(id), { gl } = this;
     if (!tile) return;
@@ -209,6 +229,9 @@ export class CityLayer implements CustomLayerInterface {
     tile.buffers = [vertices, indices, trees]; tile.levels = mesh.levels; tile.shown = performance.now();
     this.map.triggerRepaint();
   }
+
+  /** Kartica u pozadini: oslobađa zgrade iz grafičke memorije, a povratak ih opet učita */
+  release() { for (const key of [...this.tiles.keys()]) this.drop(key); }
 
   private drop(key: string) {
     const tile = this.tiles.get(key);
@@ -263,9 +286,10 @@ export class CityLayer implements CustomLayerInterface {
       if (loading >= 6) continue;
       loading++;
       this.tiles.set(key, { x, y, vao: null, buffers: [], levels: [0, 0, 0], treeVao: null, trees: 0, shown: 0, used: now, loading: true });
-      this.worker?.postMessage({ id: key, url: this.options.tileUrl(key) });
+      this.request(key);
     }
-    const limit = this.options.light ? 22 : 48;
+    // Uz vidljive čuvamo samo nekoliko susjednih; ostale vraća predmemorija preglednika
+    const limit = found.length + (this.options.light ? 3 : 8);
     if (this.tiles.size > limit) {
       const old = [...this.tiles].filter(([, tile]) => !tile.loading && tile.used < now).sort((a, b) => a[1].used - b[1].used);
       for (const [key] of old.slice(0, this.tiles.size - limit)) this.drop(key);
@@ -277,7 +301,8 @@ export class CityLayer implements CustomLayerInterface {
     const key = `${vehicle.type}|${vehicle.line}`;
     let index = this.atlasCells.get(key);
     if (index === undefined) {
-      index = this.atlasCells.size % (COLUMNS * ROWS);
+      if (this.atlasCells.size >= COLUMNS * ROWS) this.atlasCells.clear(); // pun: oznake se crtaju ispočetka
+      index = this.atlasCells.size;
       this.atlasCells.set(key, index);
       const g = this.atlasContext, x = (index % COLUMNS) * CELL_WIDTH, y = Math.floor(index / COLUMNS) * CELL_HEIGHT;
       const text = vehicle.line.slice(0, 5), size = text.length > 4 ? 24 : 30;
@@ -300,7 +325,7 @@ export class CityLayer implements CustomLayerInterface {
   render(_: unknown, input: CustomRenderMethodInput) {
     const { gl, map } = this, now = performance.now(), scale = this.vehicleScale();
     const unit = 1 / (TILE_METERS * 2 ** TILE_ZOOM);
-    this.matrix = multiply(input.defaultProjectionData.mainMatrix, shift(ORIGIN_TILE.x / 2 ** TILE_ZOOM, ORIGIN_TILE.y / 2 ** TILE_ZOOM, unit));
+    multiply(input.defaultProjectionData.mainMatrix, shift(ORIGIN_TILE.x / 2 ** TILE_ZOOM, ORIGIN_TILE.y / 2 ** TILE_ZOOM, unit), this.matrix);
     const tiles = this.visibleTiles(now), cast = [-this.sun.x / this.sun.z, -this.sun.y / this.sun.z];
     const canvas = map.getCanvas(), reach = canvas.clientHeight * 1.5;
     const fog = this.night ? [0.114, 0.153, 0.251] : [0.89, 0.93, 0.96];
@@ -371,7 +396,7 @@ export class CityLayer implements CustomLayerInterface {
       const { program, at } = this.vehicle;
       gl.useProgram(program);
       this.scene(at, shadow, cast, fog, reach);
-      gl.uniformMatrix4fv(at.u_matrix, false, new Float32Array(this.matrix));
+      gl.uniformMatrix4fv(at.u_matrix, false, this.flatMatrix());
       gl.bindVertexArray(this.vehicleVao);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, this.vehicleVertices, used / SECTION_FLOATS);
     };
@@ -396,7 +421,7 @@ export class CityLayer implements CustomLayerInterface {
     if (badges) {
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);
       gl.useProgram(this.badge.program);
-      gl.uniformMatrix4fv(this.badge.at.u_matrix, false, new Float32Array(this.matrix));
+      gl.uniformMatrix4fv(this.badge.at.u_matrix, false, this.flatMatrix());
       gl.uniform2f(this.badge.at.u_viewport, canvas.clientWidth, canvas.clientHeight);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.atlas); gl.uniform1i(this.badge.at.u_atlas, 0);
       gl.bindVertexArray(this.badgeVao);
@@ -406,8 +431,10 @@ export class CityLayer implements CustomLayerInterface {
     if (growing) map.triggerRepaint();
   }
 
+  private flatMatrix() { this.scratch.set(this.matrix); return this.scratch; }
+
   private tileMatrix(tile: TileState) {
-    return new Float32Array(multiply(this.matrix, shift((tile.x - ORIGIN_TILE.x) * TILE_METERS, (tile.y - ORIGIN_TILE.y) * TILE_METERS, 1)));
+    return multiply(this.matrix, shift((tile.x - ORIGIN_TILE.x) * TILE_METERS, (tile.y - ORIGIN_TILE.y) * TILE_METERS, 1), this.scratch) as Float32Array;
   }
 
   private scene(at: Program['at'], shadow: boolean, cast: number[], fog: number[], reach: number) {
