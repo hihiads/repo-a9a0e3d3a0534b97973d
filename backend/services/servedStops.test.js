@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cachedServedStopIds, servedStopIds, servicesRunningWithin } from './servedStops.js';
+import { cachedServedStopIds, servedStopIds, servicesRunningWithin, withinHorizon } from './servedStops.js';
 
 // 2026-11-30 je ponedjeljak
 const today = { year: 2026, month: 11, day: 30 };
@@ -77,4 +77,13 @@ test('a request while stop times are still loading does not lock an empty list f
   assert.deepEqual([...cachedServedStopIds(data, today)], ['A']);
   // Isti dan, isti podaci: vraća spremljeni rezultat
   assert.equal(cachedServedStopIds(data, today), cachedServedStopIds(data, today));
+});
+
+test('withinHorizon keeps services from yesterday up to the horizon and those only in calendar_dates', () => {
+  const rows = [['prosli', '20261101', '20261128'], ['jucer', '20261101', '20261129'], ['rub', '20270129', '20270204'], ['daleko', '20270130', '20270205']]
+    .map(([service_id, start_date, end_date]) => ({ service_id, start_date, end_date }));
+  const trips = [...rows.map(row => row.service_id), 'iznimka'].map(service_id => ({ trip_id: service_id, service_id }));
+  const kept = withinHorizon({ calendar: rows, trips }, today, 60);
+  assert.deepEqual(kept.calendar.map(row => row.service_id), ['jucer', 'rub']);
+  assert.deepEqual(kept.trips.map(trip => trip.trip_id), ['jucer', 'rub', 'iznimka']);
 });

@@ -44,6 +44,16 @@ export function servicesRunningWithin(calendar, calendarDates, today, days = SER
   return running;
 }
 
+/** Kalendar i vožnje koje mogu voziti od jučer do `days` dana unaprijed (servisi samo iz calendar_dates ostaju). */
+export function withinHorizon({ calendar, trips }, today, days) {
+  const start = Date.UTC(today.year, today.month - 1, today.day);
+  const from = dateKey(start - 86400000), to = dateKey(start + days * 86400000);
+  const kept = calendar.filter(service => String(service.end_date) >= from && String(service.start_date) <= to);
+  const dropped = new Set(calendar.map(service => String(service.service_id)));
+  for (const service of kept) dropped.delete(String(service.service_id));
+  return { calendar: kept, trips: trips.filter(trip => !dropped.has(String(trip.service_id))) };
+}
+
 /**
  * ID-jevi stajališta s barem jednom vožnjom koja se vozi u idućih `days` dana.
  * `data` je GTFS u memoriji: stops, trips, calendar, calendarDates te stopTimesByStop

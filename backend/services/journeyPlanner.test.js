@@ -82,3 +82,8 @@ test('dominated journeys and bad requests are rejected', () => {
   assert.equal(validPlanRequest({ from: A, to: D, mode: 'arrive', at: '2027-02-31T08:00' }), null);
   assert.equal(validPlanRequest(null), null);
 });
+
+test('forget releases the timetable and the next plan builds it again', () => {
+  planner.forget();
+  assert.deepEqual(rides(planner(request(A, D, 'depart', '07:50'), { now: at(7, 0) }).journeys[0]).map(leg => leg.tripId), ['t1', 't2']);
+});

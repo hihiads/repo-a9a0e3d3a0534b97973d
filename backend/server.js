@@ -22,7 +22,7 @@ import authRoutes from './routes/auth.js';
 import adminRoutes from './routes/admin.js';
 import { publicVehiclePhotos } from './routes/vehiclePhotos.js';
 import { zetVehicleId, zetVehicleType } from './services/zetFleet.js';
-import { cachedServedStopIds } from './services/servedStops.js';
+import { cachedServedStopIds, withinHorizon } from './services/servedStops.js';
 import { routeDirections } from './services/routeStops.js';
 import { sendStaticJson } from './services/staticJson.js';
 import { simplifyShape } from './services/simplifyShape.js';
@@ -141,7 +141,7 @@ app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 
 // GTFS podatkovni skladište
-let gtfsData = {
+const emptyFeed = () => ({
   routes: [],
   stops: [],
   trips: [],
@@ -152,7 +152,8 @@ let gtfsData = {
   calendarDates: [],
   shapes: [],
   agency: []
-};
+});
+let gtfsData = emptyFeed();
 const hzppData = { routes: [], stops: [], trips: [], stopTimes: [], stopTimesByStop: new Map(), stopTimeCount: 0, calendar: [], calendarDates: [] };
 let hzppLoaded = false;
 let hzppLastUpdate = null;
@@ -380,7 +381,8 @@ let gtfsFeedVersion = null;
 // keepRoute: only these routes and their trips are kept (Prague drops trains and regional buses)
 // accept: checked on the small files, before the heavy stop_times index; a rejected feed returns null
 // onArchive: gets the path of the zip once the whole feed has proved good
-async function readStaticFeed(response, publishMetadata, includeTripTimes = false, keepRoute = null, accept = null, onArchive = null) {
+// horizonDays: trips that only run later than this are left out
+async function readStaticFeed(response, publishMetadata, includeTripTimes = false, keepRoute = null, accept = null, onArchive = null, horizonDays = null) {
   if (!response.ok) {
     response.body?.destroy();
     throw new Error(`HTTP ${response.status}`);
@@ -399,6 +401,7 @@ async function readStaticFeed(response, publishMetadata, includeTripTimes = fals
       const routeIds = new Set(data.routes.map(route => String(route.route_id)));
       data.trips = data.trips.filter(trip => routeIds.has(String(trip.route_id)));
     }
+    if (horizonDays) Object.assign(data, withinHorizon(data, zagrebDateParts(new Date()), horizonDays));
     if (!data.routes.length || !data.stops.length || !data.trips.length) {
       throw new Error('GTFS feed is missing required transit records');
     }
@@ -469,11 +472,13 @@ async function loadGtfsData() {
   try {
     const loaded = await oneFeedAtATime(async () => {
       if (gtfsLoaded && !runsToday(gtfsData)) gtfsFeedVersion = null;
+      // Stari vozni red pušta se prije slaganja novog: oba zajedno ne stanu u 512 MB i server padne.
+      // Dok se novi slaže (nekoliko minuta), polasci javljaju "učitava se" kao i nakon pokretanja.
       const publish = metadata => {
-        if (!gtfsLoaded) {
-          gtfsData = { ...gtfsData, ...metadata };
-          realtimeCache = null;
-        }
+        gtfsLoaded = false;
+        gtfsData = { ...emptyFeed(), ...metadata };
+        realtimeCache = null;
+        planZagreb.forget();
       };
       const tried = new Set();
       let listing = null;
@@ -550,13 +555,16 @@ async function loadGtfsData() {
 }
 
 // Poziva se pri pokretanju, jednom dnevno i iz zahtjeva kad još nije učitano; neuspjeh se ponavlja svakih 5 min
+// HŽPP objavi cijelu godinu (46 000 servisa); detalji vožnje trebaju samo za datume koji se stvarno traže
+const HZPP_HORIZON_DAYS = 60;
 async function loadHzppData() {
   if (hzppLoadPromise) return hzppLoadPromise;
   const url = new URL(process.env.HZPP_GTFS_URL || 'https://www.hzpp.hr/GTFS_files.zip');
   hzppLoadPromise = (async () => {
     try {
       Object.assign(hzppData, await oneFeedAtATime(async () =>
-        readStaticFeed(await fetchFeed(url, { allowedOrigin: url.origin, maxBytes: archiveLimit, timeout: 60_000 }), undefined, true)));
+        readStaticFeed(await fetchFeed(url, { allowedOrigin: url.origin, maxBytes: archiveLimit, timeout: 60_000 }),
+          undefined, true, null, null, null, HZPP_HORIZON_DAYS)));
       hzppLoaded = true;
       hzppLastUpdate = new Date();
       clearTimeout(hzppRetryTimer);

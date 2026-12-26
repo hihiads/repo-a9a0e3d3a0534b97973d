@@ -49,7 +49,11 @@ export function createPlanner({ feeds, servicesOn, addDays, dateParts, epoch }) 
     return { key, window: found };
   }
 
-  return function plan(request, { now = Date.now(), realtime = null, usual = null } = {}) {
+  /** Pušta vozni red koji mreža drži, da se novi može složiti bez oba u memoriji. */
+  plan.forget = () => { network = null; windows = new Map(); liveNet = null; };
+  return plan;
+
+  function plan(request, { now = Date.now(), realtime = null, usual = null } = {}) {
     const current = feeds();
     // Vozni red se pri osvježavanju zamjenjuje, pa se mreža tada slaže iznova
     if (network?.source.length !== current.length || current.some((feed, index) => feed.stopTimesByStop !== network.source[index])) {
@@ -98,5 +102,5 @@ export function createPlanner({ feeds, servicesOn, addDays, dateParts, epoch }) 
       })),
       walk: straight <= 2300 ? { meters: pathMeters(straight), seconds: walkSeconds(straight) } : null
     };
-  };
+  }
 }
