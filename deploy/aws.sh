@@ -14,11 +14,11 @@ if [ -z "$(find_server InstanceId)" ]; then
   group=$(aws ec2 describe-security-groups --filters Name=group-name,Values=transitly --query 'SecurityGroups[].GroupId' --output text)
   if [ -z "$group" ]; then
     # SSH only from the "Connect" button in the AWS console
-    console=$(aws ec2 describe-managed-prefix-lists --filters Name=prefix-list-name,Values=com.amazonaws.eu-central-1.ec2-instance-connect --query 'PrefixLists[].PrefixListId' --output text)
+    console=$(curl -fsS https://ip-ranges.amazonaws.com/ip-ranges.json | jq -er '.prefixes[] | select(.service == "EC2_INSTANCE_CONNECT" and .region == "eu-central-1") | .ip_prefix' | head -1)
     group=$(aws ec2 create-security-group --group-name transitly --description "Transitly web server" --query GroupId --output text)
     aws ec2 authorize-security-group-ingress --group-id "$group" --output text --query Return --ip-permissions \
       "IpProtocol=tcp,FromPort=80,ToPort=80,IpRanges=[{CidrIp=0.0.0.0/0}]" \
-      "IpProtocol=tcp,FromPort=22,ToPort=22,PrefixListIds=[{PrefixListId=$console}]" \
+      "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=$console}]" \
       || { aws ec2 delete-security-group --group-id "$group"; exit 1; }
   fi
   setup=$(mktemp)
