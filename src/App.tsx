@@ -36,6 +36,7 @@ import DeleteAccountDialog from './components/DeleteAccountDialog';
 import { Bell, CalendarDays, ChevronRight, Navigation, Gem, History, LocateFixed, MapPin, Search as SearchIcon, Moon, Ticket } from 'lucide-react';
 import { alertsAllowed, showAlert } from './services/alerts';
 import InstallAppPrompt from './components/InstallAppPrompt';
+import ZetDownPopup from './components/ZetDownPopup';
 import TransitLoadingAnimation from './components/TransitLoadingAnimation';
 import { reportActivity, startPresenceReports } from './services/activity';
 import { useLineStatus } from './services/lineStatus';
@@ -837,8 +838,7 @@ function App() {
     </>);
 
   // Status "unavailable" za Zagreb šalje samo naš server kad ne dobije ZET-ov feed
-  const feedDown = networkCityId === 'zagreb' && !maintenance && dataStatus === 'unavailable'
-    ? t("Položaji vozila trenutačno nisu dostupni. Vozni red i planer rade i bez njih.") : '';
+  const zetDown = <ZetDownPopup down={networkCityId === 'zagreb' && !maintenance && dataStatus === 'unavailable'} live={dataStatus === 'live'} />;
 
   if (native) {
     const statusDot = dataStatus === 'live' ? 'bg-emerald-500' : dataStatus === 'demo' ? 'bg-amber-400' : 'bg-rose-500';
@@ -846,7 +846,7 @@ function App() {
       <div className="native-app relative h-full w-full overflow-hidden bg-[#f3f7f6]">
         <SiteAnnouncement line={selectedVehicle?.line || selectedLine} />
         {maintenance && <p className="relative z-[1001] bg-amber-100 px-3 py-2 text-sm text-amber-950">{t("Lokacije vozila privremeno su skrivene.")}</p>}
-        {feedDown && <p role="status" className="relative z-[1001] bg-amber-100 px-3 py-2 text-sm text-amber-950">{feedDown}</p>}
+        {zetDown}
         <div className="native-tab-page absolute inset-x-0 top-0" onPointerDownCapture={event => reportActivity(event.nativeEvent)}>
           {mapArea}
           {nightChip}
@@ -912,7 +912,7 @@ function App() {
     <div className="w-full h-full flex flex-col">
       <SiteAnnouncement line={selectedVehicle?.line || selectedLine} />
       {maintenance && <p className="shrink-0 bg-amber-100 px-3 py-2 text-sm text-amber-950">{t("Lokacije vozila privremeno su skrivene.")}</p>}
-      {feedDown && <p role="status" className="shrink-0 bg-amber-100 px-3 py-2 text-sm text-amber-950">{feedDown}</p>}
+      {zetDown}
       <SiteHeader
         vehicleCount={filteredVehicles.length}
         totalVehicles={vehicles.length}
