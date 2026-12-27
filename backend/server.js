@@ -688,24 +688,26 @@ async function fetchGolemioFeed(path) {
   return GtfsRealtimeBindings.transit_realtime.FeedMessage.decode(new Uint8Array(await response.arrayBuffer()));
 }
 
-// Prijevoznik, klima i USB punjači vozila na vožnji (Golemio); pamti se 5 minuta po vožnji
+// Model, prijevoznik, klima i USB punjači vozila (Golemio); pamti se dan, a neuspjeh 5 minuta
 const golemioVehicleCache = new Map();
-async function golemioVehicleInfo(tripId) {
-  if (!process.env.GOLEMIO_API_KEY || !/^[\w.-]{1,100}$/.test(tripId)) return null;
-  const cached = golemioVehicleCache.get(tripId);
-  if (cached && Date.now() - cached.at < 5 * 60_000) return cached.value;
+async function golemioVehicleInfo(vehicleId) {
+  if (!process.env.GOLEMIO_API_KEY) return null;
+  const cached = golemioVehicleCache.get(vehicleId);
+  if (cached && Date.now() - cached.at < (cached.value ? 24 * 60 : 5) * 60_000) return cached.value;
   let value = null;
   try {
-    const response = await fetchFeed(`${golemioOrigin}/v2/vehiclepositions/${encodeURIComponent(tripId)}`, {
+    const response = await fetchFeed(`${golemioOrigin}/v2/public/vehiclepositions/${encodeURIComponent(vehicleId)}?scopes=vehicle_descriptor`, {
       allowedOrigin: golemioOrigin, timeout: 8000, maxBytes: 256 * 1024,
       headers: { 'X-Access-Token': process.env.GOLEMIO_API_KEY, Accept: 'application/json' }
     });
     if (response.ok) {
-      const trip = (await response.json())?.properties?.trip;
-      if (trip) value = {
-        operator: typeof trip.agency_name?.real === 'string' ? trip.agency_name.real.slice(0, 60) : null,
-        airConditioned: typeof trip.air_conditioned === 'boolean' ? trip.air_conditioned : null,
-        usbChargers: typeof trip.usb_chargers === 'boolean' ? trip.usb_chargers : null
+      const info = (await response.json())?.vehicle_descriptor;
+      if (info) value = {
+        // Proizvođač je kod nekih vozila upisan dvaput ("Škoda-Solaris Škoda-Solaris 24m")
+        model: typeof info.vehicle_type === 'string' ? info.vehicle_type.trim().replace(/^(\S+) \1(?= )/, '$1').slice(0, 80) || null : null,
+        operator: typeof info.operator === 'string' ? info.operator.slice(0, 60) : null,
+        airConditioned: typeof info.is_air_conditioned === 'boolean' ? info.is_air_conditioned : null,
+        usbChargers: typeof info.has_usb_chargers === 'boolean' ? info.has_usb_chargers : null
       };
     } else response.body?.destroy();
   } catch (error) {
@@ -713,7 +715,7 @@ async function golemioVehicleInfo(tripId) {
     return null;
   }
   if (golemioVehicleCache.size > 2000) golemioVehicleCache.clear();
-  golemioVehicleCache.set(tripId, { at: Date.now(), value });
+  golemioVehicleCache.set(vehicleId, { at: Date.now(), value });
   return value;
 }
 
@@ -1658,8 +1660,8 @@ app.get('/api/vehicle/:vehicleId/registration', asyncRoute(async (req, res) => {
   if ((await readDashboardSettings()).hideLiveVehicles) return res.json(empty);
   if (vehicleId.startsWith('praha-')) {
     const { vehicle } = await findLiveVehicle(vehicleId);
-    const info = vehicle?.tripId ? await golemioVehicleInfo(vehicle.tripId) : null;
-    return res.json({ ...empty, operator: info?.operator ?? null, airConditioned: info?.airConditioned ?? null, usbChargers: info?.usbChargers ?? null });
+    const info = vehicle ? await golemioVehicleInfo(vehicleId.slice('praha-'.length)) : null;
+    return res.json({ ...empty, model: info?.model ?? null, operator: info?.operator ?? null, airConditioned: info?.airConditioned ?? null, usbChargers: info?.usbChargers ?? null });
   }
   const realtime = await fetchRealtimeVehicles();
   const vehicle = realtime?.vehicles.find(item => item.id === vehicleId);

@@ -24,7 +24,7 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
   const { id: liveId, registrationNumber, source, type } = vehicle;
   const [lookup, setLookup] = useState<{ id: string; plate: string | null; depot: string | null; model: string | null;
     operator?: string | null; airConditioned?: boolean | null; usbChargers?: boolean | null }>();
-  // ZET: registracija i model autobusa (popis s autobusi.org); Prag: prijevoznik, klima i USB za svako vozilo (Golemio)
+  // ZET: registracija i model autobusa (popis s autobusi.org); Prag: model, prijevoznik, klima i USB za svako vozilo (Golemio)
   const canLookUp = source === 'realtime' && (isPrague || type === 'bus');
 
   useEffect(() => {
@@ -39,7 +39,7 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
   const result = canLookUp && lookup?.id === liveId ? lookup : undefined;
   const plate = registrationNumber || result?.plate;
   const id = vehicle.zetId || vehicle.garageNumber;
-  const catalogModel = isPrague ? null : type === 'tram' ? vehicleTramModel(vehicle) : result?.model;
+  const catalogModel = type === 'tram' && !isPrague ? vehicleTramModel(vehicle) : result?.model;
   const model = vehicle.model || catalogModel;
   // Učitane fotografije: ZET po ZET ID-u, Prag po "cz" + evidencijski broj
   const photoId = isPrague ? (/^\d{1,8}$/.test(vehicle.garageNumber ?? '') ? `cz${vehicle.garageNumber}` : undefined)

@@ -140,16 +140,16 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
     return () => { active = false; };
   }, [vehicle.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const lineStatus = useLineStatus(vehicle.line, vehicle.source === 'realtime' && !isPrague);
-  // ZET ID i model u kartici; model autobusa dolazi s popisa vozila (kao u punom profilu)
+  // ZET ID i model u kartici; model autobusa dolazi s popisa vozila, a svih praških vozila iz Golemija (kao u punom profilu)
   const [busModel, setBusModel] = useState<string | null>(null);
   useEffect(() => {
     setBusModel(null);
-    if (vehicle.type !== 'bus' || vehicle.model || vehicle.source !== 'realtime' || isPrague) return;
+    if ((vehicle.type !== 'bus' && !isPrague) || vehicle.model || vehicle.source !== 'realtime') return;
     const controller = new AbortController();
     api.getVehicleRegistration(vehicle.id, controller.signal).then(result => setBusModel(result.model), () => {});
     return () => controller.abort();
   }, [vehicle.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const model = vehicle.model || (vehicle.type === 'tram' ? vehicleTramModel(vehicle) : busModel);
+  const model = vehicle.model || (vehicle.type === 'tram' && !isPrague ? vehicleTramModel(vehicle) : busModel);
 
   async function submitReport(event: FormEvent) {
     event.preventDefault();
@@ -230,6 +230,7 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
         <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
           <span className="uppercase tracking-wide">{vehicleTypeLabel(vehicle.type)}</span>
           {vehicle.zetId && <> · <span className="font-semibold tabular-nums text-slate-800">ZET {vehicle.zetId}</span></>}
+          {isPrague && vehicle.garageNumber && <> · <span className="font-semibold tabular-nums text-slate-800">{vehicle.garageNumber}</span></>}
           {model && <> · {model}</>}
           {runNumber && <> · <button type="button" aria-expanded={showRun} onClick={() => setShowRun(value => !value)}
             className="font-semibold text-slate-700 underline decoration-dotted underline-offset-2">{t("Vozni red") + " "}{runNumber}</button></>}
