@@ -183,7 +183,9 @@ const LOOKS: Record<string, Model> = {
 const BY_SERIES: Record<string, string> = { 6112: '2624', '6112.1': '706', 7023: '7379', 7024: '7503', 510: '4397', 6012: '6149', 6211: '6040', 7022: '2626', 7121: '710', 4121: '709', 7122: '2628', 7123: '713', 4111: '7326', 5111: '7327', 6111: '7328', 1141: '5793', 1142: '717', 2044: '7336', 2132: '719' };
 const UNKNOWN: Record<string, Model> = {
   l: electric(15.9, { body: '#6d757c', low: '#33373a', stripe: '#cfd4d8', roof: '#4b5157', plow: '#4b5157' }),
-  w: coach({ body: '#e3e6e8', band: '#8a9299', bandTo: 3.4 }), m: plain
+  w: coach({ body: '#e3e6e8', band: '#8a9299', bandTo: 3.4 }), m: plain,
+  // Zamjenski autobus na dionici zatvorenoj zbog radova
+  b: railcar('cabs', 12, { body: '#f4f5f5', low: '#1b5fae', lowTo: 1.5, band: '#1b242e', bandFrom: 1.9, roof: '#d5d8da', door: '#1b5fae', doors: [2.4, 7.4], window: [2.0, 3.1], front: '#1b5fae' })
 };
 const own = <T,>(table: Record<string, T>, key: string): T | undefined => Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
 const modelOf = (car: string) => { const [series, look, kind] = car.split('/'); return own(LOOKS, look) ?? own(LOOKS, own(BY_SERIES, series) ?? '') ?? own(UNKNOWN, kind) ?? plain; };
@@ -274,7 +276,8 @@ const SHAPES: Record<Shape, (b: Builder, length: number) => void> = {
   cabs(b, length) {
     const front = cab(1.42, 3.75), back = cab(1.42, 3.75).reverse().map(([x, half, top]): [number, number, number] => [length - x, half, top]);
     b.loft([...front, ...back], 0.75); b.lamps(Piece.FrontLamp, 0, 0.85, 1.4); b.lamps(Piece.RearLamp, length, 0.85, 1.4);
-    b.bogie(3.9); b.bogie(length - 3.9); b.box(Piece.Under, 7, length - 7, -1.1, 1.1, 0.4, 0.8); b.box(Piece.Roof, 9, 15, -0.7, 0.7, 3.7, 3.95);
+    const axle = Math.min(3.9, length / 4), edge = Math.min(7, length / 3);
+    b.bogie(axle); b.bogie(length - axle); b.box(Piece.Under, edge, length - edge, -1.1, 1.1, 0.4, 0.8); b.box(Piece.Roof, length * 0.37, length * 0.61, -0.7, 0.7, 3.7, 3.95);
   },
   motor(b, length) { b.loft(flat(length, 1.44, 3.75), 0.75); b.bogie(3.6); b.bogie(length - 3.6); b.pantograph(3.6, 3.72); b.pantograph(length - 3.6, 3.72); b.box(Piece.Roof, 6.5, length - 6.5, -0.5, 0.5, 3.7, 3.95); },
   coach(b, length) { b.loft(flat(length, 1.41, 3.98), 0.85); b.bogie(3.2); b.bogie(length - 3.2); b.box(Piece.Under, 7, 11, -1.15, 1.15, 0.42, 0.9); b.box(Piece.Under, 13, length - 7, -1.15, 1.15, 0.42, 0.9); b.lamps(Piece.RearLamp, length, 1.05, 1.5, 0.04); },

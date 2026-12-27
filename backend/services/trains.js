@@ -14,12 +14,13 @@ const AHEAD_SECONDS = 30;
 const PATH_GAP = 3000;
 const PATH_ID = /^path_[A-Za-z0-9]{10,40}$/;
 
-const text = value => String(value ?? '').slice(0, 80);
+const text = (value, most = 80) => String(value ?? '').slice(0, most);
 const time = value => Number.isFinite(value) ? value : null;
 const CAR_KINDS = { electricLocomotive: 'l', dieselLocomotive: 'l', dieselShuntingEngine: 'l', passengerVehicle: 'w' };
 
 /** Vozila od čela prema kraju kao "serija/izgled/vrsta"; izgled je broj slike, po kojem karta bira model i boje */
-const cars = composition => [...composition?.locomotives ?? [], ...composition?.wagons ?? []].slice(0, 20)
+const vehiclesOf = composition => [...composition?.locomotives ?? [], ...composition?.wagons ?? []].slice(0, 20);
+const cars = composition => vehiclesOf(composition)
   .map(car => [car?.series, String(car?.image ?? '').split('/').pop(), CAR_KINDS[car?.type] ?? 'm'].map(part => String(part ?? '').replace(/[^\w.-]/g, '').slice(0, 12)).join('/'));
 
 function metersAhead({ state, speedKmh, legLengthMeters, legDistanceMeters }) {
@@ -28,7 +29,37 @@ function metersAhead({ state, speedKmh, legLengthMeters, legDistanceMeters }) {
   return Math.round(Math.max(0, Number.isFinite(left) ? Math.min(left, way) : way));
 }
 
-/** Sažetak odgovora /snapshot/active: samo vlakovi s položajem i samo polja koja karta prikazuje. */
+const list = value => Array.isArray(value) ? value : [];
+
+/** Sve ostalo što izvor javlja o vožnji: dionica, vozila, radovi, autobusi i svježina podataka */
+function runInfo(run) {
+  const { position, realtime = {} } = run, names = new Map(run.stops.map(stop => [stop.uicId, text(stop.name)]));
+  const left = position.legLengthMeters - position.legDistanceMeters;
+  return {
+    state: text(position.state), speed: Number.isFinite(position.speedKmh) ? Math.round(position.speedKmh) : null,
+    leg: { from: names.get(position.fromEntity) ?? null, to: names.get(position.toEntity) ?? null, left: Number.isFinite(left) ? Math.max(0, Math.round(left)) : null },
+    progress: Number.isFinite(position.totalProgress) ? Math.round(Math.min(1, Math.max(0, position.totalProgress)) * 100) : null,
+    unsure: Boolean(position.scheduleSpeedConflict), date: text(run.serviceDate),
+    through: list(run.fullService).map(end => ({ name: text(end.stationName), position: text(end.position) })),
+    station: realtime?.currentStationName ? text(realtime.currentStationName) : null,
+    departed: realtime?.departureConfirmedAt === false ? false : time(realtime?.departureConfirmedAt), finished: time(realtime?.finishedAt),
+    seen: { delay: time(realtime?.delayObservedAt), position: time(position.calculatedAt), vehicles: time(run.freshness?.compositionAt), missingSince: time(realtime?.unavailableSince) },
+    vehicles: vehiclesOf(run.composition).map(car => ({
+      number: text(car.fullNumber), name: text(car.name), series: text(car.series), type: text(car.type), look: text(car.image).split('/').pop(), others: list(car.uics).map(uic => text(uic)),
+      from: names.get(car.startStation) ?? null, to: names.get(car.endStation) ?? null
+    })),
+    works: list(run.works).map(work => ({
+      title: text(work.title, 200), from: text(work.date?.from), to: text(work.date?.to), bus: Boolean(work.isBusReplacement),
+      stations: list(work.affectedStations).flatMap(code => names.get(code) ?? []), texts: list(work.texts).map(line => text(line, 2000))
+    })),
+    buses: list(realtime?.busSections).map(section => ({
+      stations: list(section.stations).map(name => text(name)), numbers: list(section.busNumbers).map(number => text(number)),
+      hr: text(section.descriptionHr, 2000), en: text(section.descriptionEn, 2000)
+    }))
+  };
+}
+
+/** Sažetak odgovora /snapshot/active: samo vlakovi s položajem. */
 export function compactTrains(payload) {
   if (!Array.isArray(payload?.data)) throw new Error('neočekivan odgovor');
   return payload.data.flatMap(run => {
@@ -39,20 +70,22 @@ export function compactTrains(payload) {
       id: text(run.id), number: text(run.trainNumber), category: text(run.category),
       from: text(run.origin?.name), to: text(run.destination?.name),
       lat, lon, bearing: time(bearing), moving: state === 'moving', ahead: metersAhead(run.position),
-      path: PATH_ID.test(run.position.pathId) ? run.position.pathId : null, cars: cars(run.composition),
+      path: PATH_ID.test(run.position.pathId) ? run.position.pathId : null, cars: run.position.state === 'replacement_bus' ? ['//b'] : cars(run.composition),
       delay: Number.isFinite(delay) ? Math.max(0, Math.round(delay)) : null,
       stops: run.stops.map(stop => ({
-        name: text(stop.name), at: time(stop.adjustedArrival) ?? time(stop.adjustedDeparture), passed: Boolean(stop.passed), bus: Boolean(stop.busAffected)
-      }))
+        name: text(stop.name), at: time(stop.adjustedArrival) ?? time(stop.adjustedDeparture), passed: Boolean(stop.passed), bus: Boolean(stop.busAffected),
+        arrival: time(stop.adjustedArrival), departure: time(stop.adjustedDeparture), plannedArrival: time(stop.scheduledArrival), plannedDeparture: time(stop.scheduledDeparture)
+      })),
+      ...runInfo(run)
     }];
   });
 }
 
-async function read(path) {
+export async function read(path) {
   const response = await fetchFeed(`${ORIGIN}${path}`, { allowedOrigin: ORIGIN, timeout: 10_000, maxBytes: 8 * 1024 * 1024 });
   if (!response.ok) {
     response.body?.destroy();
-    throw new Error(`HTTP ${response.status}`);
+    throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
   }
   return response.json();
 }

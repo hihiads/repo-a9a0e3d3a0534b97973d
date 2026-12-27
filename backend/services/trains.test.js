@@ -7,19 +7,29 @@ import { compactTrains, createTrainFeed, createTrainPaths } from './trains.js';
 
 const run = {
   id: 'run_1', trainNumber: '520', category: 'IC', isRouteBus: false, origin: { name: 'Split' }, destination: { name: 'Zagreb Glavni Kolodvor' },
-  position: { state: 'moving', latitude: 45.1, longitude: 15.2, bearing: 90, speedKmh: 72, legLengthMeters: 5000, legDistanceMeters: 1000, pathId: 'path_0123456789abc' },
-  composition: { locomotives: [{ series: '2044', type: 'dieselLocomotive', image: '/images/7336' }], wagons: [{ series: '2070', type: 'passengerVehicle', image: '/images/696' }] }, realtime: { available: true, delayMinutes: 12 },
-  stops: [{ name: 'Split', adjustedArrival: null, adjustedDeparture: 1000, passed: true }, { name: 'Knin', adjustedArrival: 2000, adjustedDeparture: 2100, passed: false }]
+  position: { state: 'moving', latitude: 45.1, longitude: 15.2, bearing: 90, speedKmh: 72, legLengthMeters: 5000, legDistanceMeters: 1000, pathId: 'path_0123456789abc', fromEntity: '1', toEntity: '2', totalProgress: 0.234, scheduleSpeedConflict: false, calculatedAt: 950 },
+  serviceDate: '2026-12-27', fullService: [{ stationName: 'Ljubljana', position: 'end' }], freshness: { compositionAt: 100 },
+  works: [{ title: 'Radovi', date: { from: '2026-12-13', to: '2027-05-31' }, affectedStations: ['2', '9'], isBusReplacement: true, texts: ['Pruga je zatvorena.'] }],
+  composition: { locomotives: [{ fullNumber: '92', name: '2044 001', startStation: '1', endStation: '2', series: '2044', type: 'dieselLocomotive', image: '/images/7336' }], wagons: [{ series: '2070', type: 'passengerVehicle', image: '/images/696' }] }, realtime: { available: true, delayMinutes: 12, departureConfirmedAt: false, delayObservedAt: 900, busSections: [{ stations: ['Split', 'Knin'], busNumbers: ['7'], descriptionHr: 'Knin\t11:49\n', descriptionEn: null }] },
+  stops: [{ uicId: '1', name: 'Split', adjustedArrival: null, adjustedDeparture: 1000, passed: true }, { uicId: '2', name: 'Knin', scheduledArrival: 1500, scheduledDeparture: 1600, adjustedArrival: 2000, adjustedDeparture: 2100, passed: false }]
 };
 
-test('trains keep only the fields the map shows; buses and trains without a position are left out', () => {
+test('trains keep everything the source says about a run; route buses and trains without a position are left out', () => {
   const trains = compactTrains({ data: [run, { ...run, isRouteBus: true }, { ...run, position: null }, { ...run, realtime: { available: false, delayMinutes: 0 } }] });
   assert.equal(trains.length, 2);
-  assert.deepEqual(trains[0], {
+  const { stops, vehicles, works, buses, ...first } = trains[0];
+  assert.deepEqual(first, {
     id: 'run_1', number: '520', category: 'IC', from: 'Split', to: 'Zagreb Glavni Kolodvor', lat: 45.1, lon: 15.2, bearing: 90, moving: true, delay: 12,
     ahead: 600, path: 'path_0123456789abc', cars: ['2044/7336/l', '2070/696/w'],
-    stops: [{ name: 'Split', at: 1000, passed: true, bus: false }, { name: 'Knin', at: 2000, passed: false, bus: false }]
+    state: 'moving', speed: 72, leg: { from: 'Split', to: 'Knin', left: 4000 }, progress: 23, unsure: false, date: '2026-12-27', through: [{ name: 'Ljubljana', position: 'end' }],
+    station: null, departed: false, finished: null, seen: { delay: 900, position: 950, vehicles: 100, missingSince: null }
   });
+  assert.deepEqual(stops[1], { name: 'Knin', at: 2000, passed: false, bus: false, arrival: 2000, departure: 2100, plannedArrival: 1500, plannedDeparture: 1600 });
+  assert.deepEqual(vehicles[0], { number: '92', name: '2044 001', series: '2044', type: 'dieselLocomotive', look: '7336', others: [], from: 'Split', to: 'Knin' });
+  assert.deepEqual(works, [{ title: 'Radovi', from: '2026-12-13', to: '2027-05-31', bus: true, stations: ['Knin'], texts: ['Pruga je zatvorena.'] }]);
+  assert.deepEqual(buses, [{ stations: ['Split', 'Knin'], numbers: ['7'], hr: 'Knin\t11:49\n', en: '' }]);
+  const [bus] = compactTrains({ data: [{ ...run, composition: null, works: null, realtime: null, position: { ...run.position, state: 'replacement_bus', speedKmh: null } }] });
+  assert.deepEqual([bus.state, bus.cars, bus.vehicles, bus.works, bus.speed, bus.departed], ['replacement_bus', ['//b'], [], [], null, null]);
   assert.equal(trains[1].delay, null, 'an unknown delay must not read as on time');
   assert.throws(() => compactTrains({ error: 'x' }));
   const position = { ...run.position, legDistanceMeters: 4900, pathId: '../../etc/passwd' };

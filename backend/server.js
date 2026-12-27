@@ -46,6 +46,7 @@ import { createPlusRecorder, validDay, validZetId } from './services/plusData.js
 import { createOffRouteTracker } from './services/offRoute.js';
 import { nightRouteIds } from './services/nightLines.js';
 import { bikeStations } from './services/bikeShare.js';
+import { createTrainDetails } from './services/trainDetails.js';
 import { createTrainFeed, createTrainPaths } from './services/trains.js';
 import { runSchedule, scheduledTripsNow, tripBounds } from './services/runSchedule.js';
 import { buildSeoIndex, byLine, renderEnglishLanding, renderLineIndex, renderLinePage, renderSitemap, renderStopIndex, renderStopPage, routeType, slugify } from './services/seoPages.js';
@@ -1146,6 +1147,16 @@ app.get('/api/trains', vehiclesLimiter, asyncRoute(async (req, res) => {
   // `path` šaljemo tek kad je putanja spremna, da je karta ne traži uzalud
   res.json({ ...payload, trains: payload.trains.map(train => ({ ...train, path: trainPaths.has(train.path) ? train.path : null })) });
 }));
+// Detalji samo za vlakove i vozila koji upravo voze, pa posjetitelj ne može slati proizvoljne upite izvoru
+const trainDetails = createTrainDetails();
+const trainDetailRoute = (find, load) => asyncRoute(async (req, res) => {
+  const hidden = (await readDashboardSettings()).hideLiveVehicles;
+  const found = hidden ? null : find((await liveTrains())?.trains ?? [], req.params.id);
+  if (!found) return res.status(404).json({ error: 'Vlak trenutačno nije na karti.' });
+  res.set('Cache-Control', 'private, max-age=60').json(await load(found));
+});
+app.get('/api/trains/details/:id', vehiclesLimiter, trainDetailRoute((trains, id) => trains.find(train => train.id === id), trainDetails.train));
+app.get('/api/trains/vehicles/:id', vehiclesLimiter, trainDetailRoute((trains, id) => trains.flatMap(train => train.vehicles).find(vehicle => vehicle.number && vehicle.number === id), trainDetails.vehicle));
 app.get('/api/trains/paths/:id', (req, res) => {
   if (!trainPaths.has(req.params.id)) return res.status(404).json({ error: 'Putanja nije dostupna.' });
   res.sendFile(trainPaths.file(req.params.id), { immutable: true, maxAge: '30d' });

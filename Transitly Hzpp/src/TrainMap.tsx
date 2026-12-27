@@ -10,25 +10,13 @@ import { trainSpec, type Train as Model } from '../../src/components/city3d/trai
 import { loadBaseTiles } from '../../src/services/baseTiles';
 import { devicePrefers3d } from '../../src/services/mapPower';
 import { API_ORIGIN } from '../../src/services/platform';
-import { locale, t } from '../../src/services/i18n';
+import { t } from '../../src/services/i18n';
+import TrainCard, { clock, delayLabel, trainName, type Train } from './TrainCard';
 
 const TrainScene = lazy(async () => { const [module] = await Promise.all([import('./TrainScene'), loadBaseTiles()]); return module; });
 
-type Train = {
-  id: string; number: string; category: string; from: string; to: string;
-  lat: number; lon: number; bearing: number | null; moving: boolean; delay: number | null;
-  ahead: number; path: string | null; cars: string[];
-  stops: { name: string; at: number | null; passed: boolean; bus: boolean }[];
-};
-
 const POLL_MS = 30_000; // rijetko, da ne opterećujemo HŽPP Live
-const clock = new Intl.DateTimeFormat(locale, { timeZone: 'Europe/Zagreb', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const trainName = (train: Train) => `${train.category === 'P' ? '' : `${train.category} `}${train.number}`.trim();
 const escape = (value: string) => value.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
-
-function delayLabel(delay: number | null) {
-  return delay === null ? t("Kašnjenje nije poznato") : delay > 0 ? t("Kasni {0} min", delay) : t("Na vrijeme");
-}
 
 const TONES = { unknown: '#475569', ok: '#17603f', minor: '#8a4b00', late: '#a3241c' };
 const toneOf = (delay: number | null) => delay === null ? 'unknown' : delay >= 10 ? 'late' : delay > 0 ? 'minor' : 'ok';
@@ -157,7 +145,6 @@ export default function TrainMap({ query, minimal, dark }: { query: string; mini
   };
   const leave3d = () => { setShow3d(false); setRiding(false); setFailed3d(true); };
   const select = (id: string | null) => { setSelectedId(id); setRiding(false); };
-  const ahead = selected?.stops.filter(stop => !stop.passed) ?? [];
 
   return <section className={`train-map${far ? ' far' : ''}`} aria-label={t("Karta vlakova uživo")}>
     {show3d ? <MapFallback onFail={leave3d}><Suspense fallback={<div className="train-map-canvas" />}>
@@ -176,14 +163,9 @@ export default function TrainMap({ query, minimal, dark }: { query: string; mini
       : !data ? t("Učitavam vlakove…")
       : trains.length ? t("Vlakova na karti: {0} · {1}", trains.length, clock.format(data.updatedAt))
       : t("Trenutačno nema vlakova na karti.")}</p>
-    {selected && <article className="train-card" aria-label={`${t("Vlak")} ${trainName(selected)}`}>
-      <button type="button" className="train-card-close" aria-label={t("Zatvori")} onClick={() => select(null)}>×</button>
-      <h2>{t("Vlak") + " "}{trainName(selected)}</h2>
-      <p>{selected.from} → {selected.to}</p>
-      <p className={`train-delay ${selected.delay ? 'late' : ''}`}>{delayLabel(selected.delay)}{!selected.moving && ` · ${t("Stoji")}`}</p>
+    {selected && <TrainCard key={selected.id} train={selected} onClose={() => select(null)}>
       {show3d && <button type="button" className="train-ride" aria-pressed={riding} onClick={() => setRiding(value => !value)}>{riding ? t("Zaustavi vožnju") : t("Vozi se s njim")}</button>}
-      <ol>{ahead.map((stop, index) => <li key={`${stop.name}-${index}`}><span>{stop.name}{stop.bus && ` (${t("autobus")})`}</span><b>{stop.at ? clock.format(stop.at) : '—'}</b></li>)}</ol>
-    </article>}
+    </TrainCard>}
     <p className="train-map-source">{t("Izvor položaja:") + " "}<a href="https://hzpp.top" target="_blank" rel="noopener">HŽPP Live (hzpp.top)</a>. {t("Položaj je procjena iz voznog reda i prijavljenog kašnjenja, ne GPS.")}</p>
   </section>;
 }
