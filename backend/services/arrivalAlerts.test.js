@@ -69,7 +69,7 @@ function fakeCollection(watches) {
   const docs = new Map(watches.map(watch => [watch._id, watch]));
   return {
     docs,
-    find: () => ({ limit: () => ({ toArray: async () => [...docs.values()] }) }),
+    find: () => ({ sort: () => ({ limit: () => ({ toArray: async () => [...docs.values()] }) }) }),
     findOneAndDelete: async ({ _id }) => { const doc = docs.get(_id); docs.delete(_id); return doc ?? null; },
     deleteMany: async ({ endpoint }) => { for (const [id, doc] of docs) if (doc.endpoint === endpoint) docs.delete(id); },
   };

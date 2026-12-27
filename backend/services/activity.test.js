@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dailyIpKey, isAutomatedAgent, recentZagrebDays, visitorPlatform } from './activity.js';
+import { countNewDevice, dailyIpKey, isAutomatedAgent, networkFull, recentZagrebDays, visitorPlatform } from './activity.js';
 
 test('deduplicates IP representations within a day and rotates the key across days', () => {
   const key = (ip, day = '2026-11-29') => dailyIpKey(day, ip, 'test-secret');
@@ -44,4 +44,11 @@ test('search engines, link previews and automation are not visitors', () => {
     assert.equal(isAutomatedAgent(agent), true, agent);
   }
   assert.equal(isAutomatedAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Safari/604.1'), false);
+});
+
+test('one network can add only a limited number of devices a day, whatever browser names it invents', () => {
+  for (let i = 0; i < 300; i++) { assert.equal(networkFull('2026-12-27', '192.0.2.9'), false); countNewDevice('2026-12-27', '192.0.2.9'); }
+  assert.equal(networkFull('2026-12-27', '::ffff:192.0.2.9'), true);
+  assert.equal(networkFull('2026-12-27', '192.0.2.10'), false);
+  assert.equal(networkFull('2026-12-28', '192.0.2.9'), false);
 });

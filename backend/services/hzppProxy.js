@@ -36,6 +36,29 @@ export function buildHzppQuery(raw, endpoint) {
   return { query };
 }
 
+/**
+ * Isti upit više posjetitelja ide HŽPP-u jednom, a ukupan broj upita u minuti je ograničen: napad na našu stranicu
+ * ne smije postati napad na njihovu (niti nam donijeti blokadu). `null` znači da je granica dosegnuta.
+ * `load(path)` vraća { status, body } ili { status, json }.
+ */
+export function createHzppCache(load, { perMinute = 240, entries = 60, largest = 300_000, clock = Date.now } = {}) {
+  const cache = new Map();
+  let minute = 0, asked = 0;
+  return (path, ttl) => {
+    const now = clock(), kept = cache.get(path);
+    if (kept && kept.until > now) return kept.reply;
+    if (now - minute >= 60_000) { minute = now; asked = 0; }
+    if (asked >= perMinute) return null;
+    asked++;
+    const entry = { until: now + ttl, reply: load(path) };
+    const forget = () => { if (cache.get(path) === entry) cache.delete(path); };
+    entry.reply.then(reply => { if (reply.status !== 200 || !reply.body || reply.body.length > largest) forget(); }, forget);
+    cache.delete(path); cache.set(path, entry);
+    if (cache.size > entries) cache.delete(cache.keys().next().value);
+    return entry.reply;
+  };
+}
+
 /** Status i tijelo koje smijemo vratiti klijentu; sve što nije JSON postaje generička greška. */
 export function hzppReply(status, contentType, contents) {
   const isJson = /^application\/(?:[\w.+-]+\+)?json\b/i.test(contentType || '');

@@ -16,10 +16,14 @@ const cloudflareRanges = [
 const cloudflare = new BlockList();
 for (const [network, prefix, family = 'ipv4'] of cloudflareRanges) cloudflare.addSubnet(network, prefix, family);
 
+// S ove adrese stižu zahtjevi tuđih Workera: tko ga pokrene, sam piše ostatak zaglavlja, pa je to klijent, a ne proxy
+const workers = new BlockList();
+workers.addSubnet('2a06:98c0:3600::', 48, 'ipv6');
+
 export function isCloudflareAddress(address) {
   const plain = String(address ?? '').replace(/^::ffff:/i, '');
   const version = isIP(plain);
-  return version !== 0 && cloudflare.check(plain, version === 4 ? 'ipv4' : 'ipv6');
+  return version !== 0 && cloudflare.check(plain, version === 4 ? 'ipv4' : 'ipv6') && !(version === 6 && workers.check(plain, 'ipv6'));
 }
 
 /**

@@ -2,8 +2,11 @@ import { isDev } from './env.js';
 import { mkdir, readFile, rename, writeFile } from 'fs/promises';
 import { dirname, join } from 'path';
 import { randomUUID } from 'node:crypto';
+import { homedir } from 'node:os';
 
-const settingsFile = process.env.ADMIN_SETTINGS_FILE || join(process.cwd(), 'backend', 'data', 'runtime-settings.json');
+// U produkciji izvan mape aplikacije: objava nove verzije je briše, pa bi se isključena registracija sama ponovno uključila
+const settingsFile = process.env.ADMIN_SETTINGS_FILE || (isDev
+  ? join(process.cwd(), 'backend', 'data', 'runtime-settings.json') : join(homedir(), 'transitly-cache', 'runtime-settings.json'));
 let settings = {
   loginEnabled: process.env.AUTH_LOGIN_ENABLED !== 'false',
   registrationEnabled: process.env.AUTH_REGISTRATION_ENABLED !== 'false',

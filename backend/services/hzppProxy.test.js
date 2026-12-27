@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildHzppQuery, hzppReply, maxHzppResponseBytes } from './hzppProxy.js';
+import { buildHzppQuery, createHzppCache, hzppReply, maxHzppResponseBytes } from './hzppProxy.js';
 
 const journey = { lang: 'hr', deviceType: 'WEB', clientUICOperatorCode: '1178', from: '1', to: '25', startTime: '2026-11-30T08:15:00', trainClass: '2', benefit: '1', countForBenefit: '1' };
 
@@ -38,4 +38,19 @@ test('only JSON replies are forwarded; HTML and oversized bodies become a generi
   assert.equal(hzppReply(400, 'text/html', '<h1>Bad</h1>').status, 400);
   assert.equal(hzppReply(200, undefined, '{}').status, 502);
   assert.equal(hzppReply(200, 'application/json', 'x'.repeat(maxHzppResponseBytes + 1)).status, 502);
+});
+
+test('the same question reaches HŽPP once, failures are not kept, and a flood stops at the limit', async () => {
+  let now = 1e6, asked = 0, reply = { status: 200, body: '[]' };
+  const ask = createHzppCache(async () => { asked++; return reply; }, { perMinute: 3, clock: () => now });
+  await Promise.all([ask('/a', 30_000), ask('/a', 30_000)]);
+  assert.equal(asked, 1);
+  now += 31_000;
+  reply = { status: 502, json: {} };
+  await ask('/a', 30_000);
+  await ask('/a', 30_000);
+  assert.equal(asked, 3);
+  assert.equal(ask('/b', 30_000), null);
+  now += 60_000;
+  assert.ok(ask('/b', 30_000));
 });

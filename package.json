@@ -43,7 +43,7 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^1.73.0",
     "maplibre-gl": "^6.23.1",
-    "mongoose": "^9.11.4",
+    "mongoose": "^9.13.6",
     "multer": "^2.5.0",
     "node-fetch": "^3.3.2",
     "nodemailer": "^10.3.1",

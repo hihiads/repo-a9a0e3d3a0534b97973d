@@ -8,6 +8,9 @@ const localDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Zagreb', 
 const dayMs = 24 * 60 * 60 * 1000;
 const HISTORY_DAYS = 30;
 const LIVE_WINDOW_MS = 5 * 60 * 1000;
+/** Novih uređaja s jedne mreže dnevno; bez toga bi izmišljeni nazivi preglednika mogli napuniti bazu */
+const MAX_NEW_PER_NETWORK = 300;
+let newDevices = { day: '', byNetwork: new Map() };
 const schema = new mongoose.Schema({
   _id: String,
   day: { type: String, required: true, index: true },
@@ -46,11 +49,26 @@ export function isAutomatedAgent(agent) {
   return !agent || AUTOMATED_AGENT.test(agent);
 }
 
-export function dailyIpKey(day, ip, secret, agent = '') {
+function networkOf(ip) {
   const normalized = isIP(ip) === 6 ? SocketAddress.parse(`[${ip}]:0`)?.address : ip;
-  let address = normalized?.replace(/^::ffff:/, '');
+  const address = normalized?.replace(/^::ffff:/, '');
   if (!isIP(address || '')) return null;
-  if (isIP(address) === 6) address = ipv6Prefix64(address);
+  return isIP(address) === 6 ? ipv6Prefix64(address) : address;
+}
+
+export function networkFull(day, ip) {
+  return newDevices.day === day && (newDevices.byNetwork.get(networkOf(ip)) ?? 0) >= MAX_NEW_PER_NETWORK;
+}
+
+export function countNewDevice(day, ip) {
+  if (newDevices.day !== day) newDevices = { day, byNetwork: new Map() };
+  const network = networkOf(ip);
+  newDevices.byNetwork.set(network, (newDevices.byNetwork.get(network) ?? 0) + 1);
+}
+
+export function dailyIpKey(day, ip, secret, agent = '') {
+  const address = networkOf(ip);
+  if (!address) return null;
   const hash = createHmac('sha256', secret).update(`transitly-activity:${day}:${address}:${agent.slice(0, 300)}`).digest('hex');
   return `${day}:v:${hash}`;
 }
@@ -65,9 +83,12 @@ export async function recordActivity(ip, session, { agent = '', nativeApp = fals
   if (liveVisitors.size > 50_000) liveVisitors.clear();
   await connectDatabase();
   const expiresAt = new Date(Date.parse(`${day}T00:00:00Z`) + HISTORY_DAYS * dayMs);
-  await DailyVisitor.updateOne({ _id: visitorKey }, { $setOnInsert: { day, platform: visitorPlatform(agent, nativeApp), expiresAt } }, { upsert: true }).catch(error => {
-    if (error.code !== 11000) throw error;
-  });
+  if (!networkFull(day, ip)) {
+    const saved = await DailyVisitor.updateOne({ _id: visitorKey }, { $setOnInsert: { day, platform: visitorPlatform(agent, nativeApp), expiresAt } }, { upsert: true }).catch(error => {
+      if (error.code !== 11000) throw error;
+    });
+    if (saved?.upsertedCount) countNewDevice(day, ip);
+  }
   if (mongoose.isObjectIdOrHexString(session?.userId)) {
     const version = session.sessionVersion || 0;
     await User.updateOne({

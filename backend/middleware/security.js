@@ -45,6 +45,29 @@ export const vehiclesLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Stranice koje poslužitelj slaže pri svakom otvaranju (stanice, linije, zasloni)
+export const pageLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 120,
+  message: 'Previše zahtjeva. Pokušajte ponovno za minutu.',
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+// Računanje puta je najskuplji zahtjev: granica po korisniku i zajednička, da napad ne uspori kartu svima
+const planLimit = { windowMs: 60 * 1000, message: { error: 'Previše zahtjeva. Pričekajte trenutak.' }, standardHeaders: true, legacyHeaders: false };
+export const planLimiter = [rateLimit({ ...planLimit, limit: 30 }), rateLimit({ ...planLimit, limit: 300, keyGenerator: () => 'plan' })];
+
+/** Tko upiše adresu bez https dobiva sigurnu; Cloudflare u oba zaglavlja javlja čime je posjetitelj došao. */
+export function redirectToHttps(isOurs) {
+  return (req, res, next) => {
+    const host = req.get('host')?.toLowerCase();
+    if (!['GET', 'HEAD'].includes(req.method) || req.get('x-forwarded-proto') !== 'http' ||
+        !/"scheme":\s*"http"/.test(req.get('cf-visitor') ?? '') || !isOurs(host)) return next();
+    res.redirect(301, `https://${host}${req.originalUrl}`);
+  };
+}
+
 export const oauthChallengeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 60,

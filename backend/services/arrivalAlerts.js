@@ -160,7 +160,7 @@ export async function checkArrivalWatches(departuresFor, { now = Date.now(), col
   checking = true;
   try {
     collection ??= await watchCollection();
-    const watches = await collection.find({ expiresAt: { $gt: new Date(now) } }, { maxTimeMS: 5000 }).limit(2000).toArray();
+    const watches = await collection.find({ expiresAt: { $gt: new Date(now) } }, { maxTimeMS: 5000 }).sort({ expiresAt: 1 }).limit(2000).toArray();
     const byStop = new Map();
     for (const watch of watches) {
       if (!byStop.has(watch.stopId)) byStop.set(watch.stopId, []);

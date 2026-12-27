@@ -27,7 +27,7 @@ import { routeDirections } from './services/routeStops.js';
 import { sendStaticJson } from './services/staticJson.js';
 import { simplifyShape } from './services/simplifyShape.js';
 import { staticOptions } from './services/staticAssets.js';
-import { buildHzppQuery, hzppReply } from './services/hzppProxy.js';
+import { buildHzppQuery, createHzppCache, hzppReply, maxHzppResponseBytes } from './services/hzppProxy.js';
 import { cancelledTripIds, parseServiceAlerts } from './services/serviceAlerts.js';
 import { tripDelaySeconds } from './services/tripDelay.js';
 import { resolveServiceDay, tripStopEtas } from './services/tripEta.js';
@@ -54,7 +54,7 @@ import { plusFree } from './services/designPayments.js';
 import { readAnnouncement } from './services/siteAnnouncement.js';
 import { startAnnouncementWorker } from './services/announcements.js';
 import secondLookRoutes from './routes/secondlook.js';
-import { apiLimiter, asyncRoute, heavyLimiter, vehiclesLimiter } from './middleware/security.js';
+import { apiLimiter, asyncRoute, heavyLimiter, pageLimiter, planLimiter, redirectToHttps, vehiclesLimiter } from './middleware/security.js';
 import { redirectAdminHome, requireAdminAccess } from './middleware/adminAccess.js';
 import { attachUser, requireAuth } from './middleware/auth.js';
 import { activateAuthentication, getAuthenticationSessionMiddleware } from './services/authRuntime.js';
@@ -123,6 +123,7 @@ app.use((req, res, next) => {
 });
 
 const allowedOrigins = getAllowedOrigins();
+if (!isDev) app.use(redirectToHttps(host => allowedOrigins.has(`https://${host}`) || (host && host === process.env.ADMIN_HOST?.trim().toLowerCase())));
 app.use(['/api', '/hzpp-api'], (req, res, next) => {
   res.vary('Origin');
   next();
@@ -1027,7 +1028,7 @@ async function fetchRealtimeVehiclesFromZet() {
 
 app.get(['/api/health', '/api/system/status'], (req, res) => res.set('Cache-Control', 'no-store').json({ status: 'ok' }));
 
-app.get('/api/vehicle-history', asyncRoute(async (req, res) => {
+app.get('/api/vehicle-history', apiLimiter, asyncRoute(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const { today, earliest } = historyDates();
   const date = req.query.date ?? today;
@@ -1042,7 +1043,7 @@ app.get('/api/vehicle-history', asyncRoute(async (req, res) => {
 }));
 
 // Registracija, garaža i model autobusa iz javnog popisa flote; ZET ID autobusa je broj vozila
-app.get('/api/vehicle-history/fleet/:zetId', asyncRoute(async (req, res) => {
+app.get('/api/vehicle-history/fleet/:zetId', apiLimiter, asyncRoute(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const { zetId } = req.params;
   if (!/^\d{1,8}$/.test(zetId)) return res.sendStatus(400);
@@ -1171,7 +1172,7 @@ app.get('/api/rare-vehicles', asyncRoute(async (req, res) => {
 
 // Zagreb u 24 sata: tragovi svih vozila za dan; završeni dani se ne mijenjaju, današnji se osvježava svakih 10 min
 const dayReplayCache = new Map();
-app.get('/api/plus/day', ...plusAccess, asyncRoute(async (req, res) => {
+app.get('/api/plus/day', heavyLimiter, ...plusAccess, asyncRoute(async (req, res) => {
   const day = String(req.query.day ?? '');
   if (!validDay(day)) return res.status(400).json({ error: 'Neispravan datum.' });
   const today = zagrebDateParts(new Date());
@@ -1295,7 +1296,7 @@ setInterval(() => {
 
 // "Javi mi kad trebam krenuti" (services/leaveAlerts.js)
 const publicLeaveAlert = alert => ({ id: String(alert._id), name: alert.name, arriveBy: alert.arriveBy, days: alert.days, date: alert.date });
-app.post('/api/push/leave-alerts', requireTrustedOrigin, rateLimit({ ...pushLimit, limit: 20 }), asyncRoute(async (req, res) => {
+app.post('/api/push/leave-alerts', requireTrustedOrigin, rateLimit({ ...pushLimit, limit: 20 }), rateLimit({ ...pushLimit, windowMs: 86_400_000, limit: 60 }), asyncRoute(async (req, res) => {
   const request = validLeaveAlert(req.body);
   if (!request) return res.status(400).json({ error: 'Neispravan zahtjev.' });
   if (!process.env.MONGODB_URI || !(await vapidPublicKey().catch(() => null))) return res.status(503).json({ error: 'Obavijesti trenutačno nisu dostupne.' });
@@ -1562,7 +1563,8 @@ app.get('/api/:cityId/route/:routeId/stops', (req, res) => {
   const { cityId, routeId } = req.params;
   if (!knownCity(cityId)) return res.status(404).json({ error: 'Mreža nije pronađena' });
   const data = cityData(cityId);
-  if (!data.trips.length) return res.json({ directions: [], status: 'unavailable' });
+  // Izmišljene linije ne smiju ući u predmemoriju, inače bi je netko mogao puniti bez kraja
+  if (!data.trips.length || !data.routesById?.has(routeId)) return res.json({ directions: [], status: 'unavailable' });
   const today = zagrebDateParts(new Date());
   const key = `${today.year}-${today.month}-${today.day}:${routeId}`;
   let cache = routeStopsCache.get(data.trips);
@@ -1779,10 +1781,23 @@ function activeServicesFor(data, date) {
 
 // Polasci sa stanice
 app.get('/api/:cityId/stop/:stopId/departures', asyncRoute(async (req, res) => {
-  const result = await computeStopDepartures(req.params.cityId, req.params.stopId);
+  const result = await recentDepartures(req.params.cityId, req.params.stopId);
   if (result.error) return res.status(result.status).json({ error: result.error });
   res.json(result.body);
 }));
+
+// Navala na istu stanicu računa polaske jednom u 5 s, a ne za svaki zahtjev
+const departuresCache = new Map();
+function recentDepartures(cityId, stopId) {
+  if (!knownCity(cityId) || !cityData(cityId).stopsById?.has(stopId)) return computeStopDepartures(cityId, stopId);
+  const key = `${cityId}:${stopId}`, kept = departuresCache.get(key);
+  if (kept && Date.now() - kept.at < 5000) return kept.result;
+  const entry = { at: Date.now(), result: computeStopDepartures(cityId, stopId) };
+  entry.result.then(result => { if (result.error) departuresCache.delete(key); }, () => departuresCache.delete(key));
+  departuresCache.delete(key); departuresCache.set(key, entry);
+  if (departuresCache.size > 200) departuresCache.delete(departuresCache.keys().next().value);
+  return entry.result;
+}
 
 const LIVE_MATCH_WINDOW_MS = 3 * 60 * 60 * 1000;
 
@@ -1930,7 +1945,7 @@ async function planJourney(request) {
   ]);
   return { ...planZagreb(request, { realtime, usual }), live: Boolean(realtime) };
 }
-app.post('/api/plan', asyncRoute(async (req, res) => {
+app.post('/api/plan', planLimiter, asyncRoute(async (req, res) => {
   const request = validPlanRequest(req.body);
   if (!request) return res.status(400).json({ error: 'Neispravan zahtjev.' });
   if (!gtfsLoaded) return res.status(503).json({ error: 'Vozni red se učitava. Pokušaj za minutu.' });
@@ -2069,6 +2084,15 @@ adminRoutes.get('/system/status', asyncRoute(async (req, res) => {
 const frontendDist = join(process.cwd(), 'dist');
 const hzppDist = join(frontendDist, 'hzpp');
 const hzppApiBase = 'https://prodaja.hzpp.hr/hzpp-sales-middleware-web';
+const askHzpp = createHzppCache(async path => {
+  const upstream = await fetchFeed(`${hzppApiBase}${path}`, {
+    allowedOrigin: 'https://prodaja.hzpp.hr', maxBytes: maxHzppResponseBytes, timeout: 12_000,
+    headers: { 'X-device-type': 'PORTAL', deviceType: 'WEB', Language: new URLSearchParams(path.split('?')[1]).get('lang') || 'hr' }
+  });
+  const contentType = upstream.headers.get('content-type');
+  // Klijentu se prosljeđuje samo JSON; drugi sadržaj (npr. HTML stranica s greškom) ne izlazi s našeg origina
+  return { ...hzppReply(upstream.status, contentType, await upstream.text()), upstream: { ok: upstream.ok, status: upstream.status, json: Boolean(contentType?.includes('json')) } };
+});
 async function proxyHzpp(req, res) {
   const endpoint = req.path.endsWith('/stations') ? '/stations' : '/journeys-with-details/busInfo';
   const { query, error } = buildHzppQuery(req.query, endpoint);
@@ -2081,17 +2105,12 @@ async function proxyHzpp(req, res) {
     if (!error) hzppSearchLastSuccess = new Date();
   }
   try {
-    const upstream = await fetch(`${hzppApiBase}${endpoint}?${query}`, {
-      headers: { 'X-device-type': 'PORTAL', deviceType: 'WEB', Language: query.get('lang') || 'hr' },
-      signal: AbortSignal.timeout(12000)
-    });
-    const contents = await upstream.text();
-    const contentType = upstream.headers.get('content-type');
-    if (upstream.ok && contentType?.includes('json')) recordSearch(null);
-    else if (upstream.ok) recordSearch('HŽPP je vratio neispravan odgovor.');
-    else if (upstream.status >= 500) recordSearch(`HTTP ${upstream.status}`);
-    // Klijentu se prosljeđuje samo JSON; drugi sadržaj (npr. HTML stranica s greškom) ne izlazi s našeg origina
-    const reply = hzppReply(upstream.status, contentType, contents);
+    const answer = askHzpp(`${endpoint}?${query}`, searchStarted ? 30_000 : 60 * 60_000);
+    if (!answer) return res.status(503).set('Retry-After', '60').json({ error: 'Previše pretraga odjednom. Pokušajte za minutu.' });
+    const reply = await answer;
+    if (reply.upstream.ok && reply.upstream.json) recordSearch(null);
+    else if (reply.upstream.ok) recordSearch('HŽPP je vratio neispravan odgovor.');
+    else if (reply.upstream.status >= 500) recordSearch(`HTTP ${reply.upstream.status}`);
     if (reply.json) return res.status(reply.status).json(reply.json);
     res.status(reply.status).type('application/json').send(reply.body);
   } catch {
@@ -2120,6 +2139,7 @@ function seoUnavailable(res) {
 }
 const seoCache = (res, seconds) => res.set('Cache-Control', `public, max-age=${seconds}, s-maxage=${seconds}`);
 
+app.use(['/stanice', '/linije', '/stanica', '/linija', '/zaslon', '/za-firme', '/tocnost', '/tocnost.csv', '/sitemap-zet.xml', '/en'], pageLimiter);
 app.get('/stanice', (req, res) => {
   const seo = seoIndex();
   if (!seo) return seoUnavailable(res);
@@ -2141,7 +2161,7 @@ app.get('/sitemap-zet.xml', (req, res) => {
 });
 
 async function groupDepartures(group) {
-  const results = await Promise.all(group.stopIds.slice(0, 12).map(stopId => computeStopDepartures('zagreb', stopId).catch(() => null)));
+  const results = await Promise.all(group.stopIds.slice(0, 12).map(stopId => recentDepartures('zagreb', stopId).catch(() => null)));
   // Vozila kojima je ova stanica zadnja (smjer = ime stanice) ovdje ne kreću dalje
   return results.flatMap(result => result?.body?.departures ?? []).filter(departure => slugify(departure.direction) !== group.slug)
     .sort((a, b) => a.timestamp - b.timestamp);
@@ -2279,11 +2299,14 @@ app.get(['/verify-email', '/reset-password', '/confirm-parent', '/privacy', '/te
 app.use((err, req, res, next) => {
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Neispravan format zahtjeva.' });
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Zahtjev je prevelik.' });
+  if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: 'Neispravan zahtjev.' });
   console.error('Request failed:', err.name);
   res.status(500).json({ error: 'Interna greška servera' });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
+// Izvan Rendera promet dolazi samo kroz Cloudflare Tunnel na istom računalu
+const listenHost = process.env.LISTEN_HOST || (isDev || process.env.RENDER ? '0.0.0.0' : '127.0.0.1');
+app.listen(PORT, listenHost, () => {
   startAnnouncementWorker();
   console.log('');
   console.log('═══════════════════════════════════════════════════════════');

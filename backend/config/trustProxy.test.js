@@ -6,10 +6,10 @@ import express from 'express';
 import { createTrustProxy, isCloudflareAddress } from './trustProxy.js';
 
 test('recognises Cloudflare edge addresses and nothing else', () => {
-  for (const address of ['172.70.1.1', '162.159.200.5', '104.16.0.1', '104.27.1.1', '173.245.48.1', '::ffff:172.71.3.4', '2606:4700::1', '2a06:98c0:3600::103']) {
+  for (const address of ['172.70.1.1', '162.159.200.5', '104.16.0.1', '104.27.1.1', '173.245.48.1', '::ffff:172.71.3.4', '2606:4700::1', '2a06:98c0::1']) {
     assert.equal(isCloudflareAddress(address), true, address);
   }
-  for (const address of ['198.51.100.7', '203.0.113.9', '8.8.8.8', '104.32.0.1', '172.63.255.255', '10.0.0.1', '2001:db8::1', 'not-an-ip', '', undefined]) {
+  for (const address of ['198.51.100.7', '203.0.113.9', '8.8.8.8', '104.32.0.1', '172.63.255.255', '10.0.0.1', '2001:db8::1', '2a06:98c0:3600::103', 'not-an-ip', '', undefined]) {
     assert.equal(isCloudflareAddress(address), false, String(address));
   }
 });
