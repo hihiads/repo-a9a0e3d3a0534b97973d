@@ -323,6 +323,8 @@ html.ui-min .transit-web-locate button { background:var(--surface);color:var(--i
 }
 
 /* Vozilo izvan svoje trase (moguć obilazak): narančasta oznaka linije */
+/* Položaj po voznom redu, a ne uživo */
+.vehicle-marker-predicted { opacity: .6; }
 .vehicle-marker-offroute .vehicle-marker-line { background: #c2410c !important; color: #fff !important; }
 .vehicle-marker-offroute .vehicle-marker-glyph { outline: 3px dashed #c2410c; outline-offset: 2px; }
 

@@ -169,7 +169,6 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
   }
   const getSourceLabel = (source: string) => {
     if (source === 'demo') return t("Ogledni podaci");
-    if (source === 'gtfs') return t("Raspored");
     if (source === 'realtime') return t("ZET · uživo");
     return source;
   };
@@ -279,7 +278,8 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
             <button type="button" disabled={submitting} aria-label={t("Odustani")} onClick={() => { setShowReport(false); setMessage(''); }} className="min-h-11 px-2 text-sm underline">{t("Odustani")}</button>
           </form>}
           {message && <p role="status" className="text-sm text-slate-700">{message}</p>}
-          <p className="text-[11px] text-slate-500">{getSourceLabel(vehicle.source)} · {relativeUpdateTime(vehicle.lastUpdate)}</p>
+          {vehicle.source === 'gtfs' ? <p role="status" className={notice}>{t("Predviđeni položaj po voznom redu, a ne uživo. Vozilo može kasniti ili ne voziti.")}</p>
+            : <p className="text-[11px] text-slate-500">{getSourceLabel(vehicle.source)} · {relativeUpdateTime(vehicle.lastUpdate)}</p>}
         </div>
       </div>
     </div>

@@ -23,7 +23,7 @@ export default function NextStops({ vehicle, count = 3 }: { vehicle: Vehicle; co
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
-    if (vehicle.source !== 'realtime' || !vehicle.tripId) return;
+    if (vehicle.source === 'demo' || !vehicle.tripId) return;
     const controller = new AbortController();
     let timer = 0;
     setStops(null);
@@ -47,7 +47,7 @@ export default function NextStops({ vehicle, count = 3 }: { vehicle: Vehicle; co
     <section aria-label={t("Sljedeće stanice")} className="rounded-xl bg-slate-50 px-3 py-2">
       <div className="mb-1 flex items-baseline justify-between gap-2">
         <h3 className="text-xs font-bold uppercase tracking-wide text-slate-600">{t("Sljedeće stanice")}</h3>
-        <span className="text-[11px] text-slate-600">{live ? t("uživo") : t("procjena")}</span>
+        <span className="text-[11px] text-slate-600">{live ? t("uživo") : vehicle.source === 'gtfs' ? t("po voznom redu") : t("procjena")}</span>
       </div>
       <ol className="space-y-1">
         {next.map(stop => (

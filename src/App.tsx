@@ -838,7 +838,7 @@ function App() {
     </>);
 
   // Status "unavailable" za Zagreb šalje samo naš server kad ne dobije ZET-ov feed
-  const zetDown = <ZetDownPopup down={networkCityId === 'zagreb' && !maintenance && dataStatus === 'unavailable'} live={dataStatus === 'live'} />;
+  const zetDown = <ZetDownPopup down={networkCityId === 'zagreb' && !maintenance && dataStatus === 'unavailable'} live={dataStatus === 'live'} predicted={vehicles[0]?.source === 'gtfs'} />;
 
   if (native) {
     const statusDot = dataStatus === 'live' ? 'bg-emerald-500' : dataStatus === 'demo' ? 'bg-amber-400' : 'bg-rose-500';

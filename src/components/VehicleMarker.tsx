@@ -49,6 +49,10 @@ function VehicleMarker({ vehicle, fleet, selected = false, onClick }: VehicleMar
     return () => element.classList.remove('vehicle-marker-offroute');
   }, [vehicle.offRoute, icon]);
 
+  useEffect(() => {
+    markerRef.current?.getElement()?.classList.toggle('vehicle-marker-predicted', vehicle.source === 'gtfs');
+  }, [vehicle.source, icon]);
+
   const typeLabel = vehicleTypeLabel(vehicle.type);
 
   return (

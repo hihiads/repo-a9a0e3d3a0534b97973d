@@ -38,6 +38,7 @@ import { readVehicleNotices, recordVehicleReport, validateVehicleReport } from '
 import User from './models/User.js';
 import { auditDashboard, cleanText, dashboardCollection, feedbackCollection, listBulletins, listRareVehicles, markRareVehicles, readDashboardSettings, saveDashboardSettings } from './services/dashboard.js';
 import { createSiteClosedGate } from './middleware/siteClosed.js';
+import { createPlannedPositions } from './services/plannedPositions.js';
 import { startOutageWatch } from './services/outageWatch.js';
 import { sendOpsAlert } from './services/email.js';
 import { alertRareVehicleFollowers } from './services/rareVehicleAlerts.js';
@@ -818,7 +819,9 @@ async function fetchRealtimeVehicles() {
   const now = Date.now();
   // ZET feed se mijenja svakih ~10 s; češći dohvat ne donosi ništa novo, a ZET ga povremeno odbije
   if (realtimeCache && now - realtimeCacheTime < 10_000) return realtimeCache;
-  if (realtimeFetchPromise) return realtimeFetchPromise;
+  // Dok ZET ne odgovara, novi pokušaj traje do 10 s: karta ga ne čeka, nego odmah dobiva što imamo
+  const failing = realtimeRetryAfter > 0;
+  if (realtimeFetchPromise) return failing ? lastGoodRealtime() : realtimeFetchPromise;
   if (now < realtimeRetryAfter) return lastGoodRealtime();
 
   realtimeFetchPromise = (async () => {
@@ -831,12 +834,21 @@ async function fetchRealtimeVehicles() {
     }
     realtimeRetryAfter = Date.now() + 10_000;
     return lastGoodRealtime();
-  })();
-  try {
-    return await realtimeFetchPromise;
-  } finally {
-    realtimeFetchPromise = null;
+  })().finally(() => { realtimeFetchPromise = null; });
+  return failing ? lastGoodRealtime() : realtimeFetchPromise;
+}
+
+// Položaji po voznom redu dok nema podataka uživo; računaju se najviše svakih 5 s za sve korisnike
+const planned = { zagreb: { compute: createPlannedPositions() }, praha: { compute: createPlannedPositions() } };
+function plannedVehicles(cityId) {
+  const data = cityData(cityId), state = planned[cityId], now = Date.now();
+  if (!cityLoaded(cityId) || !(data.stopTimesByStop instanceof Map)) return [];
+  if (state.trips !== data.trips || now - state.at >= 5000) {
+    const today = zagrebDateParts(new Date(now));
+    const days = [today, addCalendarDays(today, -1)].map(date => activeServicesFor(data, date));
+    Object.assign(state, { trips: data.trips, at: now, vehicles: state.compute(data, days, today.hour * 3600 + today.minute * 60 + today.second, now) });
   }
+  return state.vehicles;
 }
 
 // Prag: vozilo se u povijesti vodi pod evidencijskim brojem
@@ -1082,6 +1094,8 @@ app.get('/api/vehicles/:cityId', (req, res, next) => {
       status: 'unavailable',
       message: 'GTFS-Realtime feed nije dostupan',
       vehicles: [],
+      // Odvojeno od `vehicles`: starije aplikacije ne smiju ih prikazati kao vozila uživo
+      predicted: plannedVehicles(cityId),
       lastUpdate: Date.now()
     });
   }
@@ -1624,6 +1638,13 @@ app.get('/api/zagreb/run/:run', (req, res) => {
 
 /** Vozilo uživo po id-u, s vožnjama njegove mreže: id-jevi praških vozila počinju s "praha-". */
 async function findLiveVehicle(vehicleId) {
+  if (String(vehicleId).startsWith('plan-')) {
+    for (const cityId of prahaEnabled ? ['zagreb', 'praha'] : ['zagreb']) {
+      const vehicle = plannedVehicles(cityId).find(item => item.id === vehicleId);
+      if (vehicle) return { realtime: { tripUpdatesByStop: new Map(), delayByTrip: new Map() }, data: cityData(cityId), vehicle };
+    }
+    return { realtime: {} };
+  }
   const cityId = String(vehicleId).startsWith('praha-') ? 'praha' : 'zagreb';
   const realtime = await cityRealtime(cityId);
   return { realtime, data: cityData(cityId), vehicle: realtime?.vehicles.find(item => item.id === vehicleId) };
@@ -1686,7 +1707,7 @@ app.get('/api/vehicle/:vehicleId', asyncRoute(async (req, res) => {
   }));
   res.json({
     ...vehicle,
-    progressSource: reportedSequence !== null ? 'live' : currentSequence !== null ? 'estimated' : 'unavailable',
+    progressSource: vehicle.source === 'gtfs' ? 'scheduled' : reportedSequence !== null ? 'live' : currentSequence !== null ? 'estimated' : 'unavailable',
     stops: currentSequence === null ? withStatus : tripEtas(vehicle, withStatus, realtime, data),
     // Zašto vožnja nema stanica: vidljivo u prozoru vozila, bez pristupa logu servera
     ...(stops.length ? {} : { timetableDiagnostic: {

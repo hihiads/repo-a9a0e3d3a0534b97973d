@@ -113,6 +113,8 @@ export interface VehicleResponse {
   lastUpdate: number;
   staleVehiclesDropped?: number;
   vehicles: Vehicle[];
+  /** Položaji po voznom redu; server ih šalje samo dok nema podataka uživo */
+  predicted?: Vehicle[];
   source: string;
 }
 
@@ -141,7 +143,7 @@ export interface StopDeparturesResponse {
 }
 
 export interface VehicleProfile extends Vehicle {
-  progressSource: 'live' | 'estimated' | 'unavailable';
+  progressSource: 'live' | 'estimated' | 'scheduled' | 'unavailable';
   timetableDiagnostic?: { tripId: string | null; tripInTimetable: boolean; indexedTrips: number; timetableLoadedAt: string | null; timetableError: string | null };
   stops: {
     id: string;

@@ -73,7 +73,7 @@ export default function VehicleProfileModal({ vehicle, onClose }: VehicleProfile
         </header>
 
         <div className="min-h-0 overflow-y-auto px-4 py-3 sm:px-5 sm:py-4">
-          <VehicleIdentifiers vehicle={details} showPhotos />
+          {details.source !== 'gtfs' && <VehicleIdentifiers vehicle={details} showPhotos />}
           {details.zetId && <a href={`/feedback?vozilo=${encodeURIComponent(details.zetId)}`} className="mt-3 inline-block text-sm font-semibold underline underline-offset-2">{t("Prijavi kvar s fotografijom")}</a>}
           <h3 className="mt-4 mb-3 text-base font-semibold">{t("Stanice na ovoj vožnji")}</h3>
           {error && <p role="status" className="mb-3 text-sm text-slate-600">
@@ -82,6 +82,7 @@ export default function VehicleProfileModal({ vehicle, onClose }: VehicleProfile
           {!profile && !error && <p role="status" className="text-sm text-slate-600">{t("Učitavanje stanica…")}</p>}
           {profile && profile.stops.length === 0 && <p className="text-sm text-slate-600">{t("Vozni red za ovu vožnju nije dostupan.")}</p>}
           {profile?.timetableDiagnostic && <p className="mt-1 break-all font-mono text-[11px] text-slate-500">{JSON.stringify(profile.timetableDiagnostic)}</p>}
+          {profile?.progressSource === 'scheduled' && <p className="mb-3 text-xs text-slate-600">{t("Predviđeni položaj po voznom redu, a ne uživo. Vozilo može kasniti ili ne voziti.")}</p>}
           {profile?.progressSource === 'estimated' && <p className="mb-3 text-xs text-slate-600">{t("Prolazak kroz stanice procijenjen je prema GPS položaju vozila.")}</p>}
           {profile?.progressSource === 'unavailable' && profile.stops.length > 0 &&
             <p className="mb-3 text-xs text-slate-600">{t("Trenutačno nema pouzdane procjene prolaska kroz stanice.")}</p>}
