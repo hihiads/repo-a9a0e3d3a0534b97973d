@@ -16,6 +16,7 @@ import { alertsAllowed, requestAlertPermission, showAlert } from '../../src/serv
 import InstallAppPrompt from '../../src/components/InstallAppPrompt';
 import TransitLoadingAnimation from '../../src/components/TransitLoadingAnimation';
 import { reportActivity } from '../../src/services/activity';
+import { nearestStation, stationKey } from '../../src/services/trainStations';
 
 // Karta je teška (Leaflet, MapLibre) pa se učitava tek kad je netko otvori
 const TrainMap = lazy(() => import('./TrainMap'));
@@ -59,10 +60,6 @@ function zagrebDate() {
 function displayDate(date: string) {
   const parsed = new Date(`${date}T12:00:00`);
   return Number.isNaN(parsed.getTime()) ? date : new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(parsed);
-}
-
-function normalize(value: string) {
-  return value.toLocaleLowerCase('hr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\bkol\.?(?=\s|$)/g, 'kolodvor').replace(/\s+/g, ' ').trim();
 }
 
 function time(value?: string | number) {
@@ -217,8 +214,8 @@ export default function TransitlyHzpp() {
     setTrackedTrains(next);
   }
 
-  const from = stations.find(station => normalize(station.name) === normalize(fromName)) ?? null;
-  const to = stations.find(station => normalize(station.name) === normalize(toName)) ?? null;
+  const from = stations.find(station => stationKey(station.name) === stationKey(fromName)) ?? null;
+  const to = stations.find(station => stationKey(station.name) === stationKey(toName)) ?? null;
 
   const loadJourneys = useCallback(async (query: JourneySearch, quiet = false) => {
     const currentRequest = ++requestId.current;
@@ -260,9 +257,9 @@ export default function TransitlyHzpp() {
       fetch(`${APP_BASE}/stations.json`).then(response => { if (!response.ok) throw new Error(); return response.json() as Promise<GeoStation[]>; })
     ]).then(([apiData, geoData]) => {
       const geoByName = new Map<string, GeoStation>();
-      for (const point of geoData) if (!geoByName.has(normalize(point.stop_name))) geoByName.set(normalize(point.stop_name), point);
+      for (const point of geoData) if (!geoByName.has(stationKey(point.stop_name))) geoByName.set(stationKey(point.stop_name), point);
       const mapped: Station[] = (apiData.response as ApiStation[]).map(station => {
-        const geo = geoByName.get(normalize(station.name));
+        const geo = geoByName.get(stationKey(station.name));
         return { ...station, lat: geo?.stop_lat, lon: geo?.stop_lon };
       });
       setStations(mapped);
@@ -297,11 +294,7 @@ export default function TransitlyHzpp() {
   function useNearestStation() {
     setLocationBusy(true);
     getDevicePosition(({ coords }) => {
-      const nearest = stations.filter((station): station is Station & { lat: number; lon: number } => Number.isFinite(station.lat) && Number.isFinite(station.lon)).reduce<Station | null>((best, station) => {
-        const distance = (station.lat - coords.latitude) ** 2 + (station.lon - coords.longitude) ** 2;
-        if (!best) return station;
-        return distance < (best.lat - coords.latitude) ** 2 + (best.lon - coords.longitude) ** 2 ? station : best;
-      }, null);
+      const nearest = nearestStation(stations, coords.latitude, coords.longitude);
       if (nearest) { setFromName(nearest.name); setNearby(nearest); }
       else setMessage(t("Nisam pronašao stanicu u blizini."));
       setLocationBusy(false);
@@ -345,7 +338,7 @@ export default function TransitlyHzpp() {
 
   if (loadingStations) return <div className="transit-loader-page"><TransitLoadingAnimation mode="train" label={t("Učitavamo HŽPP stanice…")} /></div>;
 
-  return <main className="app-shell">
+  return <main className={`app-shell${showMap ? ' with-map' : ''}`}>
     <SiteAnnouncement audience="hzpp" />
     <header className="topbar">
       <div className="brand-group"><a className="brand" href="/" aria-label={t("Transitly početna stranica")}><span className="brand-icon"><Icon name="train" size={21} /></span></a><label className="sr-only" htmlFor="hzpp-provider">{t("Odaberi prijevoznika")}</label><select id="hzpp-provider" aria-label={t("Odaberi prijevoznika")} value="hzpp" onChange={event => { if (event.target.value === 'hzpp') return; document.cookie = `transitly-network=${event.target.value}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`; window.location.assign(event.target.value === 'praha' ? '/praha/' : '/'); }}><option value="zet">ZET</option><option value="hzpp">HŽPP</option><option value="praha">PID</option></select>
@@ -377,7 +370,7 @@ export default function TransitlyHzpp() {
         <button type="button" aria-pressed={!showMap} onClick={() => setShowMap(false)}>{t("Planer")}</button>
         <button type="button" aria-pressed={showMap} onClick={() => setShowMap(true)}>{t("Karta uživo")}</button>
       </div>
-      {showMap ? <Suspense fallback={<TransitLoadingAnimation mode="train" label={t("Učitavam kartu…")} compact />}><TrainMap query={trainQuery} minimal={appearance.design === 'minimal'} dark={darkMode} /></Suspense> : <><aside className="side-panel">
+      {showMap ? <Suspense fallback={<TransitLoadingAnimation mode="train" label={t("Učitavam kartu…")} compact />}><TrainMap query={trainQuery} minimal={appearance.design === 'minimal'} dark={darkMode} onDepartures={station => { setFromName(station); setShowMap(false); }} /></Suspense> : <><aside className="side-panel">
         <div className="panel-heading"><div><span className="eyebrow">{t("PLANER PUTOVANJA VLAKOM")}</span><h1>{t("Gdje i kada putuješ?")}</h1></div><div className="round-icon"><Icon name="train" size={19} /></div></div>
         <form onSubmit={submitSearch}>
           <div className="route-form">

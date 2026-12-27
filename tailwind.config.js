@@ -3,6 +3,7 @@ export default {
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
+    "./Transitly Hzpp/src/**/*.tsx",
   ],
   theme: {
     extend: {

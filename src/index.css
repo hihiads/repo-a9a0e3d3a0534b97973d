@@ -79,6 +79,7 @@ input::placeholder, textarea::placeholder { color:#6b7280; opacity:1; }
 
 /* Tamni način: pastelne pozadine postaju tamne, a tekstovi u bojama svjetlije nijanse. Pozadine i tekstovi
    mijenjaju se zajedno, pa tekst nikad ne ostane svijetao na svijetloj ili taman na tamnoj podlozi. */
+html[data-theme='dark'] .divide-slate-200 > * + * { border-color:#344252 !important; }
 html[data-theme='dark'] .bg-slate-100, html[data-theme='dark'] [class~="hover:bg-slate-100"]:hover { background-color:#202c39 !important; }
 html[data-theme='dark'] .bg-slate-200, html[data-theme='dark'] .bg-gray-200, html[data-theme='dark'] [class~="hover:bg-slate-200"]:hover { background-color:#2a3846 !important; }
 html[data-theme='dark'] [class~="hover:bg-slate-50"]:hover, html[data-theme='dark'] [class~="hover:bg-gray-50"]:hover, html[data-theme='dark'] [class~="hover:bg-gray-100"]:hover { background-color:#202c39 !important; }

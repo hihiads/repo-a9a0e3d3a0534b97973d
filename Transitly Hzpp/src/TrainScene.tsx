@@ -10,6 +10,7 @@ import { LEAN_MAP } from '../../src/components/glSetup';
 import { API_ROOT } from '../../src/services/platform';
 import { lightDevice } from '../../src/services/mapPower';
 import { t } from '../../src/services/i18n';
+import type { Spot } from './TrainMap';
 
 /** Zagreb ima vlastite 3D zgrade s krovovima; drugdje ih podižemo iz podloge karte */
 const inZagreb = (lat: number, lon: number) => { const { x, y } = toTile(lat, lon); return x >= 17819 && x < 17862 && y >= 11661 && y < 11707; };
@@ -31,6 +32,7 @@ function railLayers(night: boolean): LayerSpecification[] {
 
 interface TrainSceneProps {
   fleet: Fleet; trains: Train[]; selectedId: string | null; route: [number, number][] | null; riding: boolean; night: boolean;
+  me: [number, number] | null; station: { lat: number; lon: number } | null; spot: Spot | null;
   badge: (train: Train) => { text: string; color: string };
   view: { current: { center: [number, number]; zoom: number } };
   onSelect: (id: string) => void; onStopRide: () => void; onFail: () => void; onSlow: () => void;
@@ -38,7 +40,7 @@ interface TrainSceneProps {
 
 /** 3D karta vlakova. Dan i noć mijenja se izgradnjom nove karte (`key`), uz isti pogled */
 export default function TrainScene(props: TrainSceneProps) {
-  const { fleet, trains, selectedId, route, riding, night, view } = props;
+  const { fleet, trains, selectedId, route, riding, night, view, me, station, spot } = props;
   const latest = useRef(props);
   latest.current = props;
   const container = useRef<HTMLDivElement>(null);
@@ -50,15 +52,22 @@ export default function TrainScene(props: TrainSceneProps) {
     const { route: line } = latest.current;
     (scene.current?.map.getSource('route') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: line ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line.map(([lat, lon]) => [lon, lat]) } }] : [] });
   };
+  const showMarks = () => {
+    const { me, station } = latest.current;
+    const mark = (lat: number, lon: number, own: boolean) => ({ type: 'Feature' as const, properties: { own }, geometry: { type: 'Point' as const, coordinates: [lon, lat] } });
+    (scene.current?.map.getSource('marks') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: [...(station ? [mark(station.lat, station.lon, false)] : []), ...(me ? [mark(me[0], me[1], true)] : [])] });
+  };
+  /** Prostor koji prekriva kartica: dolje na mobitelu, desno na računalu */
+  const cardPadding = (map: GlMap) => { const { clientWidth, clientHeight } = map.getContainer(), narrow = clientWidth < 768; return { top: 0, left: 0, right: narrow ? 0 : 400, bottom: narrow ? clientHeight * 0.45 : 0 }; };
   const focus = () => {
     const at = scene.current, id = latest.current.selectedId, place = id ? fleet.place(id, performance.now()) : null;
     if (!at || !place || latest.current.riding) return;
-    const { clientWidth, clientHeight } = at.map.getContainer(), narrow = clientWidth < 600;
+    const narrow = at.map.getContainer().clientWidth < 768;
     following.current = true;
     // Kamera stane ukoso uz bok vlaka, na onu stranu do koje se treba manje okrenuti
     const along = (place.heading * 180) / Math.PI + 90, now = at.map.getBearing();
     const [turn] = [50, 130, 230, 310].map(side => ((along + side - now + 540) % 360 + 360) % 360 - 180).sort((a, b) => Math.abs(a) - Math.abs(b));
-    at.map.easeTo({ center: at.layer.toLngLat(place.x, place.y), zoom: Math.max(at.map.getZoom(), narrow ? 16.9 : 17.4), pitch: 64, bearing: now + turn, padding: { top: 0, right: 0, left: narrow ? 0 : 340, bottom: narrow ? clientHeight * 0.4 : 0 }, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 });
+    at.map.easeTo({ center: at.layer.toLngLat(place.x, place.y), zoom: Math.max(at.map.getZoom(), narrow ? 16.9 : 17.4), pitch: 64, bearing: now + turn, padding: cardPadding(at.map), duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 });
   };
 
   useEffect(() => {
@@ -95,10 +104,13 @@ export default function TrainScene(props: TrainSceneProps) {
       map.addLayer({ id: 'houses', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 14, paint: {
         'fill-extrusion-color': night ? '#33405e' : '#e4dccd', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0] } }, LABELS_ABOVE);
       map.addLayer(layer, LABELS_ABOVE);
+      map.addSource('marks', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'marks', type: 'circle', source: 'marks', paint: {
+        'circle-radius': ['case', ['get', 'own'], 8, 11], 'circle-color': ['case', ['get', 'own'], '#2563eb', 'rgba(255,255,255,0.6)'], 'circle-stroke-width': ['case', ['get', 'own'], 3, 4], 'circle-stroke-color': ['case', ['get', 'own'], '#fff', '#0b4fae'] } });
       scene.current = { map, layer };
       layer.selectedId = latest.current.selectedId;
       layer.riding = latest.current.riding;
-      place(); showRoute(); focus();
+      place(); showRoute(); showMarks(); focus();
     });
     map.on('moveend', place);
     map.on('click', event => { const train = scene.current && layer.pick(event.point.x, event.point.y); if (train) latest.current.onSelect(train.id); });
@@ -112,6 +124,12 @@ export default function TrainScene(props: TrainSceneProps) {
 
   useEffect(() => { scene.current?.map.triggerRepaint(); }, [trains]);
   useEffect(() => { showRoute(); }, [route]);
+  useEffect(() => { showMarks(); }, [me, station]);
+  useEffect(() => {
+    if (!spot || !scene.current) return;
+    following.current = false;
+    scene.current.map.easeTo({ center: [spot.lon, spot.lat], zoom: spot.zoom, padding: spot.card ? cardPadding(scene.current.map) : { top: 0, right: 0, bottom: 0, left: 0 }, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 });
+  }, [spot]);
   useEffect(() => {
     if (!scene.current) return;
     scene.current.layer.selectedId = selectedId;

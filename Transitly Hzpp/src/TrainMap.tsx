@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
-import { MapContainer, Marker, Polyline, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
+import { LocateFixed, MapPin } from 'lucide-react';
+import { CircleMarker, MapContainer, Marker, Polyline, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import BaseLayer from '../../src/components/BaseLayer';
 import MapFallback from '../../src/components/city3d/MapFallback';
@@ -10,8 +11,10 @@ import { trainSpec, type Train as Model } from '../../src/components/city3d/trai
 import { loadBaseTiles } from '../../src/services/baseTiles';
 import { devicePrefers3d } from '../../src/services/mapPower';
 import { API_ORIGIN } from '../../src/services/platform';
+import { getDevicePosition } from '../../src/services/deviceLocation';
+import { nearestStation } from '../../src/services/trainStations';
 import { t } from '../../src/services/i18n';
-import TrainCard, { clock, delayLabel, trainName, type Train } from './TrainCard';
+import TrainCard, { Source, StationCard, clock, delayLabel, trainName, type Train } from './TrainCard';
 
 const TrainScene = lazy(async () => { const [module] = await Promise.all([import('./TrainScene'), loadBaseTiles()]); return module; });
 
@@ -83,21 +86,40 @@ function FarView({ onChange }: { onChange: (far: boolean) => void }) {
   return null;
 }
 
-/** Odabrani vlak dovodi u kadar; na mobitelu malo više, jer kartica prekriva donji dio karte */
+/** Točku dovodi u kadar; na mobitelu malo više kad kartica prekriva donji dio karte */
+function show(map: L.Map, lat: number, lon: number, zoom: number, card: boolean) {
+  const size = map.getSize();
+  map.setView(map.unproject(map.project([lat, lon], zoom).add([0, card && size.x < 768 ? size.y * 0.22 : 0]), zoom), zoom);
+}
+
 function FocusTrain({ train }: { train?: Train }) {
   const map = useMap();
   useEffect(() => {
     if (!train) return;
-    const zoom = Math.max(map.getZoom(), 10), size = map.getSize();
-    const center = map.project([train.lat, train.lon], zoom).add([0, size.x < 600 ? size.y * 0.22 : 0]);
-    map.setView(map.unproject(center, zoom), zoom);
+    show(map, train.lat, train.lon, Math.max(map.getZoom(), 10), true);
     // Samo pri odabiru: kasnije korisnik slobodno pomiče kartu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, train?.id]);
   return null;
 }
 
-export default function TrainMap({ query, minimal, dark }: { query: string; minimal: boolean; dark: boolean }) {
+/** Moja lokacija ili najbliža stanica: karta ode onamo kad se točka promijeni */
+export type Spot = { lat: number; lon: number; zoom: number; card: boolean };
+function GoTo({ spot }: { spot: Spot | null }) {
+  const map = useMap();
+  useEffect(() => { if (spot) show(map, spot.lat, spot.lon, spot.zoom, spot.card); }, [map, spot]);
+  return null;
+}
+
+type Station = { name: string; lat: number; lon: number; meters: number };
+async function findStation(lat: number, lon: number): Promise<Station | null> {
+  const response = await fetch(`${import.meta.env.BASE_URL}stations.json`);
+  if (!response.ok) throw new Error(String(response.status));
+  const stations: { stop_name: string; stop_lat: number; stop_lon: number }[] = await response.json();
+  return nearestStation(stations.map(station => ({ name: station.stop_name, lat: station.stop_lat, lon: station.stop_lon })), lat, lon);
+}
+
+export default function TrainMap({ query, minimal, dark, onDepartures }: { query: string; minimal: boolean; dark: boolean; onDepartures: (station: string) => void }) {
   const [data, setData] = useState<{ updatedAt: number; trains: Train[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -106,6 +128,11 @@ export default function TrainMap({ query, minimal, dark }: { query: string; mini
   const [show3d, setShow3d] = useState(() => { try { const chosen = localStorage.getItem('transit-map-3d'); return chosen ? chosen === '1' : devicePrefers3d(); } catch { return false; } });
   const [failed3d, setFailed3d] = useState(false);
   const [now, setNow] = useState(() => new Date());
+  const [me, setMe] = useState<[number, number] | null>(null);
+  const [station, setStation] = useState<Station | null>(null);
+  const [spot, setSpot] = useState<Spot | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [notice, setNotice] = useState('');
   const view = useRef<{ center: [number, number]; zoom: number }>({ center: [45.1, 16.4], zoom: window.innerWidth < 700 ? 6 : 7 });
   const fleet = useMemo(() => new Fleet({ motionMs: POLL_MS, snapMeters: 4000, jitterMeters: 800, spec: trainSpec }), []);
 
@@ -140,32 +167,53 @@ export default function TrainMap({ query, minimal, dark }: { query: string; mini
   const selected = trains.find(train => train.id === selectedId);
   const night = dark || sunPosition(now, 45.8, 16).altitude < -0.06;
   const choose3d = (next: boolean) => {
-    setShow3d(next); setFailed3d(false); setRiding(false);
+    setShow3d(next); setFailed3d(false); setRiding(false); setSpot(null);
     try { localStorage.setItem('transit-map-3d', next ? '1' : '0'); } catch { /* vrijedi za ovaj posjet */ }
   };
-  const leave3d = () => { setShow3d(false); setRiding(false); setFailed3d(true); };
-  const select = (id: string | null) => { setSelectedId(id); setRiding(false); };
+  const leave3d = () => { setShow3d(false); setRiding(false); setFailed3d(true); setSpot(null); };
+  const select = (id: string | null) => { setSelectedId(id); setRiding(false); setStation(null); setNotice(''); };
+  const locate = (nearest: boolean) => {
+    setNotice(''); setLocating(true);
+    getDevicePosition(async ({ coords: { latitude: lat, longitude: lon } }) => {
+      try {
+        const found = nearest ? await findStation(lat, lon) : null;
+        select(null); setMe([lat, lon]); setStation(found);
+        setSpot(found ? { lat: found.lat, lon: found.lon, zoom: 14, card: true } : { lat, lon, zoom: 13, card: false });
+      } catch { setNotice(t("Stanice trenutačno nisu dostupne.")); }
+      setLocating(false);
+    }, error => {
+      setLocating(false);
+      setNotice(error.code === error.PERMISSION_DENIED ? t("Lokacija nije dopuštena. Možete je uključiti u postavkama uređaja.") : t("Lokacija trenutačno nije dostupna. Pokušajte ponovno."));
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+  };
 
   return <section className={`train-map${far ? ' far' : ''}`} aria-label={t("Karta vlakova uživo")}>
     {show3d ? <MapFallback onFail={leave3d}><Suspense fallback={<div className="train-map-canvas" />}>
       <TrainScene key={String(night)} fleet={fleet} trains={models} selectedId={selected ? selectedId : null} route={selected?.path ? paths.get(selected.path) ?? null : null} riding={riding} night={night}
-        badge={badge} view={view} onSelect={select} onStopRide={() => setRiding(false)} onFail={leave3d} onSlow={leave3d} />
+        me={me} station={station} spot={spot} badge={badge} view={view} onSelect={select} onStopRide={() => setRiding(false)} onFail={leave3d} onSlow={leave3d} />
     </Suspense></MapFallback> : <MapContainer center={view.current.center} zoom={Math.min(14, Math.round(view.current.zoom) + 1)} minZoom={6} zoomControl={false} className="train-map-canvas">
       <ZoomControl zoomInTitle={t("Povećaj kartu")} zoomOutTitle={t("Smanji kartu")} />
       <FarView onChange={setFar} />
       <BaseLayer minimal={minimal} />
       <FocusTrain train={selected} />
+      <GoTo spot={spot} />
+      {me && <CircleMarker center={me} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }} interactive={false} />}
+      {station && <CircleMarker center={[station.lat, station.lon]} radius={11} pathOptions={{ color: '#0b4fae', weight: 4, fillColor: '#fff', fillOpacity: 0.6 }} interactive={false} />}
       {selected?.path && paths.has(selected.path) && <Polyline positions={paths.get(selected.path)!} pathOptions={{ color: '#0b4fae', weight: 4, opacity: 0.5 }} interactive={false} />}
       {trains.map(train => <TrainMarker key={train.id} train={train} fleet={fleet} selected={train.id === selectedId} onSelect={select} />)}
     </MapContainer>}
-    <button type="button" className="train-map-3d" aria-pressed={show3d} aria-label={t("3D karta")} title={t("3D karta")} onClick={() => choose3d(!show3d)}>{show3d ? '2D' : '3D'}</button>
     <p className="train-map-status" role="status">{failed3d ? t("3D karta se na ovom uređaju ne može prikazati. Vraćena je obična karta.") : failed ? t("Položaji vlakova trenutačno nisu dostupni.")
       : !data ? t("Učitavam vlakove…")
-      : trains.length ? t("Vlakova na karti: {0} · {1}", trains.length, clock.format(data.updatedAt))
+      : trains.length ? <>{t("Vlakova na karti: {0} · {1}", trains.length, clock.format(data.updatedAt))} · <a href="https://hzpp.top" target="_blank" rel="noopener">hzpp.top</a></>
       : t("Trenutačno nema vlakova na karti.")}</p>
-    {selected && <TrainCard key={selected.id} train={selected} onClose={() => select(null)}>
-      {show3d && <button type="button" className="train-ride" aria-pressed={riding} onClick={() => setRiding(value => !value)}>{riding ? t("Zaustavi vožnju") : t("Vozi se s njim")}</button>}
-    </TrainCard>}
-    <p className="train-map-source">{t("Izvor položaja:") + " "}<a href="https://hzpp.top" target="_blank" rel="noopener">HŽPP Live (hzpp.top)</a>. {t("Položaj je procjena iz voznog reda i prijavljenog kašnjenja, ne GPS.")}</p>
+    <div className="transit-web-locate">
+      <button type="button" aria-pressed={show3d} onClick={() => choose3d(!show3d)} aria-label={t("3D karta")} title={t("3D karta")} className="font-extrabold">{show3d ? '2D' : '3D'}</button>
+      <button type="button" onClick={() => locate(false)} disabled={locating} aria-label={t("Moja lokacija")} title={t("Moja lokacija")}><LocateFixed size={21} aria-hidden="true" /></button>
+      <button type="button" onClick={() => locate(true)} disabled={locating} aria-label={t("Moja najbliža stanica")} title={t("Moja najbliža stanica")}><MapPin size={21} aria-hidden="true" /></button>
+    </div>
+    <p className="train-map-source"><Source>{" · " + t("procjena, ne GPS")}</Source></p>
+    {notice && <p role="status" className="absolute bottom-20 left-3 right-16 z-[999] rounded-xl bg-white p-3 text-sm text-slate-700 shadow-lg">{notice}</p>}
+    {selected ? <TrainCard key={selected.id} train={selected} onClose={() => select(null)} riding={riding} onRide={show3d ? () => setRiding(value => !value) : undefined} />
+      : station && <StationCard station={station} trains={all ?? []} onSelect={select} onDepartures={() => onDepartures(station.name)} onClose={() => setStation(null)} />}
   </section>;
 }

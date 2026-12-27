@@ -47,6 +47,7 @@ import { createOffRouteTracker } from './services/offRoute.js';
 import { nightRouteIds } from './services/nightLines.js';
 import { bikeStations } from './services/bikeShare.js';
 import { createTrainDetails } from './services/trainDetails.js';
+import { createTrainImages } from './services/trainImages.js';
 import { createTrainFeed, createTrainPaths } from './services/trains.js';
 import { runSchedule, scheduledTripsNow, tripBounds } from './services/runSchedule.js';
 import { buildSeoIndex, byLine, renderEnglishLanding, renderLineIndex, renderLinePage, renderSitemap, renderStopIndex, renderStopPage, routeType, slugify } from './services/seoPages.js';
@@ -1157,6 +1158,13 @@ const trainDetailRoute = (find, load) => asyncRoute(async (req, res) => {
 });
 app.get('/api/trains/details/:id', vehiclesLimiter, trainDetailRoute((trains, id) => trains.find(train => train.id === id), trainDetails.train));
 app.get('/api/trains/vehicles/:id', vehiclesLimiter, trainDetailRoute((trains, id) => trains.flatMap(train => train.vehicles).find(vehicle => vehicle.number && vehicle.number === id), trainDetails.vehicle));
+const trainImage = createTrainImages(join(homedir(), 'transitly-cache', 'train-images'));
+app.get('/api/trains/images/:id', asyncRoute(async (req, res) => {
+  const shown = (await liveTrains())?.trains.some(train => train.vehicles.some(vehicle => vehicle.look === req.params.id));
+  const file = shown && await trainImage(req.params.id);
+  if (!file) return res.status(404).json({ error: 'Slika nije dostupna.' });
+  res.sendFile(file, { immutable: true, maxAge: '30d' });
+}));
 app.get('/api/trains/paths/:id', (req, res) => {
   if (!trainPaths.has(req.params.id)) return res.status(404).json({ error: 'Putanja nije dostupna.' });
   res.sendFile(trainPaths.file(req.params.id), { immutable: true, maxAge: '30d' });

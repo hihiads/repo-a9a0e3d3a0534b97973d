@@ -1086,7 +1086,6 @@
   "Vlakova na karti: {0} · {1}": "Trains on the map: {0} · {1}",
   "Trenutačno nema vlakova na karti.": "No trains on the map right now.",
   "Stoji": "Stopped",
-  "Izvor položaja:": "Position source:",
   "Položaj je procjena iz voznog reda i prijavljenog kašnjenja, ne GPS.": "Positions are estimated from the timetable and reported delay, not GPS.",
   "Planer": "Planner",
   "Karta uživo": "Live map",
@@ -1201,5 +1200,13 @@
   "Kašnjenje provjereno": "Delay checked",
   "Sastav zabilježen": "Formation recorded",
   "Bez podatka o kašnjenju od": "No delay data since",
-  "Vozni red i duljina dionice ne slažu se, pa je brzina manje pouzdana.": "The timetable and the section length do not match, so the speed is less reliable."
+  "Vozni red i duljina dionice ne slažu se, pa je brzina manje pouzdana.": "The timetable and the section length do not match, so the speed is less reliable.",
+  "Podaci:": "Data:",
+  "Sastav vlaka: {0}": "Train formation: {0}",
+  "Na dijelu trase vozi zamjenski autobus. Detalji su u punom profilu.": "A replacement bus runs on part of the route. See the full profile for details.",
+  "Na trasi su radovi. Detalji su u punom profilu.": "There are works on the route. See the full profile for details.",
+  "procjena u {0}": "estimated at {0}",
+  "Vlakovi koji već voze prema ovoj stanici": "Trains already on their way to this station",
+  "Prema ovoj stanici trenutačno ne vozi nijedan vlak s karte.": "No train on the map is currently heading to this station.",
+  "procjena, ne GPS": "estimate, not GPS"
 }

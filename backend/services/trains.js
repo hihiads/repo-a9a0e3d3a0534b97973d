@@ -81,14 +81,16 @@ export function compactTrains(payload) {
   });
 }
 
-export async function read(path) {
-  const response = await fetchFeed(`${ORIGIN}${path}`, { allowedOrigin: ORIGIN, timeout: 10_000, maxBytes: 8 * 1024 * 1024 });
+async function request(path, maxBytes) {
+  const response = await fetchFeed(`${ORIGIN}${path}`, { allowedOrigin: ORIGIN, timeout: 10_000, maxBytes });
   if (!response.ok) {
     response.body?.destroy();
     throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
   }
-  return response.json();
+  return response;
 }
+export const read = async path => (await request(path, 8 * 1024 * 1024)).json();
+export const readBytes = async path => Buffer.from(await (await request(path, 512 * 1024)).arrayBuffer());
 
 /**
  * Jedan zahtjev prema izvoru za sve korisnike, najviše svakih 27 s i samo dok netko gleda kartu.
