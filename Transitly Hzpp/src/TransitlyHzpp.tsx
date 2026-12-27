@@ -377,7 +377,7 @@ export default function TransitlyHzpp() {
         <button type="button" aria-pressed={!showMap} onClick={() => setShowMap(false)}>{t("Planer")}</button>
         <button type="button" aria-pressed={showMap} onClick={() => setShowMap(true)}>{t("Karta uživo")}</button>
       </div>
-      {showMap ? <Suspense fallback={<TransitLoadingAnimation mode="train" label={t("Učitavam kartu…")} compact />}><TrainMap query={trainQuery} minimal={appearance.design === 'minimal'} /></Suspense> : <><aside className="side-panel">
+      {showMap ? <Suspense fallback={<TransitLoadingAnimation mode="train" label={t("Učitavam kartu…")} compact />}><TrainMap query={trainQuery} minimal={appearance.design === 'minimal'} dark={darkMode} /></Suspense> : <><aside className="side-panel">
         <div className="panel-heading"><div><span className="eyebrow">{t("PLANER PUTOVANJA VLAKOM")}</span><h1>{t("Gdje i kada putuješ?")}</h1></div><div className="round-icon"><Icon name="train" size={19} /></div></div>
         <form onSubmit={submitSearch}>
           <div className="route-form">

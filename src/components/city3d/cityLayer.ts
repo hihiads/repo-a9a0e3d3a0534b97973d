@@ -5,6 +5,7 @@ import { crowd, PERSON_FLOATS, personMesh } from './people';
 import { BADGE_FRAGMENT, BADGE_VERTEX, BUILDING_FRAGMENT, BUILDING_VERTEX, PERSON_FRAGMENT, PERSON_VERTEX, TREE_FRAGMENT, TREE_VERTEX, VEHICLE_FRAGMENT, VEHICLE_VERTEX } from './shaders';
 import { sunPosition } from './sun';
 import { TILE_METERS, TILE_ZOOM, toTile, type Mesh } from './tile';
+import type { TrainPainter } from './trainModels';
 
 const COLUMNS = 10, ROWS = 20, CELL_WIDTH = 96, CELL_HEIGHT = 48;
 const MAX_SECTIONS = 2500, SECTION_FLOATS = 8;
@@ -23,6 +24,8 @@ export interface CityOptions {
   light: boolean;
   animate: boolean;
   onLost: () => void;
+  /** Karta vlakova: vlastito gibanje, modeli i oznake umjesto tramvaja i buseva */
+  trains?: { fleet: Fleet; painter: TrainPainter; badge: (vehicle: Vehicle) => { text: string; color: string } };
 }
 
 /** a * b, stupčasto kao u WebGL-u; u dvostrukoj preciznosti jer su koordinate karte mnogo sitnije od metra */
@@ -33,6 +36,11 @@ export function multiply(a: ArrayLike<number>, b: ArrayLike<number>, out: Float6
     out[column * 4 + row] = sum;
   }
   return out;
+}
+
+function toSegment(x: number, y: number, a: Point, b: Point) {
+  const dx = b.x - a.x, dy = b.y - a.y, f = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(a.x + dx * f - x, a.y + dy * f - y);
 }
 
 const shift = (x: number, y: number, scale: number) => [scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, scale, 0, x, y, 0, 1];
@@ -73,7 +81,7 @@ export class CityLayer implements CustomLayerInterface {
   readonly id = 'city';
   readonly type = 'custom' as const;
   readonly renderingMode = '3d' as const;
-  readonly fleet = new Fleet();
+  readonly fleet: Fleet;
   night = false;
   selectedId: string | null = null;
   riding = false;
@@ -119,7 +127,7 @@ export class CityLayer implements CustomLayerInterface {
   private ride = [0, 0, 0, 0];
   private sun = { x: 0, y: 0.6, z: 0.8 };
 
-  constructor(private options: CityOptions) {}
+  constructor(private options: CityOptions) { this.fleet = options.trains?.fleet ?? new Fleet(); }
 
   onAdd(map: GlMap, context: WebGL2RenderingContext | WebGLRenderingContext) {
     this.map = map;
@@ -164,6 +172,8 @@ export class CityLayer implements CustomLayerInterface {
     this.badgeBuffer = buffer(this.badges.byteLength); attribute(1, 4, 6, 0, true); attribute(2, 2, 6, 4, true);
     gl.bindVertexArray(null);
 
+    this.options.trains?.painter.attach(gl, (vertex, fragment) => this.link(vertex, fragment));
+
     const canvas = document.createElement('canvas');
     canvas.width = COLUMNS * CELL_WIDTH; canvas.height = ROWS * CELL_HEIGHT;
     this.atlasContext = canvas.getContext('2d')!;
@@ -179,6 +189,7 @@ export class CityLayer implements CustomLayerInterface {
     this.stopWorker();
     this.map.getCanvas().removeEventListener('webglcontextlost', this.options.onLost);
     this.release();
+    this.options.trains?.painter.detach();
     for (const buffer of this.buffers) gl.deleteBuffer(buffer);
     this.buffers = [];
     gl.deleteVertexArray(this.vehicleVao); gl.deleteVertexArray(this.badgeVao); gl.deleteVertexArray(this.personVao); gl.deleteTexture(this.atlas);
@@ -320,19 +331,20 @@ export class CityLayer implements CustomLayerInterface {
   }
 
   private cell(vehicle: Vehicle) {
-    const key = `${vehicle.type}|${vehicle.line}`;
+    const badge = this.options.trains?.badge(vehicle) ?? { text: vehicle.line.slice(0, 5), color: vehicle.type === 'tram' ? '#0b4fae' : vehicle.type === 'bus' ? '#0f172a' : '#64748b' };
+    const key = `${badge.color}|${badge.text}`;
     let index = this.atlasCells.get(key);
     if (index === undefined) {
       if (this.atlasCells.size >= COLUMNS * ROWS) this.atlasCells.clear(); // pun: oznake se crtaju ispočetka
       index = this.atlasCells.size;
       this.atlasCells.set(key, index);
       const g = this.atlasContext, x = (index % COLUMNS) * CELL_WIDTH, y = Math.floor(index / COLUMNS) * CELL_HEIGHT;
-      const text = vehicle.line.slice(0, 5), size = text.length > 4 ? 24 : 30;
+      const { text } = badge, size = text.length > 6 ? 18 : text.length > 4 ? 24 : 30;
       g.clearRect(x, y, CELL_WIDTH, CELL_HEIGHT);
       g.font = `800 ${size}px system-ui, sans-serif`;
       const wide = Math.min(CELL_WIDTH - 6, Math.max(44, g.measureText(text).width + 22)), left = x + (CELL_WIDTH - wide) / 2;
       g.beginPath(); g.roundRect(left, y + 4, wide, CELL_HEIGHT - 8, 13);
-      g.fillStyle = vehicle.type === 'tram' ? '#0b4fae' : vehicle.type === 'bus' ? '#0f172a' : '#64748b';
+      g.fillStyle = badge.color;
       g.fill(); g.lineWidth = 3; g.strokeStyle = '#ffffff'; g.stroke();
       g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(text, x + CELL_WIDTH / 2, y + CELL_HEIGHT / 2 + 1);
@@ -371,6 +383,7 @@ export class CityLayer implements CustomLayerInterface {
     const canvas = map.getCanvas(), reach = canvas.clientHeight * 1.5;
     const fog = this.night ? [0.114, 0.153, 0.251] : [0.89, 0.93, 0.96];
 
+    const { trains } = this.options, roof = trains ? 5.4 : 3.7;
     let used = 0;
     let badges = 0;
     for (const id of this.fleet.ids()) {
@@ -380,9 +393,10 @@ export class CityLayer implements CustomLayerInterface {
       if (!spot || spot.x < -200 || spot.y < -200 || spot.x > canvas.clientWidth + 200 || spot.y > canvas.clientHeight + 200) continue;
       used = this.fleet.write(id, now, scale, this.sections, used);
       const cell = this.cell(place.vehicle), size = (id === this.selectedId ? 1.3 : 1) * Math.min(1, Math.max(0.62, (map.getZoom() - 8) / 6));
-      this.badges.set([place.x, place.y, 3.7 * scale, size, cell % COLUMNS, Math.floor(cell / COLUMNS)], badges++ * 6);
+      this.badges.set([place.x, place.y, roof * scale, size, cell % COLUMNS, Math.floor(cell / COLUMNS)], badges++ * 6);
     }
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.sectionBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.sections, 0, used);
+    if (trains) trains.painter.prepare(this.sections, used);
+    else { gl.bindBuffer(gl.ARRAY_BUFFER, this.sectionBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.sections, 0, used); }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.badgeBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.badges, 0, badges * 6);
     if (this.atlasDirty) {
       this.atlasDirty = false;
@@ -439,6 +453,7 @@ export class CityLayer implements CustomLayerInterface {
     };
     const drawVehicles = (shadow: boolean) => {
       if (!used) return;
+      if (trains) return trains.painter.draw(this.flatMatrix(), at => this.scene(at, shadow, cast, fog, reach));
       const { program, at } = this.vehicle;
       gl.useProgram(program);
       this.scene(at, shadow, cast, fog, reach);
@@ -504,18 +519,22 @@ export class CityLayer implements CustomLayerInterface {
     gl.uniform4f(at.u_ride, this.ride[0], this.ride[1], this.ride[2], this.ride[3]);
     gl.uniform1f(at.u_night, this.night ? 1 : 0);
     gl.uniform3f(at.u_fog, fog[0], fog[1], fog[2]);
-    gl.uniform2f(at.u_range, reach * 1.1, reach * 3.2);
+    // Vlak je dug i po 150 m, pa magla na karti vlakova počinje dalje
+    const far = this.options.trains ? 1.8 : 1.1;
+    gl.uniform2f(at.u_range, reach * far, reach * (far + 2.1));
   }
 
-  /** Vozilo pod prstom: najbliža oznaka ili karoserija do 30 px */
+  /** Vozilo pod prstom: najbliža oznaka ili bilo koji dio karoserije do 30 px */
   pick(x: number, y: number) {
     const now = performance.now(), scale = this.vehicleScale();
+    const top = this.options.trains ? 5.4 : 3.7;
     let best: Vehicle | null = null, least = 30;
     for (const id of this.fleet.ids()) {
       const place = this.fleet.place(id, now, scale);
       if (!place) continue;
-      const roof = this.project(place.x, place.y, 3.7 * scale), body = this.project(place.x, place.y, 1.5 * scale);
-      const distance = Math.min(roof ? Math.hypot(roof.x - x, roof.y - 15 - y) : Infinity, body ? Math.hypot(body.x - x, body.y - y) : Infinity);
+      const roof = this.project(place.x, place.y, top * scale), dx = Math.cos(place.heading) * place.length / 2, dy = Math.sin(place.heading) * place.length / 2;
+      const front = this.project(place.x + dx, place.y + dy, 1.5 * scale), rear = this.project(place.x - dx, place.y - dy, 1.5 * scale);
+      const distance = Math.min(roof ? Math.hypot(roof.x - x, roof.y - 15 - y) : Infinity, front && rear ? toSegment(x, y, front, rear) : Infinity);
       if (distance < least) { least = distance; best = place.vehicle; }
     }
     return best;

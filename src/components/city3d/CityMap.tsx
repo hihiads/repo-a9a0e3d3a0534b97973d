@@ -9,13 +9,13 @@ import { baseStyle, FONT_BOLD, LABELS_ABOVE } from '../baseStyle';
 import { LEAN_MAP } from '../glSetup';
 import type { MapViewProps } from '../MapView';
 import { CityLayer } from './cityLayer';
+import { runCity } from './runCity';
 
 type Feature = { type: 'Feature'; geometry: { type: 'Point'; coordinates: number[] } | { type: 'LineString'; coordinates: number[][] }; properties: Record<string, string | number | boolean> };
 const collection = (features: Feature[]) => ({ type: 'FeatureCollection' as const, features });
 const point = (lat: number, lon: number, properties: Feature['properties'] = {}): Feature => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties });
 
 const SOURCES = ['route', 'stops', 'bikes', 'marks'] as const;
-const FRAME_MS = 1000 / 30;
 
 /** Vlastiti slojevi: trasa i stajališta na tlu (zgrade ih zaklanjaju), oznake iznad svega */
 function addOverlays(map: GlMap, layer: CityLayer, night: boolean) {
@@ -101,41 +101,8 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
     map.on('mousemove', event => { map.getCanvas().style.cursor = layer.pick(event.point.x, event.point.y) ? 'pointer' : ''; });
     map.on('moveend', () => { if (position) { const { lat, lng } = map.getCenter(); position.current = { center: [lat, lng], zoom: map.getZoom() + 1 }; } });
 
-    // Jedna petlja za vozila: 30 slika u sekundi je dovoljno, a u vožnji s vozilom crta se svaka
-    let frame = 0, drawn = 0, wasMoving = false, last = 0, frames = 0, pace = 16;
-    const loop = (now: number) => {
-      frame = requestAnimationFrame(loop);
-      // Prosječno trajanje slike; ispod ~22 slike u sekundi crtamo jednostavnije (pauza kartice i učitavanje se ne broje)
-      const took = now - last;
-      last = now;
-      if (took < 400 && map.loaded()) { pace += (took - pace) * 0.05; frames++; }
-      if (frames > 60 && pace > 45 && layer.quality > 0) {
-        layer.quality--;
-        frames = 0; pace = 16;
-        if (!layer.quality) map.setPixelRatio(1);
-      } else if (frames > 60 && pace > 80 && latest.current.automatic) return latest.current.onFail(); // ni najjednostavnije nije glatko
-      const id = latest.current.selectedVehicleId;
-      const place = ride.current && id ? layer.fleet.place(id, now) : null;
-      if (place) {
-        const target = (place.heading * 180) / Math.PI + 90, turn = ((target - map.getBearing() + 540) % 360) - 180;
-        const at = layer.toLngLat(place.x + Math.cos(place.heading) * 16, place.y + Math.sin(place.heading) * 16), from = map.getCenter();
-        const near = Math.abs(from.lng - at[0]) + Math.abs(from.lat - at[1]) < 0.004 && !reduced ? 0.12 : 1;
-        map.jumpTo({ center: [from.lng + (at[0] - from.lng) * near, from.lat + (at[1] - from.lat) * near], bearing: map.getBearing() + turn * (reduced ? 1 : 0.06), zoom: map.getZoom() + (18.1 - map.getZoom()) * near, pitch: map.getPitch() + (70 - map.getPitch()) * near });
-        return;
-      }
-      if (now - drawn < FRAME_MS) return;
-      const moving = layer.fleet.moving(now);
-      if (moving || wasMoving) { drawn = now; map.triggerRepaint(); }
-      wasMoving = moving;
-    };
-    frame = requestAnimationFrame(loop);
-    let hidden = 0;
-    const visibility = () => {
-      window.clearTimeout(hidden);
-      if (document.hidden) hidden = window.setTimeout(() => layer.release(), 20_000); else map.triggerRepaint();
-    };
-    document.addEventListener('visibilitychange', visibility);
-    return () => { cancelAnimationFrame(frame); cancel(); window.clearTimeout(hidden); document.removeEventListener('visibilitychange', visibility); map.remove(); };
+    const stop = runCity(map, layer, { reduced, zoom: 18.1, riding: () => ride.current ? latest.current.selectedVehicleId ?? null : null, onSlow: () => { if (latest.current.automatic) latest.current.onFail(); } });
+    return () => { stop(); cancel(); map.remove(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- karta se gradi jednom; podaci stižu kroz efekte ispod
   }, []);
 

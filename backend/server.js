@@ -12,7 +12,7 @@ import GtfsRealtimeBindings from 'gtfs-realtime-bindings';
 import { createReadStream, existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { archiveName, fetchFeed, extractFeed } from './services/gtfsArchive.js';
 import { readFeedBackup, saveFeedBackup } from './services/feedBackup.js';
 import { estimateNextStop, vehicleHasPassedStop } from './services/vehiclePosition.js';
@@ -46,7 +46,7 @@ import { createPlusRecorder, validDay, validZetId } from './services/plusData.js
 import { createOffRouteTracker } from './services/offRoute.js';
 import { nightRouteIds } from './services/nightLines.js';
 import { bikeStations } from './services/bikeShare.js';
-import { createTrainFeed } from './services/trains.js';
+import { createTrainFeed, createTrainPaths } from './services/trains.js';
 import { runSchedule, scheduledTripsNow, tripBounds } from './services/runSchedule.js';
 import { buildSeoIndex, byLine, renderEnglishLanding, renderLineIndex, renderLinePage, renderSitemap, renderStopIndex, renderStopPage, routeType, slugify } from './services/seoPages.js';
 import { plusFree } from './services/designPayments.js';
@@ -1136,13 +1136,20 @@ app.get('/api/bikes/zagreb', asyncRoute(async (req, res) => {
 }));
 
 const liveTrains = createTrainFeed();
+const trainPaths = createTrainPaths(join(homedir(), 'transitly-cache', 'train-paths')); // izvan aplikacije: objava nove verzije briše njezinu mapu
 app.get('/api/trains', vehiclesLimiter, asyncRoute(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   if ((await readDashboardSettings()).hideLiveVehicles) return res.status(503).json({ error: 'Prikaz vozila uživo trenutačno je isključen.' });
   const payload = await liveTrains();
   if (!payload) return res.status(503).json({ error: 'Položaji vlakova trenutačno nisu dostupni.' });
-  res.json(payload);
+  void trainPaths.want(payload.trains);
+  // `path` šaljemo tek kad je putanja spremna, da je karta ne traži uzalud
+  res.json({ ...payload, trains: payload.trains.map(train => ({ ...train, path: trainPaths.has(train.path) ? train.path : null })) });
 }));
+app.get('/api/trains/paths/:id', (req, res) => {
+  if (!trainPaths.has(req.params.id)) return res.status(404).json({ error: 'Putanja nije dostupna.' });
+  res.sendFile(trainPaths.file(req.params.id), { immutable: true, maxAge: '30d' });
+});
 
 // Javni popis rijetkih vozila (za kolekciju): samo ZET ID, vrsta i model
 app.get('/api/rare-vehicles', asyncRoute(async (req, res) => {

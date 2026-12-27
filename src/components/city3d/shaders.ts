@@ -1,6 +1,6 @@
 // Boje i normale računaju se u shaderu (bez tekstura), pa pločica zgrada nosi samo vrhove i trokute.
 
-const COMMON = `
+export const COMMON = `
 precision highp float;
 uniform vec3 u_sun;      // smjer prema suncu (istok, jug, gore)
 uniform float u_night;   // 0 dan, 1 noć
