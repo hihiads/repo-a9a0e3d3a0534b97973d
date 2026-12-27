@@ -24,11 +24,11 @@ test('all viewers share one request, failures back off and old positions expire'
   const feed = createTrainFeed(async () => { calls++; if (broken) throw new Error('test'); return { data: [run] }; });
   await Promise.all([feed(0), feed(0), feed(5_000)]);
   assert.equal(calls, 1);
-  await feed(15_000);
+  await feed(30_000);
   assert.equal(calls, 2);
   broken = true;
-  assert.equal((await feed(30_000)).updatedAt, 15_000);
-  await feed(60_000);
+  assert.equal((await feed(60_000)).updatedAt, 30_000);
+  await feed(90_000);
   assert.equal(calls, 3, 'no retry within a minute of a failure');
-  assert.equal(await feed(15_000 + 180_000), null);
+  assert.equal(await feed(30_000 + 180_000), null);
 });

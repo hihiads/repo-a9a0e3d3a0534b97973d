@@ -3,7 +3,7 @@
 import { fetchFeed } from './gtfsArchive.js';
 
 const ORIGIN = 'https://api.hzpp.top';
-const TTL = 12_000; // malo kraće od osvježavanja karte (15 s), da svaki krug donese novi položaj
+const TTL = 27_000; // malo kraće od osvježavanja karte (30 s), da svaki krug donese novi položaj
 const STALE_AFTER = 3 * 60_000;
 const RETRY_AFTER = 60_000;
 
@@ -39,7 +39,7 @@ async function readSnapshot() {
 }
 
 /**
- * Jedan zahtjev prema izvoru za sve korisnike, najviše svakih 12 s i samo dok netko gleda kartu.
+ * Jedan zahtjev prema izvoru za sve korisnike, najviše svakih 27 s i samo dok netko gleda kartu.
  * Nakon greške izvor pustimo na miru minutu; stare položaje vraćamo najviše 3 minute, pa null.
  */
 export function createTrainFeed(read = readSnapshot) {

@@ -12,7 +12,7 @@ type Train = {
   stops: { name: string; at: number | null; passed: boolean; bus: boolean }[];
 };
 
-const POLL_MS = 15_000;
+const POLL_MS = 30_000; // rijetko, da ne opterećujemo HŽPP Live
 const clock = new Intl.DateTimeFormat(locale, { timeZone: 'Europe/Zagreb', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const trainName = (train: Train) => `${train.category === 'P' ? '' : `${train.category} `}${train.number}`.trim();
 const escape = (value: string) => value.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
