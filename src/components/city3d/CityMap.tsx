@@ -167,15 +167,20 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
     ready.map.triggerRepaint();
   }, [ready, vehicles, shapes, headings]);
 
+  // Kartica vozila ili stanice na mobitelu prekriva donji dio karte, pa odabrano držimo iznad nje
+  const cardPadding = (map: GlMap) => {
+    const { clientWidth, clientHeight } = map.getContainer();
+    return { top: 0, left: 0, right: 0, bottom: (selectedVehicleId || selectedStop) && clientWidth < 768 ? clientHeight * (selectedVehicleId ? 0.32 : 0.45) : 0 };
+  };
+
   useEffect(() => {
     if (!ready) return;
     ready.layer.selectedId = selectedVehicleId;
     if (!selectedVehicleId) setRiding(false);
-    // Kartica vozila na mobitelu prekriva donji dio karte, pa vozilo držimo iznad nje
-    const { clientWidth, clientHeight } = ready.map.getContainer();
-    ready.map.easeTo({ padding: { top: 0, left: 0, right: 0, bottom: selectedVehicleId && clientWidth < 768 ? clientHeight * 0.32 : 0 }, duration: 400 });
+    ready.map.easeTo({ padding: cardPadding(ready.map), duration: 400 });
     ready.map.triggerRepaint();
-  }, [ready, selectedVehicleId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, selectedVehicleId, Boolean(selectedStop)]);
 
   useEffect(() => {
     put('route', shapes.filter(shape => selectedRouteIds?.includes(shape.routeId) && shape.coordinates.length > 1)
@@ -206,7 +211,7 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
     if (firstCenter.current) { firstCenter.current = false; return; }
     // Praćenje vozila na mobitelu šalje točku južno od njega (za 2D kartu); ovdje isto radi `padding`, pa ciljamo samo vozilo
     const followed = vehicles.find(vehicle => vehicle.id === selectedVehicleId && vehicle.lon === center[1]);
-    if (!ride.current) ready.map.easeTo({ center: [center[1], followed?.lat ?? center[0]], zoom: Math.max(zoom - 1, 14), duration: 800 });
+    if (!ride.current) ready.map.easeTo({ center: [center[1], followed?.lat ?? center[0]], zoom: Math.max(zoom - 1, 14), padding: cardPadding(ready.map), duration: 800 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready?.map, center, zoom]);
 
