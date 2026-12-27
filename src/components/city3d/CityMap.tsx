@@ -43,13 +43,14 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
   ride.current = riding && Boolean(selectedVehicleId);
   if (ready) ready.layer.riding = ride.current;
   const headings = useMemo(() => new HeadingTracker(), []);
-  const firstCenter = useRef(true);
+  const startCenter = useRef<typeof center | null>(null);
   const shown = useRef(false);
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const light = lightDevice();
     const start = position?.current ?? { center, zoom };
+    startCenter.current = center;
     let map: GlMap;
     const layer = new CityLayer({ tileUrl: tile => `${API_ROOT}/city3d/${tile}.bin`, light, animate: !reduced, onLost: () => latest.current.onFail() });
     const dark = layer.setTime(new Date(), latest.current.darkMode ?? false);
@@ -205,10 +206,12 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, selectedStop, userLocation]);
 
-  // Aplikacija centrira kartu (pretraga, moja lokacija, praćenje); prvi put smo već ondje
+  // Aplikacija centrira kartu (pretraga, moja lokacija, praćenje); prvi put smo već ondje, osim ako se cilj promijenio dok se karta učitavala
   useEffect(() => {
     if (!ready) return;
-    if (firstCenter.current) { firstCenter.current = false; return; }
+    const there = startCenter.current === center;
+    startCenter.current = null;
+    if (there) return;
     // Praćenje vozila na mobitelu šalje točku južno od njega (za 2D kartu); ovdje isto radi `padding`, pa ciljamo samo vozilo
     const followed = vehicles.find(vehicle => vehicle.id === selectedVehicleId && vehicle.lon === center[1]);
     if (!ride.current) ready.map.easeTo({ center: [center[1], followed?.lat ?? center[0]], zoom: Math.max(zoom - 1, 14), padding: cardPadding(ready.map), duration: 800 });
