@@ -1208,5 +1208,7 @@
   "procjena u {0}": "estimated at {0}",
   "Vlakovi koji već voze prema ovoj stanici": "Trains already on their way to this station",
   "Prema ovoj stanici trenutačno ne vozi nijedan vlak s karte.": "No train on the map is currently heading to this station.",
-  "procjena, ne GPS": "estimate, not GPS"
+  "procjena, ne GPS": "estimate, not GPS",
+  "Crteži vozila:": "Vehicle drawings:",
+  "vagonweb.cz i drugi autori": "vagonweb.cz and other artists"
 }

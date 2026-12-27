@@ -77,7 +77,7 @@ html.ui-min .search-button{background:var(--ink);color:var(--paper);}
 :is(.train-map-status,.train-map-source){position:absolute;z-index:500;margin:0;padding:6px 11px;border-radius:9px;background:#fff;font-size:12px;font-weight:600;box-shadow:0 2px 8px #0003;opacity:.999}
 .train-map-status{top:14px;right:12px}
 .train-map-source{left:12px;bottom:24px}:is(.train-map-status,.train-map-source) a{color:#00666d;text-decoration:underline}
-@media(max-width:850px){.train-map-status{top:70px}}
+@media(max-width:850px){.train-map-status{top:70px}.train-map-source{bottom:66px}}
 .train-marker span{position:absolute;top:50%;left:50%;display:flex;align-items:center;gap:4px;padding:4px 7px;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:9px;background:var(--train);color:#fff;font-size:12px;font-weight:700;line-height:1.1;white-space:nowrap;box-shadow:0 1px 5px #0006}
 .train-marker i{font-style:normal;opacity:.95}
 .train-marker.ok{--train:#17603f}.train-marker.minor{--train:#8a4b00}.train-marker.late{--train:#b3261e}.train-marker.unknown{--train:#4a5a68}

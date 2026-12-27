@@ -55,6 +55,9 @@ export function delayLabel(delay: number | null) {
 /** Izvor mora biti vidljiv uz svaki prikaz podataka (uvjet HŽPP Livea) */
 export const Source = ({ children }: { children?: ReactNode }) => <>{t("Podaci:") + " "}<a href="https://hzpp.top" target="_blank" rel="noopener" className="font-semibold underline underline-offset-2">hzpp.top</a>{children}</>;
 
+/** Crteži nisu djelo HŽPP Livea; na njegovoj stranici popisani su svi autori */
+const Artists = () => <>{t("Crteži vozila:") + " "}<a href="https://hzpp.top/about" target="_blank" rel="noopener" className="font-semibold underline underline-offset-2">{t("vagonweb.cz i drugi autori")}</a></>;
+
 /** Ista okna kao kartica vozila i stajališta na karti ZET-a */
 const SHEET = 'native-sheet-offset fixed bottom-0 left-0 right-0 z-[1000] max-h-[48dvh] overflow-y-auto rounded-t-2xl bg-white px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] text-slate-900 shadow-2xl md:bottom-4 md:left-auto md:right-4 md:max-h-[80dvh] md:w-96 md:rounded-2xl md:p-4';
 const CloseButton = ({ onClick }: { onClick: () => void }) => <button type="button" aria-label={t("Zatvori")} onClick={onClick} className="grid size-10 shrink-0 place-items-center rounded-lg text-gray-600 hover:bg-slate-100"><X size={20} aria-hidden="true" /></button>;
@@ -225,7 +228,7 @@ function TrainProfile({ train, onClose }: { train: Train; onClose: () => void })
       {train.unsure && <p>{t("Vozni red i duljina dionice ne slažu se, pa je brzina manje pouzdana.")}</p>}
     </Section>
     </div>
-    <p className="shrink-0 border-t border-slate-200 px-4 py-2 text-xs text-slate-600 sm:px-5"><Source>. {t("Položaj je procjena iz voznog reda i prijavljenog kašnjenja, ne GPS.")}</Source></p>
+    <p className="shrink-0 border-t border-slate-200 px-4 py-2 text-xs text-slate-600 sm:px-5"><Source>. {t("Položaj je procjena iz voznog reda i prijavljenog kašnjenja, ne GPS.")} <Artists /></Source></p>
   </dialog>;
 }
 
@@ -266,7 +269,7 @@ export default function TrainCard({ train, onClose, riding, onRide }: { train: T
       </section>}
       <button type="button" onClick={() => setProfile(true)} className="min-h-11 w-full rounded-lg bg-primary px-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700">{t("Otvori puni profil")}</button>
       {onRide && <button type="button" aria-pressed={riding} onClick={onRide} className={smallAction}><PlayCircle size={16} aria-hidden="true" />{riding ? t("Zaustavi vožnju") : t("Vozi se s njim")}</button>}
-      <p className="text-[11px] text-slate-500"><Source>{seen.position ? ` · ${t("procjena u {0}", clock.format(seen.position))}` : ''}</Source></p>
+      <p className="text-[11px] text-slate-500"><Source>{seen.position ? ` · ${t("procjena u {0}", clock.format(seen.position))}` : ''}{!!vehicles.length && <> · <Artists /></>}</Source></p>
     </div>
     {profile && <TrainProfile train={train} onClose={() => setProfile(false)} />}
   </article>;
