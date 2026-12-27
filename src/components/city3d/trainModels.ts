@@ -5,14 +5,15 @@ import { TRAIN_FRAGMENT, TRAIN_VERTEX } from './trainShaders.ts';
 // Vlastiti modeli HŽPP vlakova: geometrija i oplata crtaju se u kodu, bez preuzetih modela i slika.
 // Serije i sastav javlja HŽPP Live; mjere u metrima, x od čela prema kraju, z od tračnice.
 
-type Paint = (from: number, to: number, low: number, high: number, color: string) => void;
+export type Paint = (from: number, to: number, low: number, high: number, color: string) => void;
 type Side = { paint: Paint; glass: Paint; shape: (points: [number, number][], color: string, glass?: boolean) => void; length: number };
 type Shape = 'nose' | 'middle' | 'power' | 'cab' | 'cabs' | 'coach' | 'electric' | 'hood' | 'shunter' | 'motor';
-interface Part { shape: Shape; length: number; draw: (side: Side) => void }
+export interface Part { shape: Shape; length: number; draw: (side: Side) => void }
 /** `flip`: upravljačnica mu je na stražnjem kraju */
 interface Model { parts: Part[]; gap: number; flip?: boolean; trainset?: boolean }
 
-const HEIGHT = 4.5, GLASS = '#1b242e', BAND = '#14171b', DARK = '#26282b';
+const HEIGHT = 4.5;
+const GLASS = '#1b242e', BAND = '#14171b', DARK = '#26282b';
 const windows = ({ glass }: Side, from: number, to: number, pitch: number, wide: number, low: number, high: number, skip: number[] = []) => {
   const count = Math.floor((to - from) / pitch), start = from + (to - from - count * pitch) / 2;
   for (let i = 0; i < count; i++) {
@@ -191,6 +192,7 @@ const own = <T,>(table: Record<string, T>, key: string): T | undefined => Object
 const modelOf = (car: string) => { const [series, look, kind] = car.split('/'); return own(LOOKS, look) ?? own(LOOKS, own(BY_SERIES, series) ?? '') ?? own(UNKNOWN, kind) ?? plain; };
 
 const PARTS: Part[] = [...new Set([...Object.values(LOOKS), ...Object.values(UNKNOWN)].flatMap(model => model.parts))];
+export const partOf = (kind: number) => PARTS[Math.abs(kind) - 1];
 
 /** Svaka oplata ima svoj red u teksturi, pa ih uvijek stane točno koliko ih ima */
 const SKINS = [...new Set(PARTS.map(part => part.draw))];
@@ -198,7 +200,7 @@ const SKINS = [...new Set(PARTS.map(part => part.draw))];
 export type Train = Vehicle & { ahead: number; cars: string[]; category: string };
 
 /** Vlak -> dijelovi od čela prema kraju. Kind je redni broj dijela + 1, negativan kad je okrenut unatrag */
-export function trainSpec(vehicle: Vehicle): ReturnType<NonNullable<FleetOptions['spec']>> {
+export function trainSpec(vehicle: Pick<Train, 'cars'> | Vehicle): ReturnType<NonNullable<FleetOptions['spec']>> {
   const { cars } = vehicle as Train, models = (cars?.length ? cars : ['//m']).map(modelOf);
   const sections: number[] = [], kinds: number[] = [];
   for (const model of models) model.parts.forEach((part, i) => {
@@ -211,10 +213,10 @@ export function trainSpec(vehicle: Vehicle): ReturnType<NonNullable<FleetOptions
 // --- Geometrija ---------------------------------------------------------------------------------------------------
 
 /** Dio modela koji vrh nosi: 0 oplata, 1 podvozje, 2 oprema na krovu, 3 pantograf, 4 svjetlo na čelu, 5 na stražnjem kraju */
-const Piece = { Skin: 0, Under: 1, Roof: 2, Pantograph: 3, FrontLamp: 4, RearLamp: 5 };
+export const Piece = { Skin: 0, Under: 1, Roof: 2, Pantograph: 3, FrontLamp: 4, RearLamp: 5 };
 const FLOATS = 4;
 
-class Builder {
+export class Builder {
   readonly out: number[] = [];
   length: number;
   constructor(length: number) { this.length = length; }
@@ -264,7 +266,7 @@ const flat = (length: number, half: number, top: number): [number, number, numbe
 /** Čelo upravljačnice: ravno dolje, gore vjetrobran blago nagnut */
 const cab = (half: number, top: number): [number, number, number][] => [[0, half * 0.94, 2.1], [0.42, half * 0.99, top - 0.35], [0.8, half, top]];
 
-const SHAPES: Record<Shape, (b: Builder, length: number) => void> = {
+export const SHAPES: Record<Shape, (b: Builder, length: number) => void> = {
   nose(b, length) {
     b.loft([[0, 0.72, 1.35], [0.35, 0.98, 1.95], [1, 1.2, 2.55], [2, 1.35, 3.15], [3.1, 1.42, 3.62], [4.4, 1.44, 3.86], [5.6, 1.44, 3.92], [length, 1.44, 3.92]], 0.42);
     b.lamps(Piece.FrontLamp, 0.42, 0.78, 1.32, 0.1); b.bogie(4.6); b.bogie(length - 0.6);

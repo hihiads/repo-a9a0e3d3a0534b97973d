@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PlayCircle, X } from 'lucide-react';
 import { language, locale, t } from '../../src/services/i18n';
 import { API_ORIGIN } from '../../src/services/platform';
 import { trainsTo } from '../../src/services/trainStations';
 import { walkingMinutes } from '../../src/services/geo';
+import { trainDrawing } from '../../src/components/city3d/trainDrawing';
 import { specRows } from './trainSpecs';
 
 type Stop = {
@@ -55,18 +56,21 @@ export function delayLabel(delay: number | null) {
 /** Izvor mora biti vidljiv uz svaki prikaz podataka (uvjet HŽPP Livea) */
 export const Source = ({ children }: { children?: ReactNode }) => <>{t("Podaci:") + " "}<a href="https://hzpp.top" target="_blank" rel="noopener" className="font-semibold underline underline-offset-2">hzpp.top</a>{children}</>;
 
-/** Crteži nisu djelo HŽPP Livea; na njegovoj stranici popisani su svi autori */
-const Artists = () => <>{t("Crteži vozila:") + " "}<a href="https://hzpp.top/about" target="_blank" rel="noopener" className="font-semibold underline underline-offset-2">{t("vagonweb.cz i drugi autori")}</a></>;
-
 /** Ista okna kao kartica vozila i stajališta na karti ZET-a */
 const SHEET = 'native-sheet-offset fixed bottom-0 left-0 right-0 z-[1000] max-h-[48dvh] overflow-y-auto rounded-t-2xl bg-white px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] text-slate-900 shadow-2xl md:bottom-4 md:left-auto md:right-4 md:max-h-[80dvh] md:w-96 md:rounded-2xl md:p-4';
 const CloseButton = ({ onClick }: { onClick: () => void }) => <button type="button" aria-label={t("Zatvori")} onClick={onClick} className="grid size-10 shrink-0 place-items-center rounded-lg text-gray-600 hover:bg-slate-100"><X size={20} aria-hidden="true" /></button>;
 const Delay = ({ minutes }: { minutes: number | null }) => <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${minutes === null ? 'bg-slate-100 text-slate-700' : minutes >= 10 ? 'bg-rose-100 text-rose-800' : minutes > 0 ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'}`}>{delayLabel(minutes)}</span>;
 
-/** Crtež vozila; kad ga nema, ne ostavlja prazno mjesto */
-function Picture({ car, className }: { car: Car; className?: string }) {
-  const [missing, setMissing] = useState(!car.look || car.look === 'fallback');
-  return missing ? null : <img src={`${API_ORIGIN}/api/trains/images/${encodeURIComponent(car.look)}`} alt="" onError={() => setMissing(true)} className={className} />;
+/** Vlastiti crtež vozila, u istom mjerilu za sva vozila; `scale` su pikseli po metru */
+function Drawing({ cars, scale }: { cars: string[]; scale: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null), key = cars.join(), { meters, height, draw } = useMemo(() => trainDrawing(cars), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const width = Math.ceil(meters * scale);
+  useEffect(() => {
+    const element = canvas.current!, sharp = Math.min(window.devicePixelRatio || 1, 3), context = element.getContext('2d');
+    element.width = width * sharp; element.height = height * scale * sharp;
+    if (context) draw(context, scale * sharp);
+  }, [draw, height, scale, width]);
+  return <canvas ref={canvas} aria-hidden="true" style={{ width }} />;
 }
 
 const CATEGORIES: Record<string, string> = { P: t("Putnički vlak"), B: t("Brzi vlak"), UB: t("Ubrzani vlak"), IC: 'InterCity', EN: 'EuroNight', EC: 'EuroCity', NJ: 'Nightjet' };
@@ -134,11 +138,11 @@ const Stops = ({ stops }: { stops: Stop[] }) => <ol>{stops.map((stop, index) => 
 /** HŽPP-ov opis autobusnog voznog reda: jedan redak po stanici, naziv i vrijeme odvojeni tabulatorom */
 const BusTimes = ({ text }: { text: string }) => <ol>{text.split('\n').filter(line => line.trim()).map((line, index) => { const [name, ...time] = line.split('\t'); return <li key={index}><span>{name}</span><b>{time.join(' ')}</b></li>; })}</ol>;
 
-function Vehicle({ car, train }: { car: Car; train: Train }) {
+function Vehicle({ car, train, look }: { car: Car; train: Train; look: string }) {
   const { data, status, load } = useOnce<VehicleDetails>(`vehicles/${encodeURIComponent(car.number)}`);
   const partly = car.from && car.to && (car.from !== train.from || car.to !== train.to);
   return <Section title={`${car.name || car.series}${TYPES[car.type] ? ` · ${TYPES[car.type]}` : ''}`} onOpen={car.number ? () => void load() : undefined}>
-    <div className="train-picture"><Picture car={car} /></div>
+    <div className="train-picture"><Drawing cars={[look]} scale={14} /></div>
     <Rows rows={[
       !!car.number && [t("Broj vozila"), car.number] as const, !!car.others.length && [t("Ostali brojevi"), car.others.join(', ')] as const, !!car.series && [t("Serija"), car.series] as const,
       !!partly && [t("Vozi na dionici"), `${car.from} – ${car.to}`] as const,
@@ -184,7 +188,7 @@ function TrainProfile({ train, onClose }: { train: Train; onClose: () => void })
     <Stops stops={stops.filter(stop => !stop.passed)} />
     {!!passed.length && <Section title={t("Prošle stanice ({0})", passed.length)}><Stops stops={passed} /></Section>}
     <Section title={vehicles.length ? t("Vozila ({0})", vehicles.length) : t("Vozila")} onOpen={open}>
-      {vehicles.length ? vehicles.map((car, index) => <Vehicle key={`${car.number}-${index}`} car={car} train={train} />) : <p>{t("Sastav vlaka nije poznat.")}</p>}
+      {vehicles.length ? vehicles.map((car, index) => <Vehicle key={`${car.number}-${index}`} car={car} train={train} look={train.state === 'replacement_bus' ? `${car.series}/${car.look}/m` : train.cars[index]} />) : <p>{t("Sastav vlaka nije poznat.")}</p>}
       <Status status={status} />
       <Rows rows={[
         !!data?.series?.length && [t("Najčešće serije (30 dana)"), data.series.map(({ series, percent }) => `${series}${percent === null ? '' : ` ${decimal.format(percent)} %`}`).join(', ')] as const,
@@ -228,7 +232,7 @@ function TrainProfile({ train, onClose }: { train: Train; onClose: () => void })
       {train.unsure && <p>{t("Vozni red i duljina dionice ne slažu se, pa je brzina manje pouzdana.")}</p>}
     </Section>
     </div>
-    <p className="shrink-0 border-t border-slate-200 px-4 py-2 text-xs text-slate-600 sm:px-5"><Source>. {t("Položaj je procjena iz voznog reda i prijavljenog kašnjenja, ne GPS.")} <Artists /></Source></p>
+    <p className="shrink-0 border-t border-slate-200 px-4 py-2 text-xs text-slate-600 sm:px-5"><Source>. {t("Položaj je procjena iz voznog reda i prijavljenog kašnjenja, ne GPS.")}</Source></p>
   </dialog>;
 }
 
@@ -253,8 +257,8 @@ export default function TrainCard({ train, onClose, riding, onRide }: { train: T
       {train.through.map(({ name, position }) => ` · ${position === 'end' ? t("Nastavlja do: {0}", name) : position === 'start' ? t("Dolazi iz: {0}", name) : t("Preko: {0}", name)}`)}
     </p>
     <div className="mt-2 space-y-2">
-      {/* Crteži su u istom mjerilu, pa se sastav vidi kao cijeli vlak; dulji se pomiče prstom */}
-      <div className="train-strip" tabIndex={0} role="group" aria-label={t("Sastav vlaka: {0}", vehicles.map(car => car.name || car.series).join(', ') || '—')}>{vehicles.map((car, index) => <Picture key={`${car.look}-${index}`} car={car} />)}</div>
+      {/* Dulji sastav pomiče se prstom */}
+      {!!train.cars.length && <div className="train-strip" tabIndex={0} role="group" aria-label={t("Sastav vlaka: {0}", vehicles.map(car => car.name || car.series).join(', ') || '—')}><Drawing cars={train.cars} scale={5.5} /></div>}
       {progress !== null && <div>
         <div className="train-progress" role="progressbar" aria-label={t("Prijeđeni dio puta")} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${progress}%` }} /></div>
         <p className="mt-1 text-[11px] text-slate-600">{leg.from && leg.to && leg.from !== leg.to && <>{leg.from} → {leg.to}{!!leg.left && `, ${t("još {0} km", decimal.format(leg.left / 1000))}`} · </>}{t("{0} % puta", progress)}</p>
@@ -269,7 +273,7 @@ export default function TrainCard({ train, onClose, riding, onRide }: { train: T
       </section>}
       <button type="button" onClick={() => setProfile(true)} className="min-h-11 w-full rounded-lg bg-primary px-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700">{t("Otvori puni profil")}</button>
       {onRide && <button type="button" aria-pressed={riding} onClick={onRide} className={smallAction}><PlayCircle size={16} aria-hidden="true" />{riding ? t("Zaustavi vožnju") : t("Vozi se s njim")}</button>}
-      <p className="text-[11px] text-slate-500"><Source>{seen.position ? ` · ${t("procjena u {0}", clock.format(seen.position))}` : ''}{!!vehicles.length && <> · <Artists /></>}</Source></p>
+      <p className="text-[11px] text-slate-500"><Source>{seen.position ? ` · ${t("procjena u {0}", clock.format(seen.position))}` : ''}</Source></p>
     </div>
     {profile && <TrainProfile train={train} onClose={() => setProfile(false)} />}
   </article>;

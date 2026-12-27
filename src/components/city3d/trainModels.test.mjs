@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Fleet, toPlane } from './fleet.ts';
+import { trainDrawing } from './trainDrawing.ts';
 import { trainSpec } from './trainModels.ts';
 
 const total = ({ sections, gap }) => sections.reduce((sum, part) => sum + part, 0) + gap * (sections.length - 1);
@@ -37,4 +38,18 @@ test('a train drives ahead along the rails between two reports and never backwar
   for (let s = 31; s <= 60; s++) way.push(at(s * 1000));
   assert.ok(way.every((place, i) => !i || place >= way[i - 1] - 1e-6), 'only forward');
   assert.ok(way.at(-1) - way[0] > 850);
+});
+
+test('the side drawing covers every vehicle, known or not, with real numbers and shared bogies drawn once', () => {
+  const wheels = [];
+  const context = new Proxy({}, { get: (_, name) => (...values) => {
+    assert.ok(values.every(value => typeof value !== 'number' || Number.isFinite(value)), `${String(name)} ${values}`);
+    if (name === 'arc' && values[2] === 0.46) wheels.push(values[0]);
+    return { addColorStop() {} };
+  }, set: () => true });
+  globalThis.Path2D = class { moveTo() {} lineTo() {} closePath() {} };
+  const drawn = cars => { wheels.length = 0; const drawing = trainDrawing(cars); drawing.draw(context, 10); return [Math.round(drawing.meters), wheels.length]; };
+  assert.deepEqual(drawn(['6112/2624/m']), [76, 10], 'four sections stand on five bogies');
+  assert.deepEqual(drawn(['2044/7336/l', '2070/696/w']), [43, 10]);
+  for (const cars of [[], ['//b'], ['9999/1/l', '9999//w', 'constructor/x/?'], ['7121/710/m', '4121/709/m'], ['7123/713/m', '7123/714/m'], ['2132/719/l', '1141/716/l', '6111/7328/m']]) assert.ok(drawn(cars)[1] > 0);
 });

@@ -110,7 +110,7 @@ html[data-theme='dark'] .train-info :is(li,details){border-color:#2b3a49}
 html[data-theme='dark'] .train-info :is(li s,.train-leg,dt,small){color:#a7bac8}html[data-theme='dark'] .train-info a{color:#4fd1d9}
 html[data-theme='dark'] .train-progress{background:#2b3a49}html[data-theme='dark'] .train-progress i{background:#4fd1d9}
 html[data-theme='dark'] .train-info details.warn{background:#46360f;color:#ffe3a3}
-.train-strip{display:flex;align-items:flex-end;overflow-x:auto;padding:6px 8px;border-radius:10px;background:#e9eef2}.train-strip:empty,.train-picture:empty{display:none}
-.train-strip img{flex:none;max-width:none;zoom:.5}.train-picture{margin-bottom:8px;padding:8px;border-radius:10px;background:#e9eef2}.train-picture img{max-width:100%;margin:auto}
+.train-strip{overflow-x:auto;padding:6px 8px;border-radius:10px;background:#e9eef2}
+.train-strip canvas{max-width:none}.train-picture{margin-bottom:8px;padding:8px;border-radius:10px;background:#e9eef2}.train-picture canvas{max-width:100%;height:auto;margin:auto}
 html[data-theme='dark'] :is(.train-map-status,.train-map-source){background:#17212d;color:#e3edf6}html[data-theme='dark'] :is(.train-map-status,.train-map-source) a{color:#4fd1d9}
 @media(min-width:768px){.train-map:has(article) .transit-web-locate{right:412px}}
