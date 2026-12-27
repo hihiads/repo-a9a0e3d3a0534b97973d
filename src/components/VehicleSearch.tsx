@@ -12,6 +12,7 @@ const SpeechRecognition = typeof window !== 'undefined'
   : undefined;
 import RareVehicleFollows from './RareVehicleFollows';
 import { t } from '../services/i18n';
+import { isPrague } from '../services/network';
 import { nearestStop, searchStops } from '../services/stopSearch';
 import type { Stop, Vehicle } from '../types';
 
@@ -75,6 +76,8 @@ export default function VehicleSearch({ vehicles, stops = [], origin, onSelect, 
     </ul>
   </>;
 
+  const label = isPrague ? (onStopSelect ? t("Linija, garažni broj ili stajalište") : t("Broj linije ili garažni broj"))
+    : onStopSelect ? t("Linija, ZET ID ili stajalište") : t("Broj linije ili ZET ID");
   return (
     <section id="vehicle-search" aria-label={t("Pretraži vozila i stajališta")} onKeyDown={event => {
       if (event.key === 'Escape') onClose();
@@ -82,7 +85,7 @@ export default function VehicleSearch({ vehicles, stops = [], origin, onSelect, 
       <label className="flex items-center gap-2 rounded-xl border border-slate-300 px-3 focus-within:ring-2 focus-within:ring-teal-700">
         <Search size={17} aria-hidden="true" />
         <input autoFocus type="search" maxLength={100} value={query} onChange={event => setQuery(event.target.value)}
-          aria-label={onStopSelect ? t("Linija, ZET ID ili stajalište") : t("Broj linije ili ZET ID")} placeholder={onStopSelect ? t("Linija, ZET ID ili stajalište") : t("Broj linije ili ZET ID")}
+          aria-label={label} placeholder={label}
           className="min-h-11 w-full min-w-0 rounded-lg bg-transparent px-1 text-base outline-none" />
         {SpeechRecognition && onStopSelect && <button type="button" onClick={listen} aria-pressed={listening}
           aria-label={listening ? t("Slušam…") : t("Pretraži glasom")} title={t("Pretraži glasom, npr. „kad ide šestica s Trga”")}
@@ -92,7 +95,7 @@ export default function VehicleSearch({ vehicles, stops = [], origin, onSelect, 
       </label>
       {term && matches.length === 0 && stopGroups.length === 0 && <p role="status" className="p-3 text-sm text-slate-600">{onStopSelect ? t("Nema rezultata.") : t("Nema vozila s tim brojem.")}</p>}
       {vehiclesFirst ? <>{vehicleResults}{stopResults}</> : <>{stopResults}{vehicleResults}</>}
-      {!term && <details className="mt-2 border-t border-slate-200 pt-2" onToggle={event => setShowFollows(event.currentTarget.open)}>
+      {!term && !isPrague && <details className="mt-2 border-t border-slate-200 pt-2" onToggle={event => setShowFollows(event.currentTarget.open)}>
         <summary className="cursor-pointer rounded-lg px-2 py-2 text-sm font-semibold">{t("Praćenje rijetkih vozila")}</summary>
         {showFollows && <RareVehicleFollows />}
       </details>}

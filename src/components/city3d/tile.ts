@@ -1,10 +1,15 @@
-// Zgrade Grada Zagreba (ZG3D 2022, LoD 2.2). Pločica nosi samo krovove; zidove dižemo iz rubova krova.
+import { isPrague } from '../../services/network.ts';
+
+// Zgrade Zagreba (ZG3D 2022, LoD 2.2) i Praga (Budovy 3D, IPR Praha). Pločica nosi samo krovove; zidove dižemo iz rubova krova.
 // Uz njih je popis stabala (Meta/WRI CHMv2). Format opisuje scripts/city3d/pack.py.
 
 export const TILE_ZOOM = 15;
-const LATITUDE = 45.81;
-/** Metara u jednoj pločici; ista vrijednost kojom su pločice izrađene */
-export const TILE_METERS = 40075016.686 * Math.cos((LATITUDE * Math.PI) / 180) / 2 ** TILE_ZOOM;
+/** `latitude` je vrijednost LAT kojom su pločice izrađene (scripts/city3d) */
+export const CITY: { latitude: number; center: [lat: number, lon: number]; bounds: [[number, number], [number, number]] } = isPrague
+  ? { latitude: 50.08, center: [50.08, 14.43], bounds: [[13.9, 49.7], [15.1, 50.45]] }
+  : { latitude: 45.81, center: [45.813, 15.977], bounds: [[15.5, 45.5], [16.6, 46.1]] };
+/** Metara u jednoj pločici */
+export const TILE_METERS = 40075016.686 * Math.cos((CITY.latitude * Math.PI) / 180) / 2 ** TILE_ZOOM;
 
 export interface Mesh {
   /** x, y, z u decimetrima i oznaka (bit 15 krov, bit 14 visoka zgrada, ostalo sjeme boje) */

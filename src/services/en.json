@@ -1214,5 +1214,9 @@
   "procjena u {0}": "estimated at {0}",
   "Vlakovi koji već voze prema ovoj stanici": "Trains already on their way to this station",
   "Prema ovoj stanici trenutačno ne vozi nijedan vlak s karte.": "No train on the map is currently heading to this station.",
-  "procjena, ne GPS": "estimate, not GPS"
+  "procjena, ne GPS": "estimate, not GPS",
+  "Učitavam PID i Transitly podatke…": "Loading PID and Transitly data…",
+  "Linija, garažni broj ili stajalište": "Line, fleet number or stop",
+  "Stanica PID-a": "PID stop",
+  "PID · uživo": "PID · live"
 }

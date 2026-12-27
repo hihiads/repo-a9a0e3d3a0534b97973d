@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { API_ROOT } from '../services/platform';
 import { language, t } from '../services/i18n';
+import { isPrague } from '../services/network';
 
 export interface Announcement {
   text: string;
@@ -52,7 +53,7 @@ export const vehicleNoticeText = ({ line, type, count, reason }: VehicleNotice) 
   ? t("{0} korisnika prijavilo je kvar na liniji {1} · {2}.", count, line, type === 'bus' ? t("Autobus") : t("Tramvaj"))
   : t("{0} korisnika prijavilo je kašnjenje na liniji {1} · {2}.", count, line, type === 'bus' ? t("Autobus") : t("Tramvaj"));
 
-export default function SiteAnnouncement({ audience = 'zet', line = '' }: { audience?: 'zet' | 'hzpp'; line?: string }) {
+export default function SiteAnnouncement({ audience = isPrague ? 'praha' : 'zet', line = '' }: { audience?: 'zet' | 'praha' | 'hzpp'; line?: string }) {
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
   const [vehicleNotices, setVehicleNotices] = useState<VehicleNotice[]>([]);
   const [bulletins, setBulletins] = useState<Bulletin[]>([]);

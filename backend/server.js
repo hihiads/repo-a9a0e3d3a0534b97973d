@@ -38,6 +38,7 @@ import { readVehicleNotices, recordVehicleReport, validateVehicleReport } from '
 import User from './models/User.js';
 import { auditDashboard, cleanText, dashboardCollection, feedbackCollection, listBulletins, listRareVehicles, markRareVehicles, readDashboardSettings, saveDashboardSettings } from './services/dashboard.js';
 import { createSiteClosedGate } from './middleware/siteClosed.js';
+import { pragueHtml } from './services/praguePage.js';
 import { createPlannedPositions } from './services/plannedPositions.js';
 import { startOutageWatch } from './services/outageWatch.js';
 import { sendOpsAlert } from './services/email.js';
@@ -1342,7 +1343,7 @@ setInterval(() => {
 }, 30_000).unref();
 
 app.get('/api/announcement', asyncRoute(async (req, res) => {
-  const audience = req.query.audience === 'hzpp' ? 'hzpp' : 'zet';
+  const audience = ['hzpp', 'praha'].includes(req.query.audience) ? req.query.audience : 'zet';
   const options = await readDashboardSettings();
   const [announcement, vehicleNotices, bulletins] = await Promise.all([
     audience === 'zet' ? readAnnouncement() : null,
@@ -2309,8 +2310,13 @@ app.get('/', (req, res) => {
   res.sendFile(indexPath);
 });
 // Dok Prag nije uključen, njegove stranice vode na Zagreb
-app.get(['/praha', '/praha/', '/praha/vehicle-history'], (req, res, next) => prahaEnabled ? next() : res.redirect(302, '/'));
-app.get(['/verify-email', '/reset-password', '/confirm-parent', '/privacy', '/terms', '/cookies', '/delete-account', '/status', '/feedback', '/vehicle-history', '/praha', '/praha/', '/praha/vehicle-history'], (req, res) => {
+app.get(['/praha', '/praha/', '/praha/vehicle-history'], (req, res) => {
+  if (!prahaEnabled) return res.redirect(302, '/');
+  const indexPath = join(frontendDist, 'index.html');
+  if (!existsSync(indexPath)) return res.status(503).send('Frontend nije izgrađen. Pokrenite npm run build.');
+  res.set({ 'Cache-Control': 'no-cache', Vary: 'Cookie' }).type('html').send(pragueHtml(readFileSync(indexPath, 'utf8'), req.get('cookie')));
+});
+app.get(['/verify-email', '/reset-password', '/confirm-parent', '/privacy', '/terms', '/cookies', '/delete-account', '/status', '/feedback', '/vehicle-history'], (req, res) => {
   const indexPath = join(frontendDist, 'index.html');
   if (!existsSync(indexPath)) return res.status(503).send('Frontend nije izgrađen. Pokrenite npm run build.');
   if (['/verify-email', '/reset-password', '/confirm-parent'].includes(req.path.replace(/\/$/, '').toLowerCase())) {

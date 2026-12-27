@@ -4,8 +4,9 @@ import { Fleet, fromPlane, ORIGIN_TILE, toPlane, type Point } from './fleet';
 import { crowd, PERSON_FLOATS, personMesh } from './people';
 import { BADGE_FRAGMENT, BADGE_VERTEX, BUILDING_FRAGMENT, BUILDING_VERTEX, PERSON_FRAGMENT, PERSON_VERTEX, TREE_FRAGMENT, TREE_VERTEX, VEHICLE_FRAGMENT, VEHICLE_VERTEX } from './shaders';
 import { sunPosition } from './sun';
-import { TILE_METERS, TILE_ZOOM, toTile, type Mesh } from './tile';
+import { CITY, TILE_METERS, TILE_ZOOM, toTile, type Mesh } from './tile';
 import type { TrainPainter } from './trainModels';
+import { isPrague } from '../../services/network';
 
 const COLUMNS = 10, ROWS = 20, CELL_WIDTH = 96, CELL_HEIGHT = 48;
 const MAX_SECTIONS = 2500, SECTION_FLOATS = 8;
@@ -212,7 +213,7 @@ export class CityLayer implements CustomLayerInterface {
 
   /** Sunce je tamo gdje je stvarno, ali ne niže od 24° da sjene ne prekriju cijele ulice */
   setTime(date: Date, forceNight: boolean) {
-    const { altitude, azimuth } = sunPosition(date, 45.81, 15.98);
+    const { altitude, azimuth } = sunPosition(date, ...CITY.center);
     this.night = forceNight || altitude < -0.06;
     const height = Math.max(altitude, 0.42);
     this.sun = { x: Math.sin(azimuth) * Math.cos(height), y: -Math.cos(azimuth) * Math.cos(height), z: Math.sin(height) };
@@ -331,7 +332,7 @@ export class CityLayer implements CustomLayerInterface {
   }
 
   private cell(vehicle: Vehicle) {
-    const badge = this.options.trains?.badge(vehicle) ?? { text: vehicle.line.slice(0, 5), color: vehicle.type === 'tram' ? '#0b4fae' : vehicle.type === 'bus' ? '#0f172a' : '#64748b' };
+    const badge = this.options.trains?.badge(vehicle) ?? { text: vehicle.line.slice(0, 5), color: vehicle.type === 'tram' ? (isPrague ? '#b3121d' : '#0b4fae') : vehicle.type === 'bus' ? '#0f172a' : vehicle.type === 'trolleybus' ? '#047857' : '#64748b' };
     const key = `${badge.color}|${badge.text}`;
     let index = this.atlasCells.get(key);
     if (index === undefined) {

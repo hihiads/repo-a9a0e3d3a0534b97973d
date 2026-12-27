@@ -552,7 +552,7 @@ function App() {
 
   if (loading || transitDataLoading) {
     return (
-      <div className="transit-loader-page"><TransitLoadingAnimation mode="tram" label={t("Učitavam ZET i Transitly podatke…")} /></div>
+      <div className="transit-loader-page"><TransitLoadingAnimation mode="tram" label={isPrague ? t("Učitavam PID i Transitly podatke…") : t("Učitavam ZET i Transitly podatke…")} /></div>
     );
   }
 
@@ -643,9 +643,9 @@ function App() {
       <button type="button" className="transit-menu-row" onClick={() => { setShowMapMenu(false); setShowNotifications(true); }}>
         <Bell size={19} aria-hidden="true" /><span>{t("Obavijesti")}</span><ChevronRight size={17} aria-hidden="true" />
       </button>
-      <button type="button" className="transit-menu-row" onClick={() => { setShowMapMenu(false); setShowRides(true); }}>
+      {!isPrague && <button type="button" className="transit-menu-row" onClick={() => { setShowMapMenu(false); setShowRides(true); }}>
         <Ticket size={19} aria-hidden="true" /><span>{t("Moje vožnje")}</span><ChevronRight size={17} aria-hidden="true" />
-      </button>
+      </button>}
       <MenuHelp />
     </nav>
   );
@@ -697,7 +697,7 @@ function App() {
   );
   const locateActions = (
     <>
-      {selectedCity.id === 'zagreb' && !isPrague && <button type="button" aria-pressed={show3d} onClick={() => change3d(!show3d)} aria-label={t("3D karta")} title={t("3D karta")} className="font-extrabold">{show3d ? '2D' : '3D'}</button>}
+      {selectedCity.id === networkCityId && <button type="button" aria-pressed={show3d} onClick={() => change3d(!show3d)} aria-label={t("3D karta")} title={t("3D karta")} className="font-extrabold">{show3d ? '2D' : '3D'}</button>}
       <button type="button" onClick={findMyLocation} disabled={locating} aria-label={t("Moja lokacija")} title={t("Moja lokacija")}><LocateFixed size={21} aria-hidden="true" /></button>
       <button type="button" onClick={findNearestStop} disabled={locating} aria-label={t("Moja najbliža stanica")} title={t("Moja najbliža stanica")}><MapPin size={21} aria-hidden="true" /></button>
     </>
@@ -726,7 +726,7 @@ function App() {
     picking: pickingPlace !== null,
     position: mapPosition,
   };
-  const can3d = selectedCity.id === 'zagreb' && !isPrague;
+  const can3d = selectedCity.id === networkCityId;
   const map3d = show3d && can3d;
   const fail3d = () => { change3d(false); setNotice3d(!automatic3d); };
   const mapArea = (selectedCity.status === 'active' ? map3d ? <MapFallback onFail={fail3d}><Suspense fallback={<div className="grid h-full place-items-center bg-[#eceae3]"><TransitLoadingAnimation mode="tram" label={t("Učitavam…")} /></div>}><CityMap {...mapProps} automatic={automatic3d} onFail={fail3d} /></Suspense></MapFallback> : <MapView {...mapProps} /> : <div className="flex h-full w-full items-center justify-center bg-gray-100"><div className="max-w-md p-8 text-center"><div className="mb-2 text-2xl font-bold text-gray-800">{selectedCity.name}</div><div className="mb-4 text-gray-600">{t("Podaci uživo trenutno nisu dostupni za ovaj grad.")}</div><div className="text-sm text-gray-500">{t("Uskoro ćemo dodati podršku za više gradova.")}</div></div></div>);
@@ -855,7 +855,7 @@ function App() {
             <div className="pointer-events-auto flex items-center gap-2">
               <button type="button" onClick={() => setShowVehicleSearch(true)}
                 className="flex min-h-12 flex-1 items-center gap-3 rounded-2xl bg-white px-4 text-left text-sm text-slate-500 shadow-[0_8px_30px_rgba(22,45,58,0.18)]">
-                <SearchIcon size={18} aria-hidden="true" />{t("Linija, ZET ID ili stajalište")}
+                <SearchIcon size={18} aria-hidden="true" />{isPrague ? t("Linija, garažni broj ili stajalište") : t("Linija, ZET ID ili stajalište")}
               </button>
               {planning && <button type="button" onClick={() => setShowPlanner(true)} aria-label={t("Kamo ideš?")} title={t("Kamo ideš?")}
                 className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary text-white shadow-[0_8px_30px_rgba(22,45,58,0.18)]"><Navigation size={20} aria-hidden="true" /></button>}

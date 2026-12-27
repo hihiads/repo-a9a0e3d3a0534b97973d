@@ -1,3 +1,5 @@
+import { isPrague } from '../../services/network.ts';
+
 // Boje i normale računaju se u shaderu (bez tekstura), pa pločica zgrada nosi samo vrhove i trokute.
 
 export const COMMON = `
@@ -128,6 +130,10 @@ void main() {
   v_depth = gl_Position.w;
 }`;
 
+// ZET je plav s bijelim pojasom, praška vozila su crvena s krem gornjim dijelom
+const BODY = isPrague ? 'vec3(0.74, 0.07, 0.10)' : 'mix(vec3(0.05, 0.31, 0.68), vec3(0.09, 0.36, 0.72), bus)';
+const BAND = isPrague ? 'vec3(0.95, 0.92, 0.84)' : 'vec3(0.93, 0.95, 0.97)';
+
 export const VEHICLE_FRAGMENT = `#version 300 es
 ${COMMON}
 in vec3 v_local;
@@ -139,16 +145,16 @@ void main() {
   float front = mod(v_spec.z, 2.0), rear = step(2.0, v_spec.z);
   bool nose = (v_local.x > half_ - 1.02 && front > 0.5) || (v_local.x < 1.02 - half_ && rear > 0.5);
   bool joint = abs(v_local.x) > half_ - 0.12 && !nose;
-  vec3 blue = mix(vec3(0.05, 0.31, 0.68), vec3(0.09, 0.36, 0.72), bus);
-  vec3 c = blue;
+  vec3 body = ${BODY}, band = ${BAND};
+  vec3 c = body;
   float glass = 0.0, light = 0.0;
   if (z > 3.02) c = z > 3.22 ? vec3(0.62, 0.65, 0.69) : vec3(0.86, 0.88, 0.90);
   else if (z > 1.25 && z < 2.45) {
     float pane = fract(v_local.x / 1.45);
     glass = nose ? 1.0 : step(0.07, pane) * step(pane, 0.93);
   } else if (z < 0.55) c = vec3(0.16, 0.18, 0.21);
-  else if (z > 2.45) c = mix(vec3(0.93, 0.95, 0.97), blue, 1.0 - bus);
-  else if (z > 1.08) c = vec3(0.93, 0.95, 0.97);
+  else if (z > 2.45) c = ${isPrague ? 'band' : 'mix(band, body, 1.0 - bus)'};
+  else if (z > 1.08) c = band;
   if (glass > 0.5) c = vec3(0.13, 0.18, 0.25);
   if (joint) { c = vec3(0.14, 0.15, 0.17); glass = 0.0; }
   c = lit(c, n);

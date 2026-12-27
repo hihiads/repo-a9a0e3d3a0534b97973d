@@ -169,7 +169,7 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
   }
   const getSourceLabel = (source: string) => {
     if (source === 'demo') return t("Ogledni podaci");
-    if (source === 'realtime') return t("ZET · uživo");
+    if (source === 'realtime') return isPrague ? t("PID · uživo") : t("ZET · uživo");
     return source;
   };
 

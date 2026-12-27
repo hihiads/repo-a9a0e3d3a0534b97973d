@@ -10,6 +10,7 @@ import { LEAN_MAP } from '../glSetup';
 import type { MapViewProps } from '../MapView';
 import { CityLayer } from './cityLayer';
 import { runCity } from './runCity';
+import { CITY } from './tile';
 
 type Feature = { type: 'Feature'; geometry: { type: 'Point'; coordinates: number[] } | { type: 'LineString'; coordinates: number[][] }; properties: Record<string, string | number | boolean> };
 const collection = (features: Feature[]) => ({ type: 'FeatureCollection' as const, features });
@@ -57,7 +58,7 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
     try {
       map = new GlMap({
         container: container.current!, style: baseStyle(dark ? 'night' : 'day', { solid: true }), ...LEAN_MAP, center: [start.center[1], start.center[0]], zoom: Math.max(start.zoom - 1, 14.8), pitch: 58, bearing: -18,
-        minZoom: 9.5, maxZoom: 19.5, maxPitch: 78, maxBounds: [[15.5, 45.5], [16.6, 46.1]], attributionControl: false,
+        minZoom: 9.5, maxZoom: 19.5, maxPitch: 78, maxBounds: CITY.bounds, attributionControl: false,
         pixelRatio: Math.min(window.devicePixelRatio || 1, light ? 1.5 : 2), canvasContextAttributes: { antialias: !light, powerPreference: 'high-performance' },
         locale: { 'NavigationControl.ZoomIn': t("Povećaj kartu"), 'NavigationControl.ZoomOut': t("Smanji kartu"), 'NavigationControl.ResetBearing': t("Okreni kartu prema sjeveru"), 'Map.Title': t("3D karta javnog prijevoza") }
       });
@@ -106,7 +107,7 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- karta se gradi jednom; podaci stižu kroz efekte ispod
   }, []);
 
-  // Dan i noć prema stvarnom suncu nad Zagrebom, ili uvijek noć uz tamni način
+  // Dan i noć prema stvarnom suncu nad gradom, ili uvijek noć uz tamni način
   useEffect(() => {
     if (!ready) return;
     const { map, layer } = ready;

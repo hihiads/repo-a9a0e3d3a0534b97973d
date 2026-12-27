@@ -1,10 +1,11 @@
 import { locate } from '../../services/routePath.ts';
+import { isPrague } from '../../services/network.ts';
 import { vehicleTramModel } from '../../services/zetTramModel.ts';
 import type { TransitShape, Vehicle } from '../../types';
-import { TILE_METERS, TILE_ZOOM, toTile } from './tile.ts';
+import { CITY, TILE_METERS, TILE_ZOOM, toTile } from './tile.ts';
 
 // Vozila u ravnini karte: metri istočno i južno od ishodišta (iste jedinice kao zgrade).
-const ORIGIN = toTile(45.813, 15.977);
+const ORIGIN = toTile(...CITY.center);
 export const ORIGIN_TILE = { x: Math.floor(ORIGIN.x), y: Math.floor(ORIGIN.y) };
 export const toPlane = (lat: number, lon: number) => {
   const tile = toTile(lat, lon);
@@ -40,9 +41,20 @@ export interface FleetOptions {
 type Moving = Vehicle & { ahead?: number };
 export interface Placed { vehicle: Vehicle; x: number; y: number; heading: number; length: number }
 
+/** Praški tramvaji se po modelu razlikuju evidencijskim brojem */
+function pragueSections(fleetNumber: number) {
+  if (fleetNumber >= 9500) return { sections: [7.4, 5.4, 5.6, 5.4, 7.4], gap: 0.25 }; // 52T
+  if (fleetNumber >= 9200) return { sections: [11, 8.9, 11], gap: 0.25 }; // 15T
+  if (fleetNumber >= 9112) return { sections: [7, 5, 5.2, 5, 7], gap: 0.25 }; // 14T
+  if (fleetNumber >= 9000) return { sections: [10.4, 9, 10.4], gap: 0.25 }; // KT8D5
+  // shortcut: T3 crtamo uvijek kao dvojac jer feed javlja samo prva kola; promijeniti ako PID počne slati sastav
+  return { sections: [14, 14], gap: 0.9 };
+}
+
 /** Duljine članaka u metrima, od čela prema kraju */
 export function sectionsOf(vehicle: Pick<Vehicle, 'type' | 'zetId' | 'garageNumber'>): { sections: number[]; gap: number } {
   if (vehicle.type !== 'tram') return { sections: [12], gap: 0 };
+  if (isPrague) return pragueSections(Number(vehicle.garageNumber));
   switch (vehicleTramModel(vehicle)) {
     case 'Končar TMK 2400': case 'Crotram TMK 2300': return { sections: [7.6, 5.5, 7.6], gap: 0.25 };
     case 'TMK 2100': return { sections: [10.3, 6.7, 10.3], gap: 0.25 };
@@ -240,7 +252,7 @@ export class Fleet {
   ids() { return this.tracks.keys(); }
 
   lanes(eye: Point, radius: number) {
-    const lanes = new Lanes(), { lat, lon } = fromPlane(eye.x, eye.y), north = radius / 111_000, east = radius / 77_000;
+    const lanes = new Lanes(), { lat, lon } = fromPlane(eye.x, eye.y), north = radius / 111_000, east = radius / 71_000;
     for (const box of this.boxes) {
       if (lat < box.south - north || lat > box.north + north || lon < box.west - east || lon > box.east + east) continue;
       const points = this.route(box.shape.id)?.points ?? [];

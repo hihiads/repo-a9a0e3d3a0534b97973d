@@ -1,4 +1,5 @@
 import { t } from '../services/i18n';
+import { isPrague } from '../services/network';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type L from 'leaflet';
 import { MapContainer, Popup, useMap, useMapEvents, CircleMarker, Polyline, ZoomControl } from 'react-leaflet';
@@ -202,7 +203,7 @@ function StopMarkers({ stops, onStopClick }: { stops: Stop[]; onStopClick: (stop
           <Popup>
             <div className="p-2">
               <div className="font-bold text-sm">{stop.name}</div>
-              <div className="text-xs text-gray-500">{t("Stanica ZET-a")}</div>
+              <div className="text-xs text-gray-500">{isPrague ? t("Stanica PID-a") : t("Stanica ZET-a")}</div>
               {stop.code && (
                 <div className="text-xs text-gray-500">{t("Kod:") + " "}{stop.code}</div>
               )}
