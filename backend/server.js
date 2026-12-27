@@ -46,6 +46,7 @@ import { createPlusRecorder, validDay, validZetId } from './services/plusData.js
 import { createOffRouteTracker } from './services/offRoute.js';
 import { nightRouteIds } from './services/nightLines.js';
 import { bikeStations } from './services/bikeShare.js';
+import { createTrainFeed } from './services/trains.js';
 import { runSchedule, scheduledTripsNow, tripBounds } from './services/runSchedule.js';
 import { buildSeoIndex, byLine, renderEnglishLanding, renderLineIndex, renderLinePage, renderSitemap, renderStopIndex, renderStopPage, routeType, slugify } from './services/seoPages.js';
 import { plusFree } from './services/designPayments.js';
@@ -1132,6 +1133,15 @@ app.get('/api/bikes/zagreb', asyncRoute(async (req, res) => {
   const payload = await bikeStations();
   if (!payload) return res.status(503).json({ error: 'Podaci o biciklima trenutačno nisu dostupni.' });
   res.set('Cache-Control', 'public, max-age=60').json(payload);
+}));
+
+const liveTrains = createTrainFeed();
+app.get('/api/trains', vehiclesLimiter, asyncRoute(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if ((await readDashboardSettings()).hideLiveVehicles) return res.status(503).json({ error: 'Prikaz vozila uživo trenutačno je isključen.' });
+  const payload = await liveTrains();
+  if (!payload) return res.status(503).json({ error: 'Položaji vlakova trenutačno nisu dostupni.' });
+  res.json(payload);
 }));
 
 // Javni popis rijetkih vozila (za kolekciju): samo ZET ID, vrsta i model

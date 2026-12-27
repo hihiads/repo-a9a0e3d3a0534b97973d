@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react';
 import { locale, t } from '../../src/services/i18n';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import AuthModal from '../../src/components/Auth/AuthModal';
 import CookieNotice from '../../src/components/CookieNotice';
 import SiteAnnouncement from '../../src/components/SiteAnnouncement';
@@ -16,6 +16,9 @@ import { alertsAllowed, requestAlertPermission, showAlert } from '../../src/serv
 import InstallAppPrompt from '../../src/components/InstallAppPrompt';
 import TransitLoadingAnimation from '../../src/components/TransitLoadingAnimation';
 import { reportActivity } from '../../src/services/activity';
+
+// Karta je teška (Leaflet, MapLibre) pa se učitava tek kad je netko otvori
+const TrainMap = lazy(() => import('./TrainMap'));
 
 function Icon({ name, size = 16 }: { name: 'swap' | 'clock' | 'locate' | 'login' | 'logout' | 'pin' | 'train' | 'wifi'; size?: number }) {
   const paths: Record<string, ReactNode> = {
@@ -114,6 +117,7 @@ export default function TransitlyHzpp() {
   const [showAuth, setShowAuth] = useState(false);
   const [showTrainSearch, setShowTrainSearch] = useState(false);
   const [trainNumber, setTrainNumber] = useState('');
+  const [showMap, setShowMap] = useState(() => window.location.hash === '#karta');
   const [showSiteMenu, setShowSiteMenu] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const appearance = useSiteDesign();
@@ -365,11 +369,15 @@ export default function TransitlyHzpp() {
     <div className="workspace">
       {showTrainSearch && <label id="train-search" className="train-search">
         <Search size={17} aria-hidden="true" />
-        <input type="search" autoFocus maxLength={24} value={trainNumber} aria-label={t("Broj vlaka u rezultatima")}
-          placeholder={t("Broj vlaka u rezultatima")} onChange={event => setTrainNumber(event.target.value)}
+        <input type="search" autoFocus maxLength={24} value={trainNumber} aria-label={showMap ? t("Broj vlaka na karti") : t("Broj vlaka u rezultatima")}
+          placeholder={showMap ? t("Broj vlaka na karti") : t("Broj vlaka u rezultatima")} onChange={event => setTrainNumber(event.target.value)}
           onKeyDown={event => { if (event.key === 'Escape') { setShowTrainSearch(false); setTrainNumber(''); } }} />
       </label>}
-      <aside className="side-panel">
+      <div className="view-switch">
+        <button type="button" aria-pressed={!showMap} onClick={() => setShowMap(false)}>{t("Planer")}</button>
+        <button type="button" aria-pressed={showMap} onClick={() => setShowMap(true)}>{t("Karta uživo")}</button>
+      </div>
+      {showMap ? <Suspense fallback={<TransitLoadingAnimation mode="train" label={t("Učitavam kartu…")} compact />}><TrainMap query={trainQuery} minimal={appearance.design === 'minimal'} /></Suspense> : <><aside className="side-panel">
         <div className="panel-heading"><div><span className="eyebrow">{t("PLANER PUTOVANJA VLAKOM")}</span><h1>{t("Gdje i kada putuješ?")}</h1></div><div className="round-icon"><Icon name="train" size={19} /></div></div>
         <form onSubmit={submitSearch}>
           <div className="route-form">
@@ -460,7 +468,7 @@ export default function TransitlyHzpp() {
         <div className="panel-footnote">{t("Polasci i kašnjenja preuzeti su iz HŽPP-ovih podataka. HŽPP ne šalje GPS lokaciju vlaka; stanica uz kašnjenje označava zadnju prijavu, ne položaj uživo.") + " "}<a href="/about/">{t("O Transitlyju")}</a> · <a href="/terms">{t("Uvjeti korištenja")}</a></div>
       </aside>
 
-      <section className="data-note" aria-live="polite"><span className="status-dot" />{search ? isToday ? <>{" " + t("Današnji polasci osvježavaju se svakih 30 sekundi") + " "}<span>·</span> {time(now)}</> : " " + t("Raspored za odabrani datum") : " " + t("Unesi relaciju i datum za prikaz polazaka")}</section>
+      <section className="data-note" aria-live="polite"><span className="status-dot" />{search ? isToday ? <>{" " + t("Današnji polasci osvježavaju se svakih 30 sekundi") + " "}<span>·</span> {time(now)}</> : " " + t("Raspored za odabrani datum") : " " + t("Unesi relaciju i datum za prikaz polazaka")}</section></>}
     </div>
     {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} darkMode={darkMode}
       onThemeToggle={() => setDarkMode(enabled => !enabled)} appearance={appearance}

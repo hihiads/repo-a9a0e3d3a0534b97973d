@@ -13,7 +13,7 @@ Transitly is not an official ZET or HŽPP app. It uses ZET's public GTFS and GTF
 - Vehicle details: fleet (garage) number, model, bus registration, run number (e.g. 234/2) and a low-floor filter
 - Vehicle history: which vehicle ran on which line in the last 7 days
 - Favourite lines and stops, tracked departures and arrival alerts (optional free account)
-- HŽPP (Croatian Railways) train search with departures, arrivals, connections and delays
+- HŽPP (Croatian Railways) live train map (estimated positions, data by hzpp.top) and train search with departures, arrivals, connections and delays
 - Installable on a phone's home screen; light and dark mode
 
 ## Links
