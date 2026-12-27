@@ -59,5 +59,9 @@ export function runCity(map: GlMap, layer: CityLayer, { reduced, zoom, riding, f
     if (document.hidden) hidden = window.setTimeout(() => layer.release(), 20_000); else map.triggerRepaint();
   };
   document.addEventListener('visibilitychange', visibility);
-  return () => { cancelAnimationFrame(frame); window.clearTimeout(hidden); document.removeEventListener('visibilitychange', visibility); };
+  return () => {
+    cancelAnimationFrame(frame); window.clearTimeout(hidden); document.removeEventListener('visibilitychange', visibility);
+    // Gašenje karte namjerno gubi WebGL kontekst; bez ovoga bi sloj to prijavio kao kvar uređaja
+    if (map.getLayer(layer.id)) map.removeLayer(layer.id);
+  };
 }
