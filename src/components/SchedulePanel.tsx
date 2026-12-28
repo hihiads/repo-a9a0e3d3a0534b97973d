@@ -1,12 +1,12 @@
 import { t } from '../services/i18n';
 import { vehicleTypeColor, vehicleTypeLabel } from '../services/vehicleType';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type KeyboardEvent } from 'react';
 import { Route, Stop, Departure } from '../types';
 import type { RouteDirection } from '../api';
 import DelayBadge from './DelayBadge';
 import { api } from '../api';
 import { useAuth } from '../contexts/AuthContext';
-import { readStoredStringList } from '../services/localPreferences';
+import { readStoredStringList, writePreference } from '../services/localPreferences';
 import { isNativeApp } from '../services/platform';
 import { cancelDepartureReminders, requestDepartureNotificationPermission, scheduleDepartureReminders } from '../services/localDepartureNotifications';
 import TransitLoadingAnimation from './TransitLoadingAnimation';
@@ -145,7 +145,7 @@ export default function SchedulePanel({ cityId, initialStopId, initialTab, embed
       return newKey;
     });
     if (changed) {
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      writePreference(storageKey, JSON.stringify(next));
       setTracked(next);
     }
   }
@@ -156,7 +156,7 @@ export default function SchedulePanel({ cityId, initialStopId, initialTab, embed
     const removing = tracked.includes(key);
     const next = removing ? tracked.filter(item => item !== key) : [...tracked, key];
     setTracked(next);
-    localStorage.setItem(`transit-atlas-tracked:${user.id}`, JSON.stringify(next));
+    writePreference(`transit-atlas-tracked:${user.id}`, JSON.stringify(next));
     if (isNativeApp() && (removing || notificationsEnabled)) {
       try {
         if (removing) await cancelDepartureReminders(key);
@@ -173,7 +173,7 @@ export default function SchedulePanel({ cityId, initialStopId, initialTab, embed
     const next = favorites.includes(id) ? favorites.filter(item => item !== id) : [...favorites, id];
     if (kind === 'route') setFavoriteRoutes(next);
     else setFavoriteStops(next);
-    localStorage.setItem(`transit-atlas-favorite-${kind === 'route' ? 'routes' : 'stops'}:${user.id}`, JSON.stringify(next));
+    writePreference(`transit-atlas-favorite-${kind === 'route' ? 'routes' : 'stops'}:${user.id}`, JSON.stringify(next));
   }
 
   async function enableNotifications() {
@@ -223,11 +223,15 @@ export default function SchedulePanel({ cityId, initialStopId, initialTab, embed
   }
 
   return (
-    <div className={`fixed inset-x-0 top-0 flex flex-col overflow-hidden bg-white ${embedded ? 'native-tab-page z-[1100]' : 'bottom-0 z-[1500]'}`}>
+    <div {...(!embedded && { role: 'dialog', 'aria-modal': true, onKeyDown: (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); } })} aria-labelledby="schedule-title"
+      className={`fixed inset-x-0 top-0 flex flex-col overflow-hidden bg-white ${embedded ? 'native-tab-page z-[1100]' : 'bottom-0 z-[1500]'}`}>
       {/* Header */}
       <div className={`bg-slate-800 text-white p-4 flex items-center justify-between ${embedded ? 'pt-[calc(env(safe-area-inset-top)+1rem)]' : ''}`}>
-        <h2 className="text-xl font-bold">{t("Linije i polasci")}</h2>
+        <h2 id="schedule-title" className="text-xl font-bold">{t("Linije i polasci")}</h2>
         {!embedded && <button
+          type="button"
+          autoFocus
+          aria-label={t("Zatvori")}
           onClick={onClose}
           className="text-white hover:text-gray-300 transition-colors"
         >

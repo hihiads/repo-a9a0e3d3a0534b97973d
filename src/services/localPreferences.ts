@@ -6,3 +6,12 @@ export function readStoredStringList(key: string): string[] {
     return [];
   }
 }
+
+/** Čitanje i pisanje postavki koje ne ruši stranicu kad preglednik blokira pohranu ili je ona puna. */
+export function readPreference(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+export function writePreference(key: string, value: string) {
+  try { localStorage.setItem(key, value); } catch { /* postavka vrijedi samo za ovaj posjet */ }
+}

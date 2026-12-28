@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ArrowDownUp, BellRing, Briefcase, Bus, ChevronDown, Clock, Footprints, Home, LocateFixed, MapPin, Share2, Store, TrainFront, TramFront, Trash2, TriangleAlert, X } from 'lucide-react';
 import { t } from '../services/i18n';
 import { getDevicePosition } from '../services/deviceLocation';
@@ -40,6 +40,7 @@ function PlaceField({ label, place, autoFocus, onChange, onPickOnMap }: {
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [typed]);
 
+  const listId = useId();
   function choose(next: Place) {
     onChange(next);
     setQuery('');
@@ -62,14 +63,14 @@ function PlaceField({ label, place, autoFocus, onChange, onPickOnMap }: {
     onKeyDown={event => { if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); } }}>
     <label className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-300 bg-white px-3 focus-within:ring-2 focus-within:ring-teal-700">
       <span className="w-14 shrink-0 text-xs font-semibold text-slate-600">{label}</span>
-      <input type="text" autoFocus={autoFocus} autoComplete="off" maxLength={80} role="combobox" aria-expanded={open} aria-autocomplete="list"
+      <input type="text" autoFocus={autoFocus} autoComplete="off" maxLength={80} role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
         value={open ? query : place?.name ?? ''} placeholder={place && open ? place.name : t("Adresa, mjesto ili stanica")}
         onFocus={() => setOpen(true)} onChange={event => { setQuery(event.target.value); setOpen(true); }}
         onKeyDown={event => { if (event.key === 'Enter' && results?.[0]) { event.preventDefault(); choose(results[0]); (event.target as HTMLElement).blur(); } }}
         className="planner-input min-h-11 w-full min-w-0 bg-transparent text-base font-semibold" />
     </label>
     {message && <p role="status" className="px-1 pt-1 text-xs text-slate-600">{message}</p>}
-    {open && <ul className="anim-drop absolute inset-x-0 top-full z-20 mt-1 max-h-[50dvh] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
+    {open && <ul id={listId} className="anim-drop absolute inset-x-0 top-full z-20 mt-1 max-h-[50dvh] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
       {results === null ? <>
         {row('me', <LocateFixed size={17} aria-hidden="true" />, t("Moja lokacija"), undefined, locate)}
         {saved.home && row('home', <Home size={17} aria-hidden="true" />, t("Dom"), saved.home.name, () => choose(saved.home!))}

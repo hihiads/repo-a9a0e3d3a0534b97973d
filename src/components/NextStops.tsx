@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { locale, t } from '../services/i18n';
+import { pollVisible } from '../services/pollVisible';
 import type { Vehicle, VehicleProfile } from '../types';
 
 type ProfileStop = VehicleProfile['stops'][number];
@@ -25,17 +26,16 @@ export default function NextStops({ vehicle, count = 3 }: { vehicle: Vehicle; co
   useEffect(() => {
     if (vehicle.source === 'demo' || !vehicle.tripId) return;
     const controller = new AbortController();
-    let timer = 0;
     setStops(null);
     async function refresh() {
       try {
         const profile = await api.getVehicleProfile(vehicle.id, controller.signal);
         if (!controller.signal.aborted) { setStops(profile.stops); setNow(Date.now()); }
       } catch { /* zadržava zadnje stanje; kartica i bez ovoga radi */ }
-      if (!controller.signal.aborted) timer = window.setTimeout(refresh, 15_000);
     }
     void refresh();
-    return () => { controller.abort(); window.clearTimeout(timer); };
+    const stop = pollVisible(refresh, 15_000);
+    return () => { controller.abort(); stop(); };
   }, [vehicle.id, vehicle.tripId, vehicle.source]);
 
   const next = (stops ?? []).filter(stop => (stop.status === 'current' || stop.status === 'upcoming') && stop.etaSource !== 'skipped').slice(0, count);

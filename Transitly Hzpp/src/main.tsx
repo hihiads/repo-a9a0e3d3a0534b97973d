@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './TransitlyHzpp';
+import ErrorBoundary from '../../src/components/ErrorBoundary';
 import { AuthProvider } from '../../src/contexts/AuthContext';
 import { SiteDesignProvider } from '../../src/services/siteDesign';
 import { localizeDocument } from '../../src/services/i18n';
@@ -14,5 +15,5 @@ localizeDocument();
 registerAlertWorker();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode><AuthProvider><SiteDesignProvider><App /></SiteDesignProvider></AuthProvider></React.StrictMode>
+  <React.StrictMode><ErrorBoundary><AuthProvider><SiteDesignProvider><App /></SiteDesignProvider></AuthProvider></ErrorBoundary></React.StrictMode>
 );

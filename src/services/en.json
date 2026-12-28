@@ -437,10 +437,8 @@
   "Nešto nije učitano": "Something didn't load",
   "Nije moguće učitati gradove": "Could not load cities",
   "Nije moguće učitati linije": "Could not load routes",
-  "Nije moguće učitati podatke o vozilima": "Could not load vehicle data",
   "Nije moguće učitati polaske sa stanice": "Could not load departures from the stop",
   "Nije moguće učitati polaske. Pokušajte ponovno.": "Could not load departures. Try again.",
-  "Nije moguće učitati popis gradova": "Could not load the list of cities",
   "Nije moguće učitati profil vozila": "Could not load the vehicle profile",
   "Nije moguće učitati stanice": "Could not load stops",
   "Nije moguće učitati status prijave": "Could not load the authentication status",
@@ -738,7 +736,7 @@
   "Vrijeme polaska": "Departure time",
   "Vrsta prijevoza": "Transport type",
   "Vrsta vozila": "Vehicle type",
-  "Web-prijava koristi Google Identity Services; instalirana aplikacija koristi email i lozinku. Zaštitu prijave lozinkom, registracije i zahtjeva za reset lozinke pruža Cloudflare Turnstile. Karta učitava pločice s poslužitelja OpenFreeMap, a ako on nije dostupan, sa Stadia Mapsa. Zasebna funkcija analize fotografija oglasa šalje odabrane fotografije i unesene pojedinosti Google Gemini API-ju tek kada pokrenete analizu; poslužitelj uklanja metapodatke poput EXIF lokacije prije slanja, a slike se obrađuju u memoriji poslužitelja i ne pohranjuju se u Transitlyjevu bazu. Googleovu obradu izvan Transitlyja uređuju Googleovi uvjeti. Poslužiteljska aplikacija koristi Amazon Web Services, bazu MongoDB i email uslugu podešenu kroz konfiguraciju poslužitelja. Email usluga prima adrese primatelja i sadržaj poruka za potvrdu računa, reset lozinke i roditeljsku suglasnost. Konkretan podugovaratelj i regija ovise o postavkama okruženja i trenutačno nisu potvrđeni.": "Web sign-in uses Google Identity Services. The installed app uses email and password. Cloudflare Turnstile protects password sign-in, registration and password reset requests. The map loads tiles from OpenFreeMap or, if it is unavailable, from Stadia Maps. A separate listing-photo analysis feature sends the selected photos and entered details to the Google Gemini API only when you start analysis. The server strips metadata such as EXIF location before sending photos. It processes photos in memory and does not store them in Transitly's database. Google's terms govern processing outside Transitly. The server uses Amazon Web Services, a MongoDB database and an email service set in the server configuration. The email service receives recipient addresses and the contents of account verification, password reset and parental consent messages. The specific subprocessor and region depend on the environment configuration and are currently unconfirmed.",
+  "Web-prijava koristi Google Identity Services; instalirana aplikacija koristi email i lozinku. Zaštitu prijave lozinkom, registracije i zahtjeva za reset lozinke pruža Cloudflare Turnstile. Karta učitava pločice s poslužitelja OpenFreeMap, a ako on nije dostupan, sa Stadia Mapsa. Googleovu obradu izvan Transitlyja uređuju Googleovi uvjeti. Poslužiteljska aplikacija koristi Amazon Web Services, bazu MongoDB i email uslugu podešenu kroz konfiguraciju poslužitelja. Email usluga prima adrese primatelja i sadržaj poruka za potvrdu računa, reset lozinke i roditeljsku suglasnost. Konkretan podugovaratelj i regija ovise o postavkama okruženja i trenutačno nisu potvrđeni.": "Web sign-in uses Google Identity Services. The installed app uses email and password. Cloudflare Turnstile protects password sign-in, registration and password reset requests. The map loads tiles from OpenFreeMap or, if it is unavailable, from Stadia Maps. Google's terms govern processing outside Transitly. The server uses Amazon Web Services, a MongoDB database and an email service set in the server configuration. The email service receives recipient addresses and the contents of account verification, password reset and parental consent messages. The specific subprocessor and region depend on the environment configuration and are currently unconfirmed.",
   "Za {0} min": "In {0} min",
   "Za odabranu relaciju i datum nema dostupnih vlakova.": "No trains are available for this route and date.",
   "Za ovu adresu koristite postojeći način prijave.": "Use the existing sign-in method for this email address.",
@@ -1219,5 +1217,10 @@
   "Linija, garažni broj ili stajalište": "Line, fleet number or stop",
   "Stanica PID-a": "PID stop",
   "PID · uživo": "PID · live",
-  "Položaj procijenjen od zadnjeg GPS-a": "Position estimated from the last GPS fix"
+  "Položaj procijenjen od zadnjeg GPS-a": "Position estimated from the last GPS fix",
+  "Transitly trenutačno ne odgovara. Pokušavamo ponovno…": "Transitly is not responding right now. Trying again…",
+  "Osvježi stranicu": "Refresh the page",
+  "Provjeri internetsku vezu i pokušaj ponovno.": "Check your internet connection and try again.",
+  "Nema veze": "No connection",
+  "Nema veze s Transitlyjem. Položaji vozila nisu svježi.": "No connection to Transitly. Vehicle positions are out of date."
 }

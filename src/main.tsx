@@ -6,6 +6,7 @@ import { SiteDesignProvider } from './services/siteDesign';
 import { localizeDocument, t } from './services/i18n';
 import { registerAlertWorker } from './services/alerts';
 import TransitLoadingAnimation from './components/TransitLoadingAnimation';
+import ErrorBoundary from './components/ErrorBoundary';
 import './index.css';
 import { christmasSeason } from './services/christmas';
 import 'leaflet/dist/leaflet.css';
@@ -30,6 +31,7 @@ try { if (localStorage.getItem('transit-large-text') === '1') document.documentE
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
+    <ErrorBoundary>
     <React.Suspense fallback={<div className="transit-loader-page"><TransitLoadingAnimation mode="tram" label={t("Učitavam…")} /></div>}>
     {window.location.pathname === '/auth/turnstile' ? <NativeTurnstilePage /> :
       window.location.pathname === '/admin' ? <AdminPanel /> : <AuthProvider><SiteDesignProvider>{window.location.pathname === '/confirm-parent' ? <ParentConsentPage /> : window.location.pathname === '/delete-account' ? <AccountDeletionPage /> : ['/privacy', '/terms', '/cookies'].includes(window.location.pathname) ? <LegalPage /> : ['/status', '/feedback'].includes(window.location.pathname) ? <TransitHelp feedback={window.location.pathname === '/feedback'} /> : /^(\/praha)?\/vehicle-history\/?$/.test(window.location.pathname) ? (
@@ -38,5 +40,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         </React.Suspense>
       ) : <App />}</SiteDesignProvider></AuthProvider>}
     </React.Suspense>
+    </ErrorBoundary>
   </React.StrictMode>
 );

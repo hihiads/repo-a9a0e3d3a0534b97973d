@@ -27,7 +27,9 @@ import { useAuth } from './contexts/AuthContext';
 import { Vehicle, City, Route, Stop, TransitShape, BikeStation } from './types';
 import CookieNotice from './components/CookieNotice';
 import Presence from './components/Presence';
-import { readStoredStringList } from './services/localPreferences';
+import { readPreference, readStoredStringList, writePreference } from './services/localPreferences';
+import { pollVisible } from './services/pollVisible';
+import { LoadError } from './components/ErrorBoundary';
 import { applyTheme, readTheme } from './services/theme';
 import { getDevicePosition } from './services/deviceLocation';
 import { API_ROOT, isNativeApp } from './services/platform';
@@ -64,7 +66,7 @@ function isZagrebNight(now = new Date()) {
 }
 
 function App() {
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const [selectedCity, setSelectedCity] = useState<City | null>(null);
   // Android/iOS: vlastiti izgled aplikacije (donja traka, karta preko cijelog ekrana); web ostaje kakav jest
   const native = isNativeApp();
@@ -99,11 +101,13 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [maintenance, setMaintenance] = useState(false);
   const [dataStatus, setDataStatus] = useState<'demo' | 'live' | 'unavailable'>('demo');
+  // Poslužitelj ne odgovara 15–20 s: vozila na karti su stara i to mora pisati
+  const [offline, setOffline] = useState(false);
   const [showStops, setShowStops] = useState(false);
   // Bajs (javni bicikli): sloj na karti, osvježava se svake minute dok je uključen
   const [showBikes, setShowBikes] = useState(() => { try { return localStorage.getItem('transit-show-bikes') === '1'; } catch { return false; } });
   const [bikeStations, setBikeStations] = useState<BikeStation[]>([]);
-  const [showSelectedRoute, setShowSelectedRoute] = useState(() => localStorage.getItem('transit-show-selected-route') !== '0');
+  const [showSelectedRoute, setShowSelectedRoute] = useState(() => readPreference('transit-show-selected-route') !== '0');
   const [tripStops, setTripStops] = useState<Stop[]>([]);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [mapCenter, setMapCenter] = useState<[number, number]>([45.815, 15.9819]);
@@ -125,7 +129,7 @@ function App() {
   // Kad admin zatvori stranicu, otvoreni tab se osvježi i server prikaže ekran radova (native app ima lokalni bundle)
   useEffect(() => {
     if (!/^https?:$/.test(window.location.protocol)) return;
-    const timer = window.setInterval(async () => {
+    return pollVisible(async () => {
       try {
         const response = await fetch(`${API_ROOT}/transit-status`, { cache: 'no-store' });
         if (response.ok && (await response.json()).siteClosed === true) window.location.reload();
@@ -133,7 +137,6 @@ function App() {
         // Bez mreže ostajemo na trenutnoj stranici
       }
     }, 60000);
-    return () => window.clearInterval(timer);
   }, []);
 
   const [selectedType, setSelectedType] = useState<'all' | 'bus' | 'tram' | 'trolleybus'>('all');
@@ -151,8 +154,8 @@ function App() {
   };
   const [vehicleIconStyle, setVehicleIconStyle] = useVehicleIconStyle();
   const { favorites, toggleLine: toggleFavoriteLine, toggleStop: toggleFavoriteStop } = useFavorites();
-  const [onlyFavorites, setOnlyFavorites] = useState(() => localStorage.getItem('transit-only-favorites') === '1');
-  const [onlyLowFloor, setOnlyLowFloor] = useState(() => localStorage.getItem('transit-only-low-floor') === '1');
+  const [onlyFavorites, setOnlyFavorites] = useState(() => readPreference('transit-only-favorites') === '1');
+  const [onlyLowFloor, setOnlyLowFloor] = useState(() => readPreference('transit-only-low-floor') === '1');
 
   useEffect(() => startPresenceReports(), []);
 
@@ -192,18 +195,26 @@ function App() {
   useEffect(() => {
     api.getAuthStatus().then(setAuthStatus).catch(() => {}).finally(() => setAuthReady(true));
     const refreshAuthStatus = () => api.getAuthStatus().then(setAuthStatus).catch(() => {});
-    const interval = window.setInterval(refreshAuthStatus, 30000);
-    window.addEventListener('focus', refreshAuthStatus);
-    api.getCities()
+    const stopRefresh = pollVisible(refreshAuthStatus, 5 * 60_000);
+    let citiesRetry: number | undefined;
+    const loadCities = () => api.getCities()
       .then(cities => {
+        setError(null);
+        // Dok poslužitelj nije odgovarao, ni prijava se nije mogla provjeriti
+        if (citiesRetry !== undefined) { void refreshUser(); void refreshAuthStatus(); }
         const activeCity = cities.find(c => c.id === networkCityId && c.status === 'active');
         setPragueAvailable(cities.some(c => c.id === 'praha'));
+        setTransitDataLoading(Boolean(activeCity));
         if (activeCity) setSelectedCity(activeCity);
-        else setTransitDataLoading(false);
       })
-      .catch(() => { setError(t("Nije moguće učitati popis gradova")); setTransitDataLoading(false); })
+      .catch(() => {
+        setError(t("Transitly trenutačno ne odgovara. Pokušavamo ponovno…"));
+        setTransitDataLoading(false);
+        citiesRetry = window.setTimeout(loadCities, 5000);
+      })
       .finally(() => setLoading(false));
-    return () => { window.clearInterval(interval); window.removeEventListener('focus', refreshAuthStatus); };
+    void loadCities();
+    return () => { stopRefresh(); window.clearTimeout(citiesRetry); };
   }, []);
 
   useEffect(() => {
@@ -218,6 +229,7 @@ function App() {
     setSelectedStop(null);
     setLocationMessage('');
     setNearestDistance(null);
+    setOffline(false);
     let cancelled = false;
 
     if (selectedCity.status !== 'active') {
@@ -248,7 +260,8 @@ function App() {
       })
       .catch(() => {
         if (cancelled) return;
-        setError(t("Nije moguće učitati podatke o vozilima"));
+        // Karta se svejedno otvara, a vozila stižu čim poslužitelj odgovori
+        setOffline(true);
         setVehicles([]);
       })
       .finally(() => {
@@ -332,11 +345,16 @@ function App() {
     };
 
     // Osvježi podatke svakih 10 sekundi; dok je tab skriven preskačemo, a pri povratku odmah osvježimo
+    let waitingSince = 0;
     const refreshVehicles = () => {
       if (selectedCity.status !== 'active') return;
+      waitingSince ||= Date.now();
+      if (Date.now() - waitingSince > 14_000) setOffline(true);
       api.getVehicles(selectedCity.id)
         .then(response => {
           if (cancelled) return;
+          waitingSince = 0;
+          setOffline(false);
           setVehicles(response.vehicles);
           setDataStatus(response.status);
           setMaintenance(Boolean(response.maintenance));
@@ -345,7 +363,7 @@ function App() {
         .catch(() => {});
     };
     const interval = setInterval(() => { if (!document.hidden) refreshVehicles(); }, 5000);
-    const onVisibilityChange = () => { if (!document.hidden) refreshVehicles(); };
+    const onVisibilityChange = () => { if (!document.hidden) { waitingSince = 0; refreshVehicles(); } };
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
@@ -469,8 +487,8 @@ function App() {
     const load = () => fetch(`${API_ROOT}/bikes/zagreb`).then(response => response.ok ? response.json() : null)
       .then(result => { if (active && result?.stations) setBikeStations(result.stations); }).catch(() => {});
     void load();
-    const timer = window.setInterval(load, 60_000);
-    return () => { active = false; window.clearInterval(timer); };
+    const stop = pollVisible(load, 60_000);
+    return () => { active = false; stop(); };
   }, [showBikes]);
 
   // Podijeljena vožnja /?vozilo=ZET ID: kad stignu vozila uživo, odabire to vozilo i centrira kartu na njega
@@ -556,16 +574,7 @@ function App() {
     );
   }
 
-  if (error) {
-    return (
-      <div className="flex h-full w-full items-center justify-center bg-[#f3f7f6] p-4">
-        <div className="max-w-md rounded-3xl border border-rose-100 bg-white p-8 text-center shadow-xl shadow-slate-900/5">
-          <div className="mb-2 text-xl font-bold text-slate-900">{t("Nešto nije učitano")}</div>
-          <div className="text-sm leading-6 text-slate-600">{error}</div>
-        </div>
-      </div>
-    );
-  }
+  if (error) return <LoadError text={error} />;
 
   const selectedRouteIds = selectedVehicle
     ? [
@@ -591,9 +600,9 @@ function App() {
     favoriteLines: favorites.lines,
     favoriteStops: favorites.stops,
     onlyFavorites,
-    onOnlyFavoritesChange: (value: boolean) => { setOnlyFavorites(value); localStorage.setItem('transit-only-favorites', value ? '1' : '0'); },
+    onOnlyFavoritesChange: (value: boolean) => { setOnlyFavorites(value); writePreference('transit-only-favorites', value ? '1' : '0'); },
     onlyLowFloor,
-    onOnlyLowFloorChange: (value: boolean) => { setOnlyLowFloor(value); localStorage.setItem('transit-only-low-floor', value ? '1' : '0'); },
+    onOnlyLowFloorChange: (value: boolean) => { setOnlyLowFloor(value); writePreference('transit-only-low-floor', value ? '1' : '0'); },
     onToggleFavoriteLine: toggleFavoriteLine,
     onFavoriteStopSelect: openFavoriteStop,
   };
@@ -835,14 +844,17 @@ function App() {
         <Suspense fallback={null}><AuthModal onClose={() => setShowAuthModal(false)} loginEnabled={authStatus.loginEnabled} registrationEnabled={authStatus.registrationEnabled} /></Suspense>
       )}</Presence>
       {shareNotice && <p role="status" className="anim-panel fixed inset-x-0 bottom-6 z-[1600] mx-auto w-[min(90vw,24rem)] rounded-xl bg-slate-900 px-4 py-3 text-center text-sm text-white shadow-lg">{shareNotice}</p>}
-      <CookieNotice />
+      {!(selectedVehicle || selectedStop || profileVehicle || showSchedule || showPlanner || showSettings || showNotifications || showRides || plus || showAuthModal) && <CookieNotice />}
     </>);
 
   // Status "unavailable" za Zagreb šalje samo naš server kad ne dobije ZET-ov feed
-  const zetDown = <ZetDownPopup down={networkCityId === 'zagreb' && !maintenance && dataStatus === 'unavailable'} live={dataStatus === 'live'} predicted={vehicles[0]?.source === 'gtfs'} />;
+  const zetDown = <>
+    {offline && <p role="status" className="relative z-[1001] shrink-0 bg-amber-100 px-3 py-2 text-sm text-amber-950">{t("Nema veze s Transitlyjem. Položaji vozila nisu svježi.")}</p>}
+    <ZetDownPopup down={networkCityId === 'zagreb' && !maintenance && dataStatus === 'unavailable'} live={dataStatus === 'live'} predicted={vehicles[0]?.source === 'gtfs'} />
+  </>;
 
   if (native) {
-    const statusDot = dataStatus === 'live' ? 'bg-emerald-500' : dataStatus === 'demo' ? 'bg-amber-400' : 'bg-rose-500';
+    const statusDot = offline ? 'bg-rose-500' : dataStatus === 'live' ? 'bg-emerald-500' : dataStatus === 'demo' ? 'bg-amber-400' : 'bg-rose-500';
     return (
       <div className="native-app relative h-full w-full overflow-hidden bg-[#f3f7f6]">
         <SiteAnnouncement line={selectedVehicle?.line || selectedLine} />
@@ -917,7 +929,7 @@ function App() {
       <SiteHeader
         vehicleCount={filteredVehicles.length}
         totalVehicles={vehicles.length}
-        dataStatus={dataStatus}
+        dataStatus={offline ? 'offline' : dataStatus}
         onAuthClick={() => setShowAuthModal(true)}
         loginEnabled={authStatus.loginEnabled}
         registrationEnabled={authStatus.registrationEnabled}

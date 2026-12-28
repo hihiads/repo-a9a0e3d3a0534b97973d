@@ -58,8 +58,7 @@ import { buildSeoIndex, byLine, renderEnglishLanding, renderLineIndex, renderLin
 import { plusFree } from './services/designPayments.js';
 import { readAnnouncement } from './services/siteAnnouncement.js';
 import { startAnnouncementWorker } from './services/announcements.js';
-import secondLookRoutes from './routes/secondlook.js';
-import { apiLimiter, asyncRoute, heavyLimiter, pageLimiter, planLimiter, redirectToHttps, vehiclesLimiter } from './middleware/security.js';
+import { apiLimiter, asyncRoute, heavyLimiter, pageLimiter, planLimiter, redirectToHttps, shapesLimiter, slowLimiter, vehiclesLimiter } from './middleware/security.js';
 import { redirectAdminHome, requireAdminAccess } from './middleware/adminAccess.js';
 import { attachUser, requireAuth } from './middleware/auth.js';
 import { activateAuthentication, getAuthenticationSessionMiddleware } from './services/authRuntime.js';
@@ -826,8 +825,7 @@ setInterval(() => {
   const failed = [!gtfsLoaded && `ZET (${gtfsLoadError ?? 'nije učitan'})`, !hzppLoaded && 'HŽPP'].filter(Boolean);
   if (!failed.length) return;
   sendOpsAlert('Transitly: učitavanje voznog reda nije uspjelo',
-    `Na produkciji nisu učitane stanice ni vozni red: ${failed.join(', ')}.\nProvjera: ${new Date().toISOString()}`,
-    'dinmulajusufovic@gmail.com')
+    `Na produkciji nisu učitane stanice ni vozni red: ${failed.join(', ')}.\nProvjera: ${new Date().toISOString()}`)
     .then(sent => sent || console.error('[Load alert] SMTP nije postavljen, mail nije poslan'))
     .catch(error => console.error('[Load alert]', error.name));
 }, 2 * 60 * 60 * 1000).unref();
@@ -1105,7 +1103,7 @@ async function fetchRealtimeVehiclesFromZet() {
 
 app.get(['/api/health', '/api/system/status'], (req, res) => res.set('Cache-Control', 'no-store').json({ status: 'ok' }));
 
-app.get('/api/vehicle-history', apiLimiter, asyncRoute(async (req, res) => {
+app.get('/api/vehicle-history', slowLimiter, asyncRoute(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const { today, earliest } = historyDates();
   const date = req.query.date ?? today;
@@ -1120,7 +1118,7 @@ app.get('/api/vehicle-history', apiLimiter, asyncRoute(async (req, res) => {
 }));
 
 // Registracija, garaža i model autobusa iz javnog popisa flote; ZET ID autobusa je broj vozila
-app.get('/api/vehicle-history/fleet/:zetId', apiLimiter, asyncRoute(async (req, res) => {
+app.get('/api/vehicle-history/fleet/:zetId', slowLimiter, asyncRoute(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const { zetId } = req.params;
   if (!/^\d{1,8}$/.test(zetId)) return res.sendStatus(400);
@@ -1302,7 +1300,6 @@ rateLimit({ ...reportLimit, limit: 6, keyGenerator: req => req.session.userId })
 }));
 
 app.use('/api/auth', useAuthSession, attachUser, authRoutes);
-app.use('/api', secondLookRoutes);
 
 // Obavijesti "vozilo stiže" (Web Push, vidi services/arrivalAlerts.js). Uređaj je određen svojim push
 // endpointom, pa popis i brisanje traže endpoint u tijelu zahtjeva (ne u URL-u, da ne završi u logovima).
@@ -1573,8 +1570,8 @@ app.get('/api/routes/:cityId', (req, res) => {
   sendStaticJson(req, res, payload);
 });
 
-// GTFS trase - heavy limiter
-app.get('/api/shapes/:cityId', heavyLimiter, (req, res) => {
+// GTFS trase
+app.get('/api/shapes/:cityId', shapesLimiter, (req, res) => {
   const { cityId } = req.params;
   const data = cityData(cityId);
   const loaded = cityLoaded(cityId);
@@ -2204,8 +2201,8 @@ async function proxyHzpp(req, res) {
     res.status(502).json({ error: 'HŽPP trenutačno nije dostupan.' });
   }
 }
-app.get('/hzpp-api/stations', apiLimiter, proxyHzpp);
-app.get('/hzpp-api/journeys-with-details/busInfo', apiLimiter, proxyHzpp);
+app.get('/hzpp-api/stations', slowLimiter, proxyHzpp);
+app.get('/hzpp-api/journeys-with-details/busInfo', slowLimiter, proxyHzpp);
 // Stranice za pretraživače (stanice i linije ZET-a), složene na poslužitelju
 const seoIndexCache = new WeakMap();
 function seoIndex() {

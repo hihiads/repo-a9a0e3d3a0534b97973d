@@ -12,9 +12,6 @@ export default defineConfig(({ mode }) => {
         transformIndexHtml: { order: 'pre', handler: html => html.replaceAll('%VITE_API_URL%', env.VITE_API_URL ?? '') }
       }
     ],
-    build: {
-      rollupOptions: { input: ['index.html', 'secondlook.html'] }
-    },
     server: {
       port: 3000,
       proxy: {

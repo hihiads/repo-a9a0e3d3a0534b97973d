@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import sharp from 'sharp';
 import { once } from 'node:events';
 import { request } from 'node:http';
 import { after, test } from 'node:test';
@@ -20,7 +19,6 @@ Object.assign(process.env, {
   ADMIN_RARE_VEHICLES_TOTP_SECRET: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
   APP_ORIGIN: 'https://transitly.test,https://localhost,capacitor://localhost',
   TURNSTILE_SECRET_KEY: 'fixture-turnstile-secret',
-  GEMINI_API_KEY: 'fixture-gemini-secret',
   PASSWORD_PEPPER: 'fixture-password-pepper'
 });
 
@@ -28,7 +26,6 @@ const { default: adminRoutes } = await import('../routes/admin.js');
 const { redirectAdminHome, requireAdminAccess } = await import('./adminAccess.js');
 const { verifyTurnstile } = await import('./turnstile.js');
 const { emailActionLimiter } = await import('./security.js');
-const { default: secondLookRoutes } = await import('../routes/secondlook.js');
 const { default: authRoutes } = await import('../routes/auth.js');
 const { default: User } = await import('../models/User.js');
 const { hashPassword } = await import('../utils/crypto.js');
@@ -41,7 +38,6 @@ app.get('/admin', requireAdminAccess, (req, res) => res.sendStatus(200));
 app.get(['/', '/index.html'], redirectAdminHome, (req, res) => res.sendStatus(200));
 app.use('/api/admin', adminRoutes);
 app.use(express.json());
-app.use(secondLookRoutes);
 let sessionFixture;
 app.use('/auth', (req, res, next) => { req.session = sessionFixture; next(); }, authRoutes);
 app.post('/verify', verifyTurnstile('login'), (req, res) => res.sendStatus(204));
@@ -248,36 +244,6 @@ test('unset NODE_ENV keeps auth, Turnstile, and SMTP in restricted mode', () => 
   delete env.NODE_ENV;
   const check = spawnSync(process.execPath, ['--input-type=module', '-e', script], { env });
   assert.equal(check.status, 0, String(check.stderr));
-});
-
-test('SecondLook validates the challenge before upload and sends cleaned JPEGs', async t => {
-  let requests = 0;
-  const photo = await sharp({ create: { width: 20, height: 20, channels: 3, background: 'white' } })
-    .withExif({ IFD0: { Artist: 'test-fixture' } }).jpeg().toBuffer();
-  assert.ok((await sharp(photo).metadata()).exif);
-  t.mock.method(globalThis, 'fetch', async (url, init) => {
-    const target = new URL(url);
-    const body = JSON.parse(init.body);
-    if (target.hostname === 'challenges.cloudflare.com') {
-      assert.equal(body.response, 'fixture-photo-token');
-      return Response.json({ success: true, hostname: 'transitly.test', action: 'analyze_photos' });
-    }
-    assert.equal(target.hostname, 'generativelanguage.googleapis.com');
-    const image = body.contents[0].parts.find(part => part.inlineData).inlineData;
-    assert.equal(image.mimeType, 'image/jpeg');
-    assert.equal((await sharp(Buffer.from(image.data, 'base64')).metadata()).exif, undefined);
-    requests++;
-    return Response.json({ candidates: [{ content: { parts: [{ text: 'OBSERVATIONS: Test image' }], role: 'model' } }] });
-  });
-  const endpoint = 'http://127.0.0.1:' + server.address().port + '/analyze-photos';
-  const headers = { origin: 'https://transitly.test' };
-  assert.equal((await localFetch(endpoint, { method: 'POST', headers, body: 'not multipart' })).status, 400);
-  assert.equal(requests, 0);
-  const form = new FormData();
-  form.set('images', new Blob([photo], { type: 'image/jpeg' }), 'fixture.jpg');
-  const response = await localFetch(endpoint, { method: 'POST', headers: { ...headers, 'X-Turnstile-Token': 'fixture-photo-token' }, body: form });
-  assert.equal(response.status, 200);
-  assert.equal(requests, 1);
 });
 
 test('account deletion requires password confirmation or a recent Google sign-in', async t => {

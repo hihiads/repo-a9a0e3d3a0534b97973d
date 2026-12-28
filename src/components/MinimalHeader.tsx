@@ -31,7 +31,7 @@ export default function MinimalHeader({
     ? { label: t("Uživo"), dot: 'bg-emerald-500' }
     : dataStatus === 'demo'
       ? { label: t("Demo podaci"), dot: 'bg-amber-400' }
-      : { label: t("Feed nedostupan"), dot: 'bg-red-600' };
+      : { label: dataStatus === 'offline' ? t("Nema veze") : t("Feed nedostupan"), dot: 'bg-red-600' };
   const button = 'flex min-h-10 items-center gap-2 border border-[color:var(--ink)] px-3 text-xs font-bold uppercase transition-colors hover:bg-[color:var(--ink)] hover:text-[color:var(--paper)] aria-expanded:bg-[color:var(--ink)] aria-expanded:text-[color:var(--paper)]';
 
   return (

@@ -2,8 +2,6 @@
   "Polazak za 10 minuta": "Odjezd za 10 minut",
   "Vrijeme polaska": "Čas odjezdu",
   "Praćeni polazak je u {0}. Otvorite Transitly za stanje.": "Sledovaný odjezd je v {0}. Otevřete Transitly a zjistěte aktuální stav.",
-  "Nije moguće učitati popis gradova": "Nepodařilo se načíst seznam měst",
-  "Nije moguće učitati podatke o vozilima": "Nepodařilo se načíst údaje o vozidlech",
   "Lokacija nije dopuštena. Možete je uključiti u postavkama uređaja.": "Přístup k poloze není povolen. Můžete jej zapnout v nastavení zařízení.",
   "Lokacija trenutačno nije dostupna. Pokušajte ponovno.": "Poloha teď není dostupná. Zkuste to znovu.",
   "Stanice trenutačno nisu dostupne.": "Zastávky teď nejsou dostupné.",
@@ -618,5 +616,10 @@
   "Linija, garažni broj ili stajalište": "Linka, ev. číslo nebo zastávka",
   "Stanica PID-a": "Zastávka PID",
   "PID · uživo": "PID · živě",
-  "Položaj procijenjen od zadnjeg GPS-a": "Poloha odhadnutá z posledního GPS"
+  "Položaj procijenjen od zadnjeg GPS-a": "Poloha odhadnutá z posledního GPS",
+  "Transitly trenutačno ne odgovara. Pokušavamo ponovno…": "Transitly teď neodpovídá. Zkoušíme to znovu…",
+  "Osvježi stranicu": "Obnovit stránku",
+  "Provjeri internetsku vezu i pokušaj ponovno.": "Zkontroluj připojení k internetu a zkus to znovu.",
+  "Nema veze": "Bez spojení",
+  "Nema veze s Transitlyjem. Položaji vozila nisu svježi.": "Bez spojení s Transitly. Polohy vozidel nejsou aktuální."
 }

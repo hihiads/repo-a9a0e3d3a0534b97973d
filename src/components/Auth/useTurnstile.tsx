@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { language, t } from '../../services/i18n';
 import { API_ORIGIN, isNativeApp } from '../../services/platform';
 
-type Action = 'login' | 'register' | 'forgot_password' | 'analyze_photos';
+type Action = 'login' | 'register' | 'forgot_password';
 
 interface Turnstile {
   render: (element: HTMLElement, options: {
@@ -52,14 +52,14 @@ function loadTurnstile() {
   return scriptLoad;
 }
 
-export function useTurnstile(action: Action, { hosted = false, enabled = true } = {}) {
+export function useTurnstile(action: Action, { hosted = false } = {}) {
   const [token, setToken] = useState('');
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const container = useRef<HTMLDivElement>(null);
   const widget = useRef<string>();
   const frame = useRef<HTMLIFrameElement>(null);
-  const bridgeOrigin = enabled && !hosted && !optional && isNativeApp() ? new URL(API_ORIGIN).origin : '';
+  const bridgeOrigin = !hosted && !optional && isNativeApp() ? new URL(API_ORIGIN).origin : '';
 
   useEffect(() => {
     if (!bridgeOrigin) return;
@@ -74,7 +74,6 @@ export function useTurnstile(action: Action, { hosted = false, enabled = true } 
   }, [bridgeOrigin]);
 
   useEffect(() => {
-    if (!enabled) { setToken(''); return; }
     const element = container.current;
     if (!siteKey || !element) return;
     let active = true;
@@ -94,7 +93,7 @@ export function useTurnstile(action: Action, { hosted = false, enabled = true } 
       if (widget.current !== undefined) window.turnstile?.remove(widget.current);
       widget.current = undefined;
     };
-  }, [action, enabled]);
+  }, [action]);
 
   function reset() {
     setToken('');
@@ -103,7 +102,7 @@ export function useTurnstile(action: Action, { hosted = false, enabled = true } 
   }
 
   const query = new URLSearchParams({ action, parent: `${window.location.protocol}//${window.location.host}` });
-  const challenge = !enabled ? null : bridgeOrigin ? (
+  const challenge = bridgeOrigin ? (
     <iframe key={attempt} ref={frame} src={`${bridgeOrigin}/auth/turnstile?${query}`}
       title={t("Sigurnosna provjera")} referrerPolicy="no-referrer" className="h-28 w-full border-0" />
   ) : optional ? null : <>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { API_ROOT } from '../services/platform';
 import { language, t } from '../services/i18n';
+import { pollVisible } from '../services/pollVisible';
 import { isPrague } from '../services/network';
 
 export interface Announcement {
@@ -82,8 +83,8 @@ export default function SiteAnnouncement({ audience = isPrague ? 'praha' : 'zet'
       }
     }
     void refresh();
-    const timer = window.setInterval(refresh, 30_000);
-    return () => { pending?.abort(); window.clearInterval(timer); };
+    const stop = pollVisible(refresh, 60_000);
+    return () => { pending?.abort(); stop(); };
   }, [audience]);
 
   const relevant = bulletins.filter(entry => !line || (!entry.line && !entry.lines?.length) || line === entry.line || entry.lines?.includes(line));

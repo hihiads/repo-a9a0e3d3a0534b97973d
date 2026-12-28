@@ -10,7 +10,7 @@ import Presence from './Presence';
 export interface HeaderProps {
   vehicleCount: number;
   totalVehicles: number;
-  dataStatus: 'demo' | 'live' | 'unavailable';
+  dataStatus: 'demo' | 'live' | 'unavailable' | 'offline';
   onAuthClick: () => void;
   loginEnabled: boolean;
   registrationEnabled: boolean;
@@ -49,7 +49,7 @@ export default function Header({
     ? { label: t("Uživo"), style: 'bg-emerald-400/15 text-emerald-200', dot: 'bg-emerald-400' }
     : dataStatus === 'demo'
       ? { label: t("Demo podaci"), style: 'bg-amber-300/15 text-amber-100', dot: 'bg-amber-300' }
-      : { label: t("Feed nedostupan"), style: 'bg-rose-300/15 text-rose-100', dot: 'bg-rose-300' };
+      : { label: dataStatus === 'offline' ? t("Nema veze") : t("Feed nedostupan"), style: 'bg-rose-300/15 text-rose-100', dot: 'bg-rose-300' };
 
   return (
     <header className="relative z-[1001] border-b border-white/10 bg-[#102638] text-white shadow-[0_8px_28px_rgba(15,35,50,0.18)]">

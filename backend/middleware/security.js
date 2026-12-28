@@ -26,15 +26,12 @@ export function emailActionLimiter({ maxByIp, maxByEmail, skipSuccessfulRequests
   ];
 }
 
-// Opći rate limiter za API
-export const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minuta
-  max: 600, // vehicle polling plus stops, schedules, and route requests
-  message: { error: 'Previše zahtjeva. Pokušajte ponovno kasnije.' },
-  standardHeaders: true,
-  legacyHeaders: false,
-  // trust proxy postavljen na serveru
-});
+const apiLimit = { windowMs: 15 * 60 * 1000, message: { error: 'Previše zahtjeva. Pokušajte ponovno kasnije.' }, standardHeaders: true, legacyHeaders: false };
+// Opće ograničenje po IP adresi. Cijela škola ili mobilna mreža često dijeli jednu adresu, a otvorena karta troši
+// oko 3 zahtjeva u minuti (s karticom vozila oko 7), pa mora biti mjesta za desetke ljudi.
+export const apiLimiter = rateLimit({ ...apiLimit, limit: 3000 });
+// Povijest vozila (baza) i HŽPP pretraga (tuđi poslužitelj)
+export const slowLimiter = rateLimit({ ...apiLimit, limit: 600 });
 
 export const vehiclesLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -85,7 +82,16 @@ export const oauthCallbackLimiter = rateLimit({
   legacyHeaders: false
 });
 
-// Rate limiter za skupe operacije (GTFS download, shapes)
+// Trase svaki novi posjetitelj preuzme jednom; odgovor je već složen u memoriji, ali je velik
+export const shapesLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  message: { error: 'Previše zahtjeva. Pričekajte trenutak.' },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+// Rate limiter za skupe operacije
 export const heavyLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minuta
   max: 10,

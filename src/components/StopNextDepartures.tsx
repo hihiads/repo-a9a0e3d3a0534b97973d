@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { vehicleTypeColor } from '../services/vehicleType';
 import { api } from '../api';
 import { language, t } from '../services/i18n';
+import { pollVisible } from '../services/pollVisible';
 import { Volume2 } from 'lucide-react';
 import { croatianMinutes } from '../services/croatianMinutes';
 import { Departure } from '../types';
@@ -117,10 +118,10 @@ export default function StopNextDepartures({ cityId, stopId, stopName }: { cityI
       }
     };
     void load();
-    const refresh = window.setInterval(() => void load(), REFRESH_MS);
+    const stop = pollVisible(() => void load(), REFRESH_MS);
     // Brojač minuta se preračunava češće nego što se podaci dohvaćaju
     const clock = window.setInterval(() => tick(count => count + 1), 15_000);
-    return () => { cancelled = true; controller.abort(); window.clearInterval(refresh); window.clearInterval(clock); };
+    return () => { cancelled = true; controller.abort(); stop(); window.clearInterval(clock); };
   }, [cityId, stopId]);
 
   if (failed && !departures) return <p className="mb-3 text-sm text-slate-600" role="status">{t("Polasci trenutačno nisu dostupni.")}</p>;

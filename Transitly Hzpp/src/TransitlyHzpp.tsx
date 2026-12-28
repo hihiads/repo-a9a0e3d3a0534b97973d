@@ -3,6 +3,8 @@ import { locale, t } from '../../src/services/i18n';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import AuthModal from '../../src/components/Auth/AuthModal';
 import CookieNotice from '../../src/components/CookieNotice';
+import { writePreference } from '../../src/services/localPreferences';
+import { pollVisible } from '../../src/services/pollVisible';
 import SiteAnnouncement from '../../src/components/SiteAnnouncement';
 import SettingsDialog, { SettingsEntry } from '../../src/components/SettingsDialog';
 import MenuHelp from '../../src/components/MenuHelp';
@@ -91,7 +93,7 @@ function readTrackedTrains(): TrackedTrain[] {
 }
 
 function writeTrackedTrains(items: TrackedTrain[]) {
-  localStorage.setItem(trackedTrainsKey, JSON.stringify(items));
+  writePreference(trackedTrainsKey, JSON.stringify(items));
 }
 
 export default function TransitlyHzpp() {
@@ -131,7 +133,7 @@ export default function TransitlyHzpp() {
   // Kad admin zatvori stranicu, otvoreni tab se osvježi i server prikaže ekran radova
   useEffect(() => {
     if (!/^https?:$/.test(window.location.protocol)) return;
-    const timer = window.setInterval(async () => {
+    return pollVisible(async () => {
       try {
         const response = await fetch('/api/transit-status', { cache: 'no-store' });
         if (response.ok && (await response.json()).siteClosed === true) window.location.reload();
@@ -139,7 +141,6 @@ export default function TransitlyHzpp() {
         // Bez mreže ostajemo na trenutnoj stranici
       }
     }, 60000);
-    return () => window.clearInterval(timer);
   }, []);
   useEffect(() => { applyTheme(darkMode ? 'dark' : 'light'); }, [darkMode]);
 

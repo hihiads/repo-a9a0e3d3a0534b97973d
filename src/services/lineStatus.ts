@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { API_ROOT } from './platform';
+import { pollVisible } from './pollVisible';
 
 export type LineStatus = { scheduled: number; live: number };
 let cached: { at: number; data: Promise<Record<string, LineStatus> | null> } | null = null;
@@ -21,8 +22,8 @@ export function useLineStatus(line: string | undefined, enabled = true) {
     let active = true;
     const load = () => void fetchLineStatus().then(lines => { if (active) setStatus(lines?.[line] ?? null); });
     load();
-    const timer = window.setInterval(load, 60_000);
-    return () => { active = false; window.clearInterval(timer); };
+    const stop = pollVisible(load, 60_000);
+    return () => { active = false; stop(); };
   }, [line, enabled]);
   return status;
 }

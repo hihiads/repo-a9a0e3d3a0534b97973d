@@ -23,7 +23,6 @@ Pregled koda, ovisnosti i skripti za poslužitelj. Trajanje zahtjeva mjereno je 
 
 ### Ostaje
 
-- **Alati za izradu:** `@capacitor/assets` i `tar` (preko `@capacitor/cli`) imaju prijavljene ranjivosti bez kompatibilnog popravka. Ne rade na poslužitelju.
 - **Objava i aplikacija dijele korisnika na poslužitelju**, pa bi zlonamjeran npm paket pri izradi mogao pročitati postavke aplikacije.
 - **Veliki napad s mnogo adresa** zaustavlja Cloudflare, ne aplikacija; zajednička granica planera tada može privremeno odbiti i prave korisnike.
 - **Node i cloudflared** na poslužitelju ne ažuriraju se sami.

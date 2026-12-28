@@ -1,4 +1,5 @@
 import { t } from '../services/i18n';
+import { pollVisible } from '../services/pollVisible';
 import { vehicleTypeLabel } from '../services/vehicleType';
 import { useEffect, useState } from 'react';
 import { Vehicle, VehicleProfile } from '../types';
@@ -23,7 +24,6 @@ export default function VehicleProfileModal({ vehicle, onClose }: VehicleProfile
 
   useEffect(() => {
     const controller = new AbortController();
-    let timer: number;
 
     async function refresh() {
       try {
@@ -35,13 +35,13 @@ export default function VehicleProfileModal({ vehicle, onClose }: VehicleProfile
       } catch {
         if (!controller.signal.aborted) setError(true);
       }
-      if (!controller.signal.aborted) timer = window.setTimeout(refresh, 15_000);
     }
 
     void refresh();
+    const stop = pollVisible(refresh, 15_000);
     return () => {
       controller.abort();
-      window.clearTimeout(timer);
+      stop();
     };
   }, [vehicle.id]);
 
