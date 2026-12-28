@@ -16,11 +16,11 @@ const weekday = [new Set(['radni']), new Set()];
 
 test('a vehicle moves along its shape between the stops where the timetable puts it', () => {
   const data = network([[45.8, 15.9], [45.8, 15.92], [45.82, 15.92]]), positions = createPlannedPositions();
-  const [vehicle, ...others] = positions(data, weekday, 36050);
+  const [vehicle, ...others] = positions(data, weekday, 36040);
   assert.equal(others.length, 0, 'only services running today');
   assert.deepEqual([vehicle.line, vehicle.type, vehicle.source, vehicle.currentStopSequence, vehicle.bearing], ['6', 'tram', 'gtfs', 2, 90]);
   assert.ok(Math.abs(vehicle.lat - 45.8) < 1e-4 && Math.abs(vehicle.lon - 15.91) < 1e-4);
-  const [later] = positions(data, weekday, 36200);
+  const [later] = positions(data, weekday, 36190);
   assert.ok(Math.abs(later.lat - 45.81) < 1e-4 && Math.abs(later.lon - 15.92) < 1e-4);
   assert.equal(later.id, vehicle.id);
 });
@@ -46,16 +46,20 @@ test('a live vehicle is moved from its last GPS fix along the shape at the pace 
   const data = network([[45.8, 15.9], [45.8, 15.92], [45.82, 15.92]]), positions = createPlannedPositions(), now = 1e12;
   const at = (lat, lon, age, more) => ({ id: 'v', tripId: 'a', lat, lon, delaySeconds: 100, lastUpdate: now - age * 1000, ...more });
   const move = (vehicle, seconds) => positions.advance(data, weekday, seconds, [vehicle], now, 10)[0];
-  // Na pola puta do druge stanice (100 s za 0.02°) prije 25 s: sada je na tri četvrtine, a za 10 s još 155 m dalje
-  const moved = move(at(45.8, 15.91, 25), 36175);
+  // Na pola puta do druge stanice (80 s vožnje za 0.02°) prije 20 s: sada je na tri četvrtine, a za 10 s još 194 m dalje
+  const moved = move(at(45.8, 15.91, 20), 36160);
   assert.ok(Math.abs(moved.lon - 15.915) < 1e-4 && moved.lat === 45.8 && moved.estimated);
-  assert.ok(Math.abs(moved.ahead - 155) < 3);
-  assert.ok(Math.abs(move(at(45.8, 15.91, 3), 36153).lon - 15.9106) < 1e-4, 'a fresh fix is barely moved');
+  assert.ok(Math.abs(moved.ahead - 194) < 3);
+  assert.ok(Math.abs(move(at(45.8, 15.91, 3), 36143).lon - 15.91075) < 1e-4, 'a fresh fix is barely moved');
+  // Na stanicu stigne za 40 s i ondje stoji 20 s, pa krene dalje
+  for (const age of [40, 48]) assert.ok(Math.abs(move(at(45.8, 15.91, age), 36140 + age).lon - 15.92) < 1e-4 && move(at(45.8, 15.91, age), 36140 + age).lat < 45.80001);
+  assert.equal(move(at(45.8, 15.91, 45), 36185).ahead, 0);
+  assert.ok(move(at(45.8, 15.91, 80), 36220).lat > 45.801);
   // Na početnoj stanici čeka polazak
   assert.deepEqual([move(at(45.8, 15.9, 40), 35990).lon, move(at(45.8, 15.9, 40), 35990).ahead], [15.9, 0]);
   // Izvan trase i na nepoznatoj vožnji ostaje gdje ga je GPS vidio
   for (const vehicle of [at(45.81, 15.9, 40), at(45.8, 15.91, 40, { tripId: 'x' }), at(45.8, 15.91, 40, { tripId: null })]) assert.equal(move(vehicle, 36190), vehicle);
   // Nikad dalje od dvije minute vožnje ni preko zadnje stanice
-  assert.ok(move(at(45.8, 15.9, 500), 36500).lat < 45.8021);
+  assert.ok(move(at(45.8, 15.9, 500), 36500).lat < 45.8026);
   assert.ok(Math.abs(move(at(45.8199, 15.92, 60), 36360).lat - 45.82) < 1e-4);
 });
