@@ -5,6 +5,7 @@ const DAY = 86_400;
 const SPAN = 45 * 60; // koliko sekundi prije i poslije uzimamo stanice; razmak dviju stanica je uvijek manji
 const REUSE = 10 * 60;
 const ON_ROUTE = 25; // GPS ZET-ovih vozila je unutar ~10 m od ceste; dalje od ovoga vozilo ne vozi tom trasom
+const ARRIVING = 45_000;
 const AT_STOP = 15; // metara od stanice
 const MAX_ADVANCE = 120; // starije GPS mjesto ne pomičemo dalje od dvije minute vožnje
 const DWELL = { 0: 20, 3: 10, 11: 10 }; // koliko sekundi vozilo stoji na stanici, po vrsti (izmjereno: s ovim je položaj točniji nego bez stajanja)
@@ -134,6 +135,19 @@ export function createPlannedPositions(travel = createTravelTimes()) {
     return spot && spot.off <= ON_ROUTE ? spot : null;
   }
 
+  /** Gdje je vozilo bilo na trasi kad ga je GPS vidio (`from` u sekundama izmjerenog vremena vožnje) i koliko još čeka polazak */
+  function progress(data, vehicle, seconds, age) {
+    const run = runOf(vehicle.tripId, seconds), arcs = run && along(run, data);
+    if (!arcs || arcs.length < 2) return null;
+    const { times, pace } = run, seen = seconds - age, due = seen - (vehicle.delaySeconds ?? 0), spot = locate(run, vehicle, due);
+    if (!spot) return null;
+    // Na stanici GPS ne kaže je li vozilo tek stiglo ili već kreće: to govori vozni red s kašnjenjem
+    const start = Math.max(between(arcs, times, spot.arc - AT_STOP), Math.min(between(arcs, times, spot.arc + AT_STOP), due));
+    // Na početnoj stanici čeka svoj polazak
+    const waiting = spot.arc < arcs[0] + 60;
+    return { run, arc: spot.arc, from: between(times, pace, start), waiting, wait: waiting ? Math.max(0, times[0] - seen) : 0 };
+  }
+
   /**
    * @param {object} data vozni red mreže
    * @param {Set<string>[]} days usluge koje voze danas i jučer (vožnje iza ponoći pripadaju jučerašnjem danu)
@@ -177,21 +191,35 @@ export function createPlannedPositions(travel = createTravelTimes()) {
   positions.advance = function advance(data, days, seconds, vehicles, now, lead) {
     prepare(data, days, seconds, now);
     return vehicles.map(vehicle => {
-      const run = runOf(vehicle.tripId, seconds), arcs = run && along(run, data);
-      if (!arcs || arcs.length < 2) return vehicle;
-      const { times, pace } = run;
-      const age = Math.max(0, (now - vehicle.lastUpdate) / 1000), seen = seconds - age, due = seen - (vehicle.delaySeconds ?? 0);
-      const spot = locate(run, vehicle, due);
+      const age = Math.max(0, (now - vehicle.lastUpdate) / 1000), spot = progress(data, vehicle, seconds, age);
       if (!spot) return vehicle;
-      // Na stanici GPS ne kaže je li vozilo tek stiglo ili već kreće: to govori vozni red s kašnjenjem
-      const start = Math.max(between(arcs, times, spot.arc - AT_STOP), Math.min(between(arcs, times, spot.arc + AT_STOP), due));
-      // Na početnoj stanici čeka svoj polazak
-      const wait = spot.arc < arcs[0] + 60 ? Math.max(0, times[0] - seen) : 0;
-      const from = between(times, pace, start);
+      const { run: { path, pace, arcs }, from, wait } = spot;
       const arcAfter = time => Math.max(spot.arc, between(pace, arcs, from + Math.min(MAX_ADVANCE, Math.max(0, time - wait))));
-      const arc = arcAfter(age), { lat, lon } = run.path.geo(pointAt(run.path, arc).point);
+      const arc = arcAfter(age), { lat, lon } = path.geo(pointAt(path, arc).point);
       return { ...vehicle, lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)), estimated: true, ahead: Math.round(arcAfter(age + lead) - arc) };
     });
+  };
+
+  /**
+   * Dolasci na sljedeće stanice (oznaka stanice -> epoch ms) od zadnjeg GPS-a, tempom izmjerenim između stanica. Prazno dok
+   * vozilo čeka na početnoj stanici ili ga na trasi nema. Izmjereno 28. 12. 2026. navečer: ZET-ova procjena medijan kasni 38 s.
+   */
+  positions.arrivals = function arrivals(data, days, seconds, vehicle, now) {
+    const result = new Map(), age = (now - vehicle.lastUpdate) / 1000;
+    if (!(age >= 0 && age <= MAX_ADVANCE)) return result;
+    prepare(data, days, seconds, now);
+    const spot = progress(data, vehicle, seconds, age);
+    if (!spot || spot.waiting) return result;
+    const { run: { stops, arcs, pace }, arc, from } = spot;
+    for (let i = 1; i < stops.length; i++) {
+      const id = String(data.stops[stops[i].stopIndex].stop_id);
+      if (arcs[i * 2] + AT_STOP >= arc && !result.has(id)) {
+        const at = vehicle.lastUpdate + Math.max(0, pace[i * 2 - 1] - from) * 1000;
+        // Vozilo koje upravo stiže ne smije nestati s popisa polazaka prije nego što ga GPS vidi iza stanice
+        result.set(id, at > now - ARRIVING ? Math.max(at, now + 30_000) : at);
+      }
+    }
+    return result;
   };
 
   /** Iz novih GPS mjesta izmjeri koliko je vozilo vozilo od stanice do stanice (od polaska do polaska) */

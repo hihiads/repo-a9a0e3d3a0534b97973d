@@ -63,3 +63,13 @@ test('a live vehicle is moved from its last GPS fix along the shape at the pace 
   assert.ok(move(at(45.8, 15.9, 500), 36500).lat < 45.8026);
   assert.ok(Math.abs(move(at(45.8199, 15.92, 60), 36360).lat - 45.82) < 1e-4);
 });
+
+test('arrivals follow from the last GPS fix, skip passed stops, and are empty when the vehicle waits or the fix is old', () => {
+  const data = network([[45.8, 15.9], [45.8, 15.92], [45.82, 15.92]]), positions = createPlannedPositions(), now = 1e12;
+  const arrive = (lat, lon, age, seconds) => [...positions.arrivals(data, weekday, seconds, { id: 'v', tripId: 'a', lat, lon, delaySeconds: 100, lastUpdate: now - age * 1000 }, now)].map(([id, at]) => [id, Math.round((at - now) / 1000)]);
+  // Prije 20 s na pola puta: na drugu stanicu stiže za 20 s (najmanje 30 da ne nestane s popisa), na treću za 220 s
+  assert.deepEqual(arrive(45.8, 15.91, 20, 36160), [['2', 30], ['3', 220]]);
+  assert.deepEqual(arrive(45.81, 15.92, 10, 36320).map(([id]) => id), ['3']);
+  assert.deepEqual(arrive(45.8, 15.9, 10, 35990), []);
+  assert.deepEqual(arrive(45.8, 15.91, 200, 36340), []);
+});

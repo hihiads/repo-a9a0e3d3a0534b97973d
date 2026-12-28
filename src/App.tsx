@@ -718,6 +718,7 @@ function App() {
     vehicleIconStyle,
     selectedStop,
     selectedVehicleId: selectedVehicle?.id ?? null,
+    selectedShapeId: selectedVehicle?.shapeId,
     onVehicleClick: setSelectedVehicle,
     onStopClick: (stop) => { setNearestDistance(null); setSelectedStop(stop); },
     onUserMove: () => setFollowVehicleId(null),

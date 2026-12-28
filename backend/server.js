@@ -41,6 +41,7 @@ import { createSiteClosedGate } from './middleware/siteClosed.js';
 import { pragueHtml } from './services/praguePage.js';
 import { createPlannedPositions } from './services/plannedPositions.js';
 import { createTravelTimes } from './services/travelTimes.js';
+import { drawShapes } from './services/routeShapes.js';
 import { createZetPush, scheduleUrl } from './services/zetPush.js';
 import { startOutageWatch } from './services/outageWatch.js';
 import { sendOpsAlert } from './services/email.js';
@@ -460,13 +461,22 @@ async function zetListedFeeds(allowedOrigin, options) {
 // zadrži se učitani ili se traži stariji zip s /gtfs2.
 const runsToday = data => activeServicesFor(data, zagrebDateParts(new Date())).size > 0;
 
+async function readZetFeed(...options) {
+  const data = await readStaticFeed(...options);
+  if (!data) return null;
+  const trams = new Set(data.routes.filter(route => Number(route.route_type) === 0).map(route => String(route.route_id)));
+  const pending = drawShapes(data.shapeResponse.shapes, data.trips, trams);
+  if (pending) console.warn(`[Trase] ${pending} novih ZET-ovih trasa nije složeno na ulice; pokreni scripts/routes/build.mjs`);
+  return data;
+}
+
 // Pri pokretanju prvo zadnji ispravan vozni red iz baze: stranica ga ima odmah i kad zet.hr ne radi
 async function loadGtfsBackup() {
   if (!process.env.MONGODB_URI || gtfsLoaded) return;
   try {
     const backup = await readFeedBackup();
     if (!backup) return;
-    const data = await oneFeedAtATime(() => readStaticFeed({ ok: true, body: backup.body }, null, false, null, runsToday));
+    const data = await oneFeedAtATime(() => readZetFeed({ ok: true, body: backup.body }, null, false, null, runsToday));
     if (!data) return;
     gtfsData = data;
     gtfsFeedVersion = backup.version;
@@ -523,7 +533,7 @@ async function loadGtfsData() {
         fallbackUrl ??= response.url;
         const keepCopy = process.env.MONGODB_URI
           ? path => saveFeedBackup(path, version).catch(error => console.error('[GTFS Static] Kopija nije spremljena:', error.message)) : null;
-        const data = await readStaticFeed(response, publish, false, null, runsToday, keepCopy);
+        const data = await readZetFeed(response, publish, false, null, runsToday, keepCopy);
         if (data) {
           gtfsData = data;
           gtfsFeedVersion = version;
@@ -534,7 +544,7 @@ async function loadGtfsData() {
       // Nijedan feed ne vozi danas: zadrži učitani, a bez njega uzmi prvi (stanice i linije su bolje od ničega)
       if (gtfsLoaded) return false;
       if (!fallbackUrl) throw new Error('ZET vozni red nije dostupan');
-      gtfsData = await readStaticFeed(await get(fallbackUrl), publish);
+      gtfsData = await readZetFeed(await get(fallbackUrl), publish);
       gtfsFeedVersion = null;
       return true;
     });
@@ -1022,6 +1032,21 @@ function readRealtimeEntities(entities, data, feedTimestamp, identify) {
   return { vehicles, tripUpdatesByStop, cancelledTrips, delayByTrip, staleCount };
 }
 
+const MAX_CORRECTION_MS = 10 * 60_000;
+/**
+ * Vrijeme dolaska na svaku sljedeću stanicu iz GPS-a. ZET ga ne šalje (samo jedno kašnjenje po vožnji), a ako ga pošalje i
+ * previše se razlikuje, vrijedi njegovo.
+ */
+function correctArrivals(vehicles, tripUpdatesByStop, now = Date.now()) {
+  if (!gtfsLoaded || !(gtfsData.stopTimesByStop instanceof Map)) return;
+  const clock = serviceClock(gtfsData, now);
+  for (const vehicle of vehicles) for (const [stopId, arrival] of planned.zagreb.compute.arrivals(gtfsData, ...clock, vehicle, now)) {
+    const key = `${String(vehicle.tripId).trim()}:${stopId}`, update = tripUpdatesByStop.get(key);
+    if (!update) tripUpdatesByStop.set(key, { timestamp: arrival, delay: null, scheduleRelationship: 0 });
+    else if (Number.isFinite(update.timestamp) && Math.abs(update.timestamp - arrival) <= MAX_CORRECTION_MS) update.timestamp = arrival;
+  }
+}
+
 async function fetchRealtimeVehiclesFromZet() {
   const rtUrl = 'https://www.zet.hr/gtfs-rt-protobuf';
   staleVehiclesDropped = 0;
@@ -1053,6 +1078,7 @@ async function fetchRealtimeVehiclesFromZet() {
       });
 
     markOffRoute(vehicles, gtfsData.shapeResponse?.shapes);
+    correctArrivals(vehicles, tripUpdatesByStop);
     const alerts = parseServiceAlerts(feed.entity, { routesById });
     for (const tripId of cancelledTripIds(feed.entity)) cancelledTrips.add(tripId);
 

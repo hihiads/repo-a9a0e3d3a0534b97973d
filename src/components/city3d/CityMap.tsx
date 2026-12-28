@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { drawnWithLine } from '../../services/routePath';
 import { AttributionControl, GeoJSONSource, Map as GlMap, NavigationControl, Popup, type MapMouseEvent } from 'maplibre-gl';
 import { t } from '../../services/i18n';
 import { lightDevice } from '../../services/mapPower';
@@ -33,7 +34,7 @@ function addOverlays(map: GlMap, layer: CityLayer, night: boolean) {
 }
 
 export default function CityMap(props: MapViewProps & { onFail: () => void; /** Korisnik nije sam birao 3D, pa ga smijemo vratiti na običnu kartu */ automatic: boolean }) {
-  const { vehicles, stops, shapes, center, zoom, selectedRouteIds, routeStops, darkMode = false, selectedStop, selectedVehicleId = null, userLocation, bikeStations, position } = props;
+  const { vehicles, stops, shapes, center, zoom, selectedRouteIds, routeStops, darkMode = false, selectedStop, selectedVehicleId = null, selectedShapeId, userLocation, bikeStations, position } = props;
   const latest = useRef(props);
   latest.current = props;
   const container = useRef<HTMLDivElement>(null);
@@ -152,10 +153,10 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
   }, [ready, selectedVehicleId, Boolean(selectedStop)]);
 
   useEffect(() => {
-    put('route', shapes.filter(shape => selectedRouteIds?.includes(shape.routeId) && shape.coordinates.length > 1)
+    put('route', shapes.filter(shape => drawnWithLine(shape, selectedRouteIds ?? [], selectedShapeId))
       .map(shape => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: shape.coordinates.map(([lat, lon]) => [lon, lat]) }, properties: {} })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, shapes, selectedRouteIds?.join()]);
+  }, [ready, shapes, selectedRouteIds?.join(), selectedShapeId]);
 
   useEffect(() => {
     ready?.layer.setStops(stops);

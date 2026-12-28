@@ -78,6 +78,8 @@ export interface BikeStation {
 export interface TransitShape {
   id: string;
   routeId: string;
+  /** Vožnja iz spremišta ili u njega: ne crta se kao trasa linije */
+  depot?: boolean;
   color?: string | null;
   coordinates: [number, number][];
 }

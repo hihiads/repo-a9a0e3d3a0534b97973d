@@ -1,3 +1,5 @@
+import type { TransitShape } from '../types';
+
 // Odstupanje GPS-a: dio trase do toliko dalji od najbližeg još je mogući položaj vozila
 const GPS_TOLERANCE_METERS = 30;
 // Vozilo na stanici smije GPS-om "skočiti" malo unatrag
@@ -22,3 +24,7 @@ export function locate(xy: { x: number; y: number }[], cumulative: number[], p: 
     .reduce<{ arc: number; off: number } | null>((a, b) => (!a || b.arc < a.arc ? b : a), null);
   return ahead ?? best;
 }
+
+/** Crta li se trasa uz odabranu liniju: vožnje iz spremišta i u njega samo dok je odabrano vozilo koje baš tako vozi */
+export const drawnWithLine = (shape: TransitShape, routeIds: string[], ownShapeId?: string | null) =>
+  routeIds.includes(shape.routeId) && shape.coordinates.length > 1 && (!shape.depot || shape.id === ownShapeId);

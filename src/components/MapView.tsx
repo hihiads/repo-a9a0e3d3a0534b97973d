@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type L from 'leaflet';
 import { MapContainer, Popup, useMap, useMapEvents, CircleMarker, Polyline, ZoomControl } from 'react-leaflet';
 import { Vehicle, Stop, TransitShape, BikeStation } from '../types';
+import { drawnWithLine } from '../services/routePath';
 import { HeadingTracker } from '../services/vehicleHeading';
 import VehicleMarker from './VehicleMarker';
 import { vehicleScale } from './vehicleIcon';
@@ -29,6 +30,7 @@ export interface MapViewProps {
   vehicleIconStyle?: VehicleIconStyle;
   selectedStop?: Stop | null;
   selectedVehicleId?: string | null;
+  selectedShapeId?: string | null;
   userLocation?: [number, number];
   onVehicleClick: (vehicle: Vehicle) => void;
   onStopClick: (stop: Stop) => void;
@@ -276,6 +278,7 @@ export default function MapView({
   vehicleIconStyle = 'basic',
   selectedStop = null,
   selectedVehicleId = null,
+  selectedShapeId,
   userLocation,
   onVehicleClick,
   onStopClick,
@@ -310,7 +313,7 @@ export default function MapView({
 
       {userLocation && <CircleMarker center={userLocation} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }}><Popup>{t("Vaša lokacija")}</Popup></CircleMarker>}
 
-      {shapes.filter(shape => selectedRouteIds.includes(shape.routeId) && shape.coordinates.length > 1).map(shape => (
+      {shapes.filter(shape => drawnWithLine(shape, selectedRouteIds, selectedShapeId)).map(shape => (
         <Polyline
           key={`selected-${shape.id}`}
           positions={shape.coordinates}
