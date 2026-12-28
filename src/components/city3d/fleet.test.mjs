@@ -80,3 +80,11 @@ test('map plane converts back to the same coordinates', () => {
   const { x, y } = toPlane(45.79, 16.02), back = fromPlane(x, y);
   assert.ok(Math.abs(back.lat - 45.79) < 1e-9 && Math.abs(back.lon - 16.02) < 1e-9);
 });
+
+test('an estimated vehicle waits when the new GPS fix is behind the estimate, and does not turn to the opposite lane', () => {
+  const road = [[45.81, 15.96], [45.81, 15.98]], back = [[45.81005, 15.98], [45.81005, 15.96]];
+  const estimated = (lon, ahead) => vehicle(45.81, lon, { estimated: true, ahead });
+  const places = drive([shape('own', '109', road), shape('back', '109', back)], [estimated(15.965, 60), estimated(15.968, 60), estimated(15.9665, 60), estimated(15.971, 60)]);
+  assert.ok(places.every((place, i) => !i || place.x >= places[i - 1].x), 'only forward');
+  assert.ok(places.every(place => Math.abs(place.heading) < 0.01), 'always facing east');
+});

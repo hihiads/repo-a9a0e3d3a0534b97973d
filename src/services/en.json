@@ -1218,5 +1218,6 @@
   "Učitavam PID i Transitly podatke…": "Loading PID and Transitly data…",
   "Linija, garažni broj ili stajalište": "Line, fleet number or stop",
   "Stanica PID-a": "PID stop",
-  "PID · uživo": "PID · live"
+  "PID · uživo": "PID · live",
+  "Položaj procijenjen od zadnjeg GPS-a": "Position estimated from the last GPS fix"
 }

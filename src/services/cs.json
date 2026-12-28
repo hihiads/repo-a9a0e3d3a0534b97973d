@@ -617,5 +617,6 @@
   "Učitavam PID i Transitly podatke…": "Načítám data PID a Transitly…",
   "Linija, garažni broj ili stajalište": "Linka, ev. číslo nebo zastávka",
   "Stanica PID-a": "Zastávka PID",
-  "PID · uživo": "PID · živě"
+  "PID · uživo": "PID · živě",
+  "Položaj procijenjen od zadnjeg GPS-a": "Poloha odhadnutá z posledního GPS"
 }

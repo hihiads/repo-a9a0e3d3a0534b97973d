@@ -47,7 +47,7 @@ systemctl mask $SLEEP
 
 cat > /usr/local/bin/transitly-zet <<'PROGRAM'
 #!/bin/bash
-# Every 15 s: ZET's live positions to Transitly. The timetable only when the server does not have the current one.
+# Every 10 s: ZET's live positions to Transitly. The timetable only when the server does not have the current one.
 set -uo pipefail
 zet=https://www.zet.hr
 site=https://transitly.eu/api/zet-feed
@@ -65,7 +65,7 @@ timetable() {
 
 latest='' check=0 retry=0 state=''
 while true; do
-  pause=15
+  pause=10
   if ! from_zet -m 20 --max-filesize 8388608 -o live "$zet/gtfs-rt-protobuf"; then
     now="ZET ne odgovara" pause=60
   elif ! has=$(gzip -c live | to_site -m 20 -H 'Content-Type: application/x-protobuf' -H 'Content-Encoding: gzip' --data-binary @- "$site/live"); then

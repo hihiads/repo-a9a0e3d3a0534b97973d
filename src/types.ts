@@ -38,6 +38,9 @@ export interface Vehicle {
   currentStatus?: number | null;
   tripId?: string | null;
   routeId?: string | null;
+  /** Položaj je pomaknut od zadnjeg GPS-a po trasi, brzinom iz voznog reda; `ahead` su metri do idućeg osvježavanja */
+  estimated?: boolean;
+  ahead?: number;
   source: 'demo' | 'gtfs' | 'realtime';
 }
 

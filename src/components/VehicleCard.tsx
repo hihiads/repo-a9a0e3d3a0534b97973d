@@ -280,7 +280,7 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
           </form>}
           {message && <p role="status" className="text-sm text-slate-700">{message}</p>}
           {vehicle.source === 'gtfs' ? <p role="status" className={notice}>{t("Predviđeni položaj po voznom redu, a ne uživo. Vozilo može kasniti ili ne voziti.")}</p>
-            : <p className="text-[11px] text-slate-500">{getSourceLabel(vehicle.source)} · {relativeUpdateTime(vehicle.lastUpdate)}</p>}
+            : <p className="text-[11px] text-slate-500">{vehicle.estimated ? t("Položaj procijenjen od zadnjeg GPS-a") : getSourceLabel(vehicle.source)} · {relativeUpdateTime(vehicle.lastUpdate)}</p>}
         </div>
       </div>
     </div>

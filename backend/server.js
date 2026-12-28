@@ -192,6 +192,7 @@ let rtFeedError = null;
 let staleVehiclesDropped = 0;
 let realtimeCache = null;
 let realtimeCacheTime = 0;
+let realtimePushed = null; // podaci s laptopa iz kojih je realtimeCache
 let realtimeFetchPromise = null;
 let realtimeRetryAfter = 0;
 
@@ -825,7 +826,9 @@ const lastGoodRealtime = () => realtimeCache && Date.now() - realtimeCacheTime <
 async function fetchRealtimeVehicles() {
   const now = Date.now();
   // ZET feed se mijenja svakih ~10 s; češći dohvat ne donosi ništa novo, a ZET ga povremeno odbije
-  if (realtimeCache && now - realtimeCacheTime < 10_000) return realtimeCache;
+  // Podatke s laptopa čitamo čim stignu, a ne nakon 10 s
+  const pushed = zetPush.live();
+  if (realtimeCache && (pushed ? pushed === realtimePushed : now - realtimeCacheTime < 10_000)) return realtimeCache;
   // Dok ZET ne odgovara, novi pokušaj traje do 10 s: karta ga ne čeka, nego odmah dobiva što imamo
   const failing = realtimeRetryAfter > 0;
   if (realtimeFetchPromise) return failing ? lastGoodRealtime() : realtimeFetchPromise;
@@ -851,11 +854,21 @@ function plannedVehicles(cityId) {
   const data = cityData(cityId), state = planned[cityId], now = Date.now();
   if (!cityLoaded(cityId) || !(data.stopTimesByStop instanceof Map)) return [];
   if (state.trips !== data.trips || now - state.at >= 5000) {
-    const today = zagrebDateParts(new Date(now));
-    const days = [today, addCalendarDays(today, -1)].map(date => activeServicesFor(data, date));
-    Object.assign(state, { trips: data.trips, at: now, vehicles: state.compute(data, days, today.hour * 3600 + today.minute * 60 + today.second, now) });
+    Object.assign(state, { trips: data.trips, at: now, vehicles: state.compute(data, ...serviceClock(data, now), now) });
   }
   return state.vehicles;
+}
+/** Usluge koje voze danas i jučer te sekunde od ponoći */
+function serviceClock(data, now) {
+  const today = zagrebDateParts(new Date(now));
+  return [[today, addCalendarDays(today, -1)].map(date => activeServicesFor(data, date)), today.hour * 3600 + today.minute * 60 + today.second];
+}
+// Koliko dugo karta klizi do novog položaja (MOTION_MS u src/components/city3d/fleet.ts)
+const MOTION_SECONDS = 9;
+/** ZET-ova vozila tamo gdje su sada, a ne gdje ih je GPS zadnji put vidio */
+function currentPositions(vehicles, now = Date.now()) {
+  if (!gtfsLoaded || !(gtfsData.stopTimesByStop instanceof Map)) return vehicles;
+  return planned.zagreb.compute.advance(gtfsData, ...serviceClock(gtfsData, now), vehicles, now, MOTION_SECONDS);
 }
 
 // Prag: vozilo se u povijesti vodi pod evidencijskim brojem
@@ -997,7 +1010,8 @@ async function fetchRealtimeVehiclesFromZet() {
   staleVehiclesDropped = 0;
 
   try {
-    let bytes = zetPush.live();
+    const pushed = zetPush.live();
+    let bytes = pushed;
     if (!bytes) {
       const response = await fetchFeed(rtUrl, { allowedOrigin: new URL(rtUrl).origin, headers: zetRealtimeHeaders, timeout: 10_000, maxBytes: 8 * 1024 * 1024 });
       if (!response.ok) {
@@ -1007,6 +1021,7 @@ async function fetchRealtimeVehiclesFromZet() {
       bytes = new Uint8Array(await response.arrayBuffer());
     }
     const feed = GtfsRealtimeBindings.transit_realtime.FeedMessage.decode(bytes);
+    realtimePushed = pushed;
 
     rtFeedStatus = 'active';
     rtFeedError = null;
@@ -1113,7 +1128,7 @@ app.get('/api/vehicles/:cityId', (req, res, next) => {
   }).json({
     status: 'live',
     message: `Prikazano ${realtime.vehicles.length} vozila uživo`,
-    vehicles: realtime.vehicles,
+    vehicles: cityId === 'zagreb' ? currentPositions(realtime.vehicles) : realtime.vehicles,
     staleVehiclesDropped: realtime.staleVehiclesDropped,
     lastUpdate: cityId === 'praha' ? prahaRealtime.state.time : realtimeCacheTime,
     source: 'gtfs-realtime'
@@ -1703,7 +1718,7 @@ app.get('/api/vehicle/:vehicleId', asyncRoute(async (req, res) => {
     if (matchingStops.length === 1) currentSequence = matchingStops[0].sequence;
   }
   const reportedSequence = currentSequence;
-  currentSequence ??= estimateNextStop(stops, vehicle);
+  currentSequence ??= estimateNextStop(stops, vehicle.source === 'realtime' && data === gtfsData ? currentPositions([vehicle])[0] : vehicle);
   const atStop = reportedSequence !== null &&
     vehicle.currentStatus === GtfsRealtimeBindings.transit_realtime.VehiclePosition.VehicleStopStatus.STOPPED_AT;
   const withStatus = stops.map(({ id, name, sequence }) => ({

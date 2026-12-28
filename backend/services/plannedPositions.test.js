@@ -41,3 +41,21 @@ test('yesterday’s trip after midnight, a route without a shape, and a loop tha
   const [vehicle] = createPlannedPositions()(loop, weekday, 36099);
   assert.ok(vehicle.lon < 15.9201 && Math.abs(vehicle.lat - 45.8) < 1e-4);
 });
+
+test('a live vehicle is moved from its last GPS fix along the shape at the pace of the timetable', () => {
+  const data = network([[45.8, 15.9], [45.8, 15.92], [45.82, 15.92]]), positions = createPlannedPositions(), now = 1e12;
+  const at = (lat, lon, age, more) => ({ id: 'v', tripId: 'a', lat, lon, delaySeconds: 100, lastUpdate: now - age * 1000, ...more });
+  const move = (vehicle, seconds) => positions.advance(data, weekday, seconds, [vehicle], now, 10)[0];
+  // Na pola puta do druge stanice (100 s za 0.02°) prije 25 s: sada je na tri četvrtine, a za 10 s još 155 m dalje
+  const moved = move(at(45.8, 15.91, 25), 36175);
+  assert.ok(Math.abs(moved.lon - 15.915) < 1e-4 && moved.lat === 45.8 && moved.estimated);
+  assert.ok(Math.abs(moved.ahead - 155) < 3);
+  assert.ok(Math.abs(move(at(45.8, 15.91, 3), 36153).lon - 15.9106) < 1e-4, 'a fresh fix is barely moved');
+  // Na početnoj stanici čeka polazak
+  assert.deepEqual([move(at(45.8, 15.9, 40), 35990).lon, move(at(45.8, 15.9, 40), 35990).ahead], [15.9, 0]);
+  // Izvan trase i na nepoznatoj vožnji ostaje gdje ga je GPS vidio
+  for (const vehicle of [at(45.81, 15.9, 40), at(45.8, 15.91, 40, { tripId: 'x' }), at(45.8, 15.91, 40, { tripId: null })]) assert.equal(move(vehicle, 36190), vehicle);
+  // Nikad dalje od dvije minute vožnje ni preko zadnje stanice
+  assert.ok(move(at(45.8, 15.9, 500), 36500).lat < 45.8021);
+  assert.ok(Math.abs(move(at(45.8199, 15.92, 60), 36360).lat - 45.82) < 1e-4);
+});

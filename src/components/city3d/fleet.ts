@@ -24,6 +24,8 @@ const MAX_OFF_ROUTE_METERS = 60;
 const ON_ROUTE_METERS = 25;
 /** Toliko unatrag smatramo GPS šumom: vozilo pričeka umjesto da vozi unatrag */
 const JITTER_METERS = 80;
+/** Kad novi GPS pokaže da smo procijenili predaleko, vozilo pričeka da ga procjena stigne */
+const ESTIMATE_JITTER_METERS = 300;
 
 export type Point = { x: number; y: number };
 type Lane = Point & { heading: number };
@@ -37,8 +39,6 @@ export interface FleetOptions {
   /** Dijelovi vozila; `kinds` ide u crtač modela umjesto vrste vozila */
   spec?: (vehicle: Vehicle) => { sections: number[]; gap: number; kinds?: number[] };
 }
-/** Vozilo za koje unaprijed znamo koliko metara prijeđe do idućeg osvježavanja (vlak) */
-type Moving = Vehicle & { ahead?: number };
 export interface Placed { vehicle: Vehicle; x: number; y: number; heading: number; length: number }
 
 /** Praški tramvaji se po modelu razlikuju evidencijskim brojem */
@@ -145,6 +145,7 @@ export class Fleet {
   /** Trasa po kojoj vozilo stvarno vozi: svoja, a na obilasku ili putu u spremište bilo koja kojom ide ista vrsta vozila */
   private track(vehicle: Vehicle, point: Point, old: Track | undefined) {
     const own = this.route(vehicle.shapeId), current = old?.shaped ? old.path : undefined;
+    if (own && vehicle.estimated) return own; // server ga je već stavio na njegovu trasu
     if (this.follows(own, point, old?.seen) !== null) return own;
     if (current && current !== own && this.follows(current, point, old?.seen) !== null) return current;
     let best: Path | undefined, least = Infinity;
@@ -174,7 +175,7 @@ export class Fleet {
     return path;
   }
 
-  update(vehicles: Moving[], bearing: (id: string) => number | null, now: number, animate = true) {
+  update(vehicles: Vehicle[], bearing: (id: string) => number | null, now: number, animate = true) {
     const seen = new Set<string>(), { snapMeters = SNAP_METERS, jitterMeters = JITTER_METERS, spec: parts = sectionsOf } = this.options;
     for (const { routeId, type } of vehicles) if (routeId) this.types.set(routeId, type);
     for (const vehicle of vehicles) {
@@ -194,7 +195,7 @@ export class Fleet {
         const straight = from === undefined ? 0 : Math.hypot(at(path, from).x - point.x, at(path, from).y - point.y);
         const real = arc;
         if (animate) arc += vehicle.ahead ?? 0;
-        if (from !== undefined && arc < from && from - arc <= jitterMeters) arc = from;
+        if (from !== undefined && arc < from && from - arc <= (vehicle.estimated ? ESTIMATE_JITTER_METERS : jitterMeters)) arc = from;
         const jump = from === undefined || !animate || arc < from || arc - from > Math.min(snapMeters, 2 * straight + 300 + (vehicle.ahead ?? 0));
         this.tracks.set(vehicle.id, { vehicle, ...spec, seen: point, path, shaped: true, from: jump ? Math.min(real, arc) : from!, to: arc, start: now });
         continue;
