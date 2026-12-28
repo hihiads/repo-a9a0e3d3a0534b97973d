@@ -77,7 +77,7 @@ export default function Header({
           </div>
           <div className="shrink-0 sm:relative">
             <button type="button" aria-label={t("Izbornik")} aria-expanded={menuOpen} aria-controls="site-menu" onClick={onMenuToggle} className="flex min-h-10 items-center gap-1.5 rounded-xl border border-white/15 px-2.5 py-2 text-xs font-semibold text-white transition hover:bg-white/10 sm:gap-2 sm:px-3 sm:text-sm">
-              <span aria-hidden="true" className="text-base leading-none">☰</span><span className="hidden min-[380px]:inline">{t("Izbornik")}</span>
+              <span aria-hidden="true" className="text-base leading-none">☰</span><span className="hidden min-[410px]:inline">{t("Izbornik")}</span>
             </button>
             <Presence>{menuOpen && <div id="site-menu" className="anim-drop absolute left-3 right-3 top-full z-[1200] mt-1 max-h-[min(75dvh,38rem)] overflow-y-auto rounded-2xl border border-white/70 bg-[#f3f7f6]/95 p-3 text-slate-800 shadow-2xl backdrop-blur sm:left-0 sm:right-auto sm:mt-2 sm:w-[21rem] sm:p-4">
               {menuContent}
