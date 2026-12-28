@@ -109,7 +109,7 @@ export const sendParentalConsentEmail = (to, token, language) => send(
 );
 
 // Obavijest o prekidu usluge: šalje se s SMTP_FROM (no-reply) na OPS_ALERT_EMAIL ili zadani `to`
-export async function sendOpsAlert(subject, text, to = process.env.OPS_ALERT_EMAIL || 'tranistly.zagreb@gmail.com') {
+export async function sendOpsAlert(subject, text, to = process.env.OPS_ALERT_EMAIL || 'transitly.zagreb@gmail.com') {
   if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS || !process.env.SMTP_FROM) return false;
   await transporter({ connectionTimeout: 5000, greetingTimeout: 5000, socketTimeout: 8000 }).sendMail({
     from: process.env.SMTP_FROM,

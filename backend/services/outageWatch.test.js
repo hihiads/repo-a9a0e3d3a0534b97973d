@@ -99,6 +99,27 @@ test('a failed close is retried on the next check', async () => {
   assert.deepEqual(closed, [[true, 'ZET vozni red']]);
 });
 
+test('a service can have its own limit, and notify gets the service for the outage and the recovery', async () => {
+  let live = false;
+  const calls = [];
+  const check = createOutageWatch({
+    services: [{ name: 'ZET vozila uživo', mail: true, failAfterMs: 5 * minute, healthy: () => live }],
+    failAfterMs: 10 * minute,
+    notify: async (text, service) => { calls.push([text, service.mail]); },
+    setAutoClosed: async () => assert.fail('must not close the site')
+  });
+  await check(0);
+  await check(4 * minute);
+  assert.equal(calls.length, 0);
+  await check(5 * minute);
+  await check(9 * minute);
+  live = true;
+  await check(12 * minute);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1][0], /vraćeno/);
+  assert.deepEqual(calls.map(call => call[1]), [true, true]);
+});
+
 test('a critical outage saves the closure, the state and the audit entry, and recovery undoes them', async () => {
   const fake = fakeStore();
   const state = { zet: true };

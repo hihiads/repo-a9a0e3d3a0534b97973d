@@ -31,8 +31,8 @@ export default function ZetDownPopup({ down, live, predicted }: { down: boolean;
         <div className="anim-pop w-full max-w-sm rounded-2xl bg-white p-5 text-slate-900 shadow-xl" onClick={event => event.stopPropagation()}>
           <h2 id="zet-down-title" className="text-lg font-bold">{t("Trenutačno nema ZET-ovih podataka uživo")}</h2>
           <p className="mt-2 text-sm text-slate-700">{predicted
-            ? t("Problem je kod ZET-a, ne u Transitlyju. Dok se podaci ne vrate, karta prikazuje gdje bi vozila trebala biti po voznom redu.")
-            : t("Problem je kod ZET-a, ne u Transitlyju. Vozila će se sama vratiti na kartu čim podaci opet stignu.")}</p>
+            ? t("Dok se podaci ne vrate, karta prikazuje gdje bi vozila trebala biti po voznom redu.")
+            : t("Vozila će se sama vratiti na kartu čim podaci opet stignu.")}</p>
           <button type="button" autoFocus onClick={close} className="mt-4 w-full rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-white">{t("U redu")}</button>
         </div>
       </div>

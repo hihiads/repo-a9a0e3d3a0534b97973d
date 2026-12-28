@@ -1,4 +1,4 @@
-// Prati ključne servise. Prekid duži od failAfterMs javi se jednom; kritični prekid zatvara stranicu
+// Prati ključne servise. Prekid duži od failAfterMs (servis može imati svoj) javi se jednom; kritični prekid zatvara stranicu
 // dok se servis ne vrati. Vanjske radnje (mail, spremanje stanja) dolaze kao funkcije.
 export function createOutageWatch({ services, failAfterMs, notify, setAutoClosed, autoClosed = false }) {
   const tracked = services.map(service => ({ ...service, since: null, alerted: false }));
@@ -7,15 +7,15 @@ export function createOutageWatch({ services, failAfterMs, notify, setAutoClosed
   return async function check(now = Date.now()) {
     for (const service of tracked) {
       if (service.healthy()) {
-        if (service.alerted) await notify(`${service.name}: vraćeno.`);
+        if (service.alerted) await notify(`${service.name}: vraćeno.`, service);
         Object.assign(service, { since: null, alerted: false });
         continue;
       }
       service.since ??= now;
-      if (!service.alerted && now - service.since >= failAfterMs) {
+      if (!service.alerted && now - service.since >= (service.failAfterMs ?? failAfterMs)) {
         service.alerted = true;
         const closing = service.critical ? ' Stranica se zatvara.' : '';
-        await notify(`${service.name}: nema podataka od ${new Date(service.since).toISOString()}.${closing}`);
+        await notify(`${service.name}: nema podataka od ${new Date(service.since).toISOString()}.${closing}`, service);
       }
     }
 

@@ -40,6 +40,7 @@ import { auditDashboard, cleanText, dashboardCollection, feedbackCollection, lis
 import { createSiteClosedGate } from './middleware/siteClosed.js';
 import { pragueHtml } from './services/praguePage.js';
 import { createPlannedPositions } from './services/plannedPositions.js';
+import { createTravelTimes } from './services/travelTimes.js';
 import { createZetPush, scheduleUrl } from './services/zetPush.js';
 import { startOutageWatch } from './services/outageWatch.js';
 import { sendOpsAlert } from './services/email.js';
@@ -775,18 +776,21 @@ if (process.env.MONGODB_URI) {
   });
 }
 
-// Prekid ključnih servisa: zapiši u admin panel (Prekidi usluge); kritični prekid voznog reda zatvori stranicu dok se ne vrati
+// Prekid ključnih servisa: zapiši u admin panel (Prekidi usluge), a vozila uživo javi i mailom; kritični prekid voznog reda zatvori stranicu dok se ne vrati
 if (process.env.MONGODB_URI) {
   void startOutageWatch({
     services: [
       { name: 'ZET vozni red', critical: true, healthy: () => gtfsLoaded },
       { name: 'HŽPP vozni red', healthy: () => hzppLoaded },
       ...(prahaEnabled ? [{ name: 'PID vozni red (Praha)', healthy: () => prahaLoaded }] : []),
-      { name: 'ZET vozila uživo', healthy: () => rtFeedStatus === 'active' || rtFeedStatus === 'unknown' }
+      { name: 'ZET vozila uživo', mail: true, failAfterMs: 5 * 60_000, healthy: () => rtFeedStatus === 'active' || rtFeedStatus === 'unknown' }
     ],
     failAfterMs: 10 * 60_000,
-    notify: async text => {
+    notify: async (text, service) => {
       console.error(`[Prekid] ${text}`);
+      // Bez čekanja: spor mail ne smije zadržati zatvaranje ni otvaranje stranice
+      if (service.mail) void sendOpsAlert(`Transitly: ${service.name}`, `${text}\n\nAko podaci ne stižu, prvo provjeri je li laptop upaljen i spojen na internet.`)
+        .catch(error => console.error('[Prekid mail]', error.name));
       await auditDashboard('ops.outage', text);
     },
     store: {
@@ -849,7 +853,8 @@ async function fetchRealtimeVehicles() {
 }
 
 // Položaji po voznom redu dok nema podataka uživo; računaju se najviše svakih 5 s za sve korisnike
-const planned = { zagreb: { compute: createPlannedPositions() }, praha: { compute: createPlannedPositions() } };
+const travelTimes = createTravelTimes(process.env.MONGODB_URI ? () => dashboardCollection('zet_travel_times') : undefined);
+const planned = { zagreb: { compute: createPlannedPositions(travelTimes) }, praha: { compute: createPlannedPositions() } };
 function plannedVehicles(cityId) {
   const data = cityData(cityId), state = planned[cityId], now = Date.now();
   if (!cityLoaded(cityId) || !(data.stopTimesByStop instanceof Map)) return [];
@@ -870,6 +875,18 @@ function currentPositions(vehicles, now = Date.now()) {
   if (!gtfsLoaded || !(gtfsData.stopTimesByStop instanceof Map)) return vehicles;
   return planned.zagreb.compute.advance(gtfsData, ...serviceClock(gtfsData, now), vehicles, now, MOTION_SECONDS);
 }
+
+// Stvarna vremena vožnje između stanica: mjeri se samo dok podaci stižu s laptopa, da se ZET-u ne šalje nijedan upit više
+setInterval(() => {
+  if (!zetPush.live() || !gtfsLoaded || !(gtfsData.stopTimesByStop instanceof Map)) return;
+  void fetchRealtimeVehicles().then(realtime => {
+    const now = Date.now();
+    if (realtime) planned.zagreb.compute.learn(gtfsData, ...serviceClock(gtfsData, now), realtime.vehicles, now);
+  }).catch(error => console.error('[Vremena vožnje]', error.message));
+}, 20_000).unref();
+const syncTravelTimes = () => void travelTimes.sync().catch(error => console.error('[Vremena vožnje]', error.name));
+setTimeout(syncTravelTimes, 30_000).unref();
+setInterval(syncTravelTimes, 10 * 60_000).unref();
 
 // Prag: vozilo se u povijesti vodi pod evidencijskim brojem
 const prahaHistory = createVehicleHistory('praha_vehicle_history');

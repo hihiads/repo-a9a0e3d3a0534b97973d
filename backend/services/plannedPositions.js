@@ -1,4 +1,6 @@
 // Predviđeni položaji: gdje bi vozila sada trebala biti po voznom redu. Služe dok izvor ne šalje podatke uživo.
+import { bucketOf, createTravelTimes } from './travelTimes.js';
+
 const DAY = 86_400;
 const SPAN = 45 * 60; // koliko sekundi prije i poslije uzimamo stanice; razmak dviju stanica je uvijek manji
 const REUSE = 10 * 60;
@@ -6,6 +8,7 @@ const ON_ROUTE = 25; // GPS ZET-ovih vozila je unutar ~10 m od ceste; dalje od o
 const AT_STOP = 15; // metara od stanice
 const MAX_ADVANCE = 120; // starije GPS mjesto ne pomičemo dalje od dvije minute vožnje
 const DWELL = { 0: 20, 3: 10, 11: 10 }; // koliko sekundi vozilo stoji na stanici, po vrsti (izmjereno: s ovim je položaj točniji nego bez stajanja)
+const FIX_GAP = 90; // između dva GPS-a duži razmak ne kaže kad je vozilo krenulo sa stanice
 const TYPES = { 0: 'tram', 3: 'bus', 11: 'trolleybus' };
 
 /** Trasa u metrima oko svoje prve točke, s prijeđenim putem do svake točke */
@@ -45,8 +48,9 @@ function between(xs, ys, x) {
   return ys.at(-1);
 }
 
-export function createPlannedPositions() {
+export function createPlannedPositions(travel = createTravelTimes()) {
   let kept = null;
+  const seenVehicles = new Map();
 
   function collect(data, days, seconds) {
     const from = seconds - SPAN, to = seconds + SPAN + REUSE, runs = new Map();
@@ -93,16 +97,41 @@ export function createPlannedPositions() {
     const stay = DWELL[Number(data.routesById.get(String(run.trip.route_id))?.route_type)] ?? 0;
     run.times = [run.stops[0].time];
     run.arcs = [arcs[0]];
+    // Ista vremena, ali s izmjerenim trajanjem vožnje između stanica
+    run.pace = [run.stops[0].time];
+    const stopId = index => String(data.stops[run.stops[index].stopIndex].stop_id);
     for (let i = 1; i < arcs.length; i++) {
       const { time } = run.stops[i], before = run.stops[i - 1].time;
       run.times.push(time - Math.min(stay, (time - before) / 2), time);
       run.arcs.push(arcs[i], arcs[i]);
+      const left = run.pace.at(-1), length = travel.seconds(stopId(i - 1), stopId(i), kept.bucket, time - before);
+      run.pace.push(left + length - Math.min(stay, length / 2), left + length);
     }
     return run.arcs;
   }
 
-  function prepare(data, days, seconds) {
-    if (kept?.trips !== data.trips || days.some((day, index) => day !== kept.days[index]) || seconds < kept.at || seconds > kept.at + REUSE) kept = collect(data, days, seconds);
+  function prepare(data, days, seconds, now) {
+    if (kept?.trips !== data.trips || days.some((day, index) => day !== kept.days[index]) || seconds < kept.at || seconds > kept.at + REUSE) {
+      kept = collect(data, days, seconds);
+      kept.bucket = bucketOf(now);
+    }
+  }
+
+  function runOf(tripId, seconds) {
+    kept.byTrip ??= Map.groupBy(kept.runs, run => String(run.trip.trip_id));
+    // Ista vožnja zna voziti danas i jučer (iza ponoći): vrijedi ona čije je vrijeme bliže
+    const distance = ({ stops }) => Math.max(stops[0].time - seconds, seconds - stops.at(-1).time);
+    return kept.byTrip.get(String(tripId ?? '').trim())?.reduce((a, b) => distance(b) < distance(a) ? b : a);
+  }
+
+  /** Mjesto zadnjeg GPS-a na trasi; null ako vozilo ne vozi tom trasom. `due` je vrijeme po voznom redu za to mjesto. */
+  function locate(run, vehicle, due) {
+    const point = run.path.plane(vehicle.lat, vehicle.lon);
+    // Trasa istom ulicom zna ići tamo i natrag, pa vozilo prvo tražimo oko mjesta gdje je po voznom redu i kašnjenju
+    const expected = between(run.times, run.arcs, due);
+    let spot = nearest(run.path, point, expected - 1500, expected + 1500);
+    if (!spot || spot.off > ON_ROUTE) spot = nearest(run.path, point, 0, run.path.arcs.at(-1));
+    return spot && spot.off <= ON_ROUTE ? spot : null;
   }
 
   /**
@@ -111,7 +140,7 @@ export function createPlannedPositions() {
    * @param {number} seconds sekunde od ponoći
    */
   function positions(data, days, seconds, now = Date.now()) {
-    prepare(data, days, seconds);
+    prepare(data, days, seconds, now);
     return kept.runs.flatMap(run => {
       const { trip, stops, day } = run;
       if (seconds < stops[0].time || seconds >= stops.at(-1).time) return [];
@@ -146,29 +175,56 @@ export function createPlannedPositions() {
    * `ahead` su metri do idućeg osvježavanja (`lead` sekundi). Vozilo izvan trase ostaje točno gdje ga je GPS vidio.
    */
   positions.advance = function advance(data, days, seconds, vehicles, now, lead) {
-    prepare(data, days, seconds);
-    kept.byTrip ??= Map.groupBy(kept.runs, run => String(run.trip.trip_id));
+    prepare(data, days, seconds, now);
     return vehicles.map(vehicle => {
-      // Ista vožnja zna voziti danas i jučer (iza ponoći): vrijedi ona čije je vrijeme bliže
-      const distance = ({ stops }) => Math.max(stops[0].time - seconds, seconds - stops.at(-1).time);
-      const run = kept.byTrip.get(String(vehicle.tripId ?? '').trim())?.reduce((a, b) => distance(b) < distance(a) ? b : a);
-      const arcs = run && along(run, data);
+      const run = runOf(vehicle.tripId, seconds), arcs = run && along(run, data);
       if (!arcs || arcs.length < 2) return vehicle;
-      const { times } = run;
-      const age = Math.max(0, (now - vehicle.lastUpdate) / 1000), seen = seconds - age, point = run.path.plane(vehicle.lat, vehicle.lon);
-      // Trasa istom ulicom zna ići tamo i natrag, pa vozilo prvo tražimo oko mjesta gdje je po voznom redu i kašnjenju
-      const due = seen - (vehicle.delaySeconds ?? 0), expected = between(times, arcs, due);
-      let spot = nearest(run.path, point, expected - 1500, expected + 1500);
-      if (!spot || spot.off > ON_ROUTE) spot = nearest(run.path, point, 0, run.path.arcs.at(-1));
-      if (!spot || spot.off > ON_ROUTE) return vehicle;
+      const { times, pace } = run;
+      const age = Math.max(0, (now - vehicle.lastUpdate) / 1000), seen = seconds - age, due = seen - (vehicle.delaySeconds ?? 0);
+      const spot = locate(run, vehicle, due);
+      if (!spot) return vehicle;
       // Na stanici GPS ne kaže je li vozilo tek stiglo ili već kreće: to govori vozni red s kašnjenjem
       const start = Math.max(between(arcs, times, spot.arc - AT_STOP), Math.min(between(arcs, times, spot.arc + AT_STOP), due));
       // Na početnoj stanici čeka svoj polazak
       const wait = spot.arc < arcs[0] + 60 ? Math.max(0, times[0] - seen) : 0;
-      const arcAfter = time => Math.max(spot.arc, between(times, arcs, start + Math.min(MAX_ADVANCE, Math.max(0, time - wait))));
+      const from = between(times, pace, start);
+      const arcAfter = time => Math.max(spot.arc, between(pace, arcs, from + Math.min(MAX_ADVANCE, Math.max(0, time - wait))));
       const arc = arcAfter(age), { lat, lon } = run.path.geo(pointAt(run.path, arc).point);
       return { ...vehicle, lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)), estimated: true, ahead: Math.round(arcAfter(age + lead) - arc) };
     });
+  };
+
+  /** Iz novih GPS mjesta izmjeri koliko je vozilo vozilo od stanice do stanice (od polaska do polaska) */
+  positions.learn = function learn(data, days, seconds, vehicles, now) {
+    prepare(data, days, seconds, now);
+    for (const [id, { at }] of seenVehicles) if (now - at > 10 * 60_000) seenVehicles.delete(id);
+    for (const { id, tripId, lat, lon, lastUpdate, delaySeconds } of vehicles) {
+      const last = seenVehicles.get(id);
+      if (last?.at >= lastUpdate) continue;
+      const seen = seconds - (now - lastUpdate) / 1000;
+      const run = runOf(tripId, seconds), arcs = run && along(run, data);
+      const spot = arcs?.length > 1 && locate(run, { lat, lon }, seen - (delaySeconds ?? 0));
+      if (!spot) { seenVehicles.delete(id); continue; }
+      const state = { tripId, arc: spot.arc, at: lastUpdate, left: null };
+      const gap = (lastUpdate - last?.at) / 1000;
+      if (last?.tripId === tripId && gap <= FIX_GAP && spot.arc >= last.arc) {
+        state.left = last.left;
+        // Od druge stanice: s početne polazi po voznom redu, a čekanje na okretištu nije vožnja
+        for (let i = 1; i < run.stops.length - 1; i++) {
+          const edge = arcs[i * 2] + AT_STOP;
+          if (edge <= last.arc || edge > spot.arc) continue;
+          const time = last.at + (edge - last.arc) / (spot.arc - last.arc) * gap * 1000, { sequence, stopIndex } = run.stops[i], before = run.stops[i - 1];
+          if (state.left?.sequence === before.sequence) {
+            travel.observe(String(data.stops[before.stopIndex].stop_id), String(data.stops[stopIndex].stop_id), time, (time - state.left.time) / 1000, run.stops[i].time - before.time);
+          }
+          state.left = { sequence, time };
+        }
+      } else if (last?.tripId === tripId && gap <= FIX_GAP && last.arc - spot.arc < 30) {
+        // GPS stojećeg vozila malo skače unatrag
+        Object.assign(state, { arc: last.arc, left: last.left });
+      }
+      seenVehicles.set(id, state);
+    }
   };
   return positions;
 }
