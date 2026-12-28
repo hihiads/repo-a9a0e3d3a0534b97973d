@@ -443,8 +443,8 @@ function App() {
   // Izračun u renderu (useMemo) umjesto u efektu: svako osvježavanje vozila radi jedan render, ne dva
   const nightLines = useMemo(() => routes.filter(route => route.night).map(route => route.shortName), [routes]);
   const night = isZagrebNight() && nightLines.length > 0;
-  // Noću karta prikazuje samo noćne linije; korisnik to može isključiti
-  const [nightOnly, setNightOnly] = useState(true);
+  // Noću se nudi prikaz samo noćnih linija; uključuje ga korisnik
+  const [nightOnly, setNightOnly] = useState(false);
   const selectedLineStatus = useLineStatus(selectedLine || undefined, selectedCity?.id === 'zagreb');
   const filteredVehicles = useMemo(() => {
     let filtered = vehicles;
@@ -641,7 +641,7 @@ function App() {
   </p>;
   const nightChip = night && !selectedLine && <button type="button" aria-pressed={nightOnly} onClick={() => setNightOnly(value => !value)}
     className={`ui-float absolute bottom-8 left-3 z-[999] flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold shadow-md ${nightOnly ? 'bg-slate-900 text-white' : 'bg-white text-slate-800'}`}>
-    <Moon size={16} aria-hidden="true" />{nightOnly ? t("Noćne linije") : t("Sve linije")}
+    <Moon size={16} aria-hidden="true" />{t("Noćne linije")}
   </button>;
   const menuContent = (
     <nav aria-label={t("Izbornik")} className="grid gap-1">
