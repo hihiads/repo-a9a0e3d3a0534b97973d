@@ -29,7 +29,7 @@ export async function fetchFeed(url, { allowedOrigin, maxBytes, headers, timeout
 }
 
 /** Bytes passed through, failing once more than `limit` went by. */
-function byteLimit(limit, message) {
+export function byteLimit(limit, message) {
   let total = 0;
   return new Transform({
     transform(chunk, _encoding, done) {

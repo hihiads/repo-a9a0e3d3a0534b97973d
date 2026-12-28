@@ -40,6 +40,7 @@ import { auditDashboard, cleanText, dashboardCollection, feedbackCollection, lis
 import { createSiteClosedGate } from './middleware/siteClosed.js';
 import { pragueHtml } from './services/praguePage.js';
 import { createPlannedPositions } from './services/plannedPositions.js';
+import { createZetPush, scheduleUrl } from './services/zetPush.js';
 import { startOutageWatch } from './services/outageWatch.js';
 import { sendOpsAlert } from './services/email.js';
 import { alertRareVehicleFollowers } from './services/rareVehicleAlerts.js';
@@ -138,6 +139,8 @@ app.use(['/api', '/hzpp-api'], (req, res, next) => {
 }));
 
 app.post('/api/payments/stripe', express.raw({ type: 'application/json', limit: '256kb' }), stripeDesignWebhook);
+const zetPush = createZetPush({ key: process.env.ZET_PUSH_KEY, onSchedule: () => void loadGtfsData() });
+app.use('/api/zet-feed', zetPush.router);
 app.use('/api/admin', adminRoutes);
 // Zatvorena stranica (admin: Održavanje i status) — ispod admin rute, pa admin API ostaje dostupan
 app.use(createSiteClosedGate({ readSettings: readDashboardSettings, adminHost: process.env.ADMIN_HOST ?? '' }));
@@ -479,6 +482,7 @@ async function loadGtfsData() {
   const allowedOrigin = 'https://www.zet.hr';
   // Rok vrijedi za cijelo preuzimanje (~25 MB); 30 s je prekratko kad zet.hr sporo šalje
   const options = { allowedOrigin, maxBytes: archiveLimit, headers: zetStaticHeaders, timeout: 120_000 };
+  const get = url => (url === scheduleUrl && zetPush.schedule()) || fetchFeed(url, options);
 
   try {
     const loaded = await oneFeedAtATime(async () => {
@@ -495,14 +499,14 @@ async function loadGtfsData() {
       let listing = null;
       let fallbackUrl = null;
       for (let attempt = 0; attempt < 3; attempt++) {
-        let url = `${allowedOrigin}/gtfs-scheduled/latest`;
+        let url = scheduleUrl;
         if (attempt > 0) {
           listing ??= await zetListedFeeds(allowedOrigin, options);
           url = listing.find(candidate => !tried.has(candidate));
           if (!url) break;
         }
         tried.add(url);
-        const response = await fetchFeed(url, options);
+        const response = await get(url);
         if (!response.ok) {
           response.body?.destroy();
           continue;
@@ -528,7 +532,7 @@ async function loadGtfsData() {
       // Nijedan feed ne vozi danas: zadrži učitani, a bez njega uzmi prvi (stanice i linije su bolje od ničega)
       if (gtfsLoaded) return false;
       if (!fallbackUrl) throw new Error('ZET vozni red nije dostupan');
-      gtfsData = await readStaticFeed(await fetchFeed(fallbackUrl, options), publish);
+      gtfsData = await readStaticFeed(await get(fallbackUrl), publish);
       gtfsFeedVersion = null;
       return true;
     });
@@ -993,16 +997,16 @@ async function fetchRealtimeVehiclesFromZet() {
   staleVehiclesDropped = 0;
 
   try {
-    const response = await fetchFeed(rtUrl, { allowedOrigin: new URL(rtUrl).origin, headers: zetRealtimeHeaders, timeout: 10_000, maxBytes: 8 * 1024 * 1024 });
-    if (!response.ok) {
-      rtFeedStatus = `HTTP ${response.status}`;
-      throw new Error(`HTTP ${response.status}`);
+    let bytes = zetPush.live();
+    if (!bytes) {
+      const response = await fetchFeed(rtUrl, { allowedOrigin: new URL(rtUrl).origin, headers: zetRealtimeHeaders, timeout: 10_000, maxBytes: 8 * 1024 * 1024 });
+      if (!response.ok) {
+        rtFeedStatus = `HTTP ${response.status}`;
+        throw new Error(`HTTP ${response.status}`);
+      }
+      bytes = new Uint8Array(await response.arrayBuffer());
     }
-
-    const buffer = await response.arrayBuffer();
-    const feed = GtfsRealtimeBindings.transit_realtime.FeedMessage.decode(
-      new Uint8Array(buffer)
-    );
+    const feed = GtfsRealtimeBindings.transit_realtime.FeedMessage.decode(bytes);
 
     rtFeedStatus = 'active';
     rtFeedError = null;
