@@ -1,6 +1,7 @@
 # python3 publish.py status        recent TikTok posts with views, plus what is already scheduled
 # python3 publish.py post <slug>   uploads work/<slug>/video.mp4 and schedules it in the next free slot (12:30 or 18:30, Zagreb time)
 # python3 publish.py post <slug> 2026-12-30T12:30     the same at a chosen time
+# python3 publish.py post <slug> now                  publishes right away
 # The Buffer key is added by the network proxy, it is never in this repository.
 import sys, json, os, re, base64, subprocess, datetime as dt, urllib.request, urllib.error
 from zoneinfo import ZoneInfo
@@ -19,7 +20,7 @@ def posts(n=30,**f): return [e['node'] for e in q('query($i:PostsInput!,$n:Int){
 when=lambda s:dt.datetime.fromisoformat(s.replace('Z','+00:00')).astimezone(Z)
 if sys.argv[1]=='status':
     for p in posts():
-        m={x['type']:x['value'] for x in p['metrics'] or []}; print(p['status'],when(p['dueAt']).strftime('%d.%m. %H:%M') if p['dueAt'] else '-','pregleda',m.get('views','?'),'lajkova',m.get('reactions','?'),'|',(p['text'] or '').replace('\n',' ')[:150],'| GREŠKA '+p['error']['message'] if p['error'] else '')
+        m={x['type']:x['value'] for x in p['metrics'] or []}; print(p['status'],when(p['dueAt']).strftime('%d.%m. %H:%M') if p['dueAt'] else '-','pregleda',m.get('views','?'),'lajkova',m.get('reactions','?'),'|',(p['text'] or '').replace('\n',' ')[:150],'| GREŠKA '+p['error']['message'] if p['error'] else p['externalLink'] or '')
     sys.exit()
 slug=sys.argv[2]; W=f'{D}/work/{slug}/'; spec=json.load(open(W+'spec.json')); text=spec['caption'].strip(); tags=re.findall(r'#\w+',text)
 assert len(tags)==5,('mora biti točno 5 hashtagova',tags); assert len(text)<=2200,('opis je predug',len(text))
@@ -28,7 +29,9 @@ assert float(i['format']['duration'])<=20.05 and (v['width'],v['height'])==(1080
 busy=[(when(p['dueAt']),p) for p in posts(status=['scheduled','sending','sent','needs_approval']) if p['dueAt']]
 if any(p['text'].strip()==text for _,p in busy): sys.exit('Ovaj opis je već objavljen ili zakazan, ne šaljem ga dvaput.')
 free=lambda t:not any(abs((b-t).total_seconds())<1800 for b,_ in busy); now=dt.datetime.now(Z)
-if len(sys.argv)>3: due=dt.datetime.fromisoformat(sys.argv[3]).replace(tzinfo=Z)
+NOW=sys.argv[3:]==['now']
+if NOW: due=now+dt.timedelta(minutes=1)
+elif len(sys.argv)>3: due=dt.datetime.fromisoformat(sys.argv[3]).replace(tzinfo=Z)
 else: due=next(t for d in range(8) for h,m in SLOTS for t in [(now+dt.timedelta(days=d)).replace(hour=h,minute=m,second=0,microsecond=0)] if t>now+dt.timedelta(minutes=10) and free(t))
 assert due>now,'vrijeme je već prošlo'
 b=lambda s:base64.b64encode(s.encode()).decode(); n=os.path.getsize(W+'video.mp4')
@@ -37,6 +40,6 @@ try: a=json.load(urllib.request.urlopen(r,timeout=170))
 except urllib.error.HTTPError as e: sys.exit(f'Upload {e.code}: {e.read().decode()[:400]}')
 R='__typename ...on PostActionSuccess{post{id status dueAt}} ...on InvalidInputError{message} ...on LimitReachedError{message} ...on UnexpectedError{message} ...on RestProxyError{message} ...on UnauthorizedError{message} ...on NotFoundError{message}'
 # the voice is synthetic and the video promotes the owner's own app, so both TikTok labels are switched on
-o=q('mutation($i:CreatePostInput!){createPost(input:$i){'+R+'}}',dict(i=dict(channelId=CH,text=text,mode='customScheduled',dueAt=due.astimezone(dt.timezone.utc).isoformat().replace('+00:00','Z'),schedulingType='automatic',needsApproval=False,aiAssisted=True,assets=[dict(video=dict(id=a['id'],metadata=dict(thumbnailOffset=int(spec.get('cover',1)*1000))))],metadata=dict(tiktok=dict(isAiGenerated=True,isBrandOrganic=True)))))['createPost']
+o=q('mutation($i:CreatePostInput!){createPost(input:$i){'+R+'}}',dict(i=dict(channelId=CH,text=text,**(dict(mode='shareNow') if NOW else dict(mode='customScheduled',dueAt=due.astimezone(dt.timezone.utc).isoformat().replace('+00:00','Z'))),schedulingType='automatic',needsApproval=False,aiAssisted=True,assets=[dict(video=dict(id=a['id'],metadata=dict(thumbnailOffset=int(spec.get('cover',1)*1000))))],metadata=dict(tiktok=dict(isAiGenerated=True,isBrandOrganic=True)))))['createPost']
 if 'post' not in o: sys.exit(f'Buffer nije prihvatio objavu: {o}')
-print('ZAKAZANO',due.strftime('%d.%m.%Y. u %H:%M'),o['post'])
+print('ŠALJE SE ODMAH' if NOW else 'ZAKAZANO',due.strftime('%d.%m.%Y. u %H:%M'),o['post'])
