@@ -1,0 +1,11 @@
+// browser helpers: local files are served through page.route, so no web server is needed
+const {chromium}=require('playwright');const fs=require('fs'),path=require('path');
+const ROOT=__dirname,TYPES={'.js':'text/javascript','.html':'text/html','.json':'application/json','.jpg':'image/jpeg','.png':'image/png','.otf':'font/otf'};
+const GL=['--lang=hr-HR','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'];
+const local=u=>{const p=decodeURIComponent(u.pathname);if(p==='/icon.png')return path.join(ROOT,'../public/icons/icon-512.png');if(p.startsWith('/font/'))return '/usr/share/fonts/opentype/inter/'+path.basename(p);if(p.startsWith('/three/'))return path.join(ROOT,'node_modules',p);return path.join(ROOT,p)};
+exports.stage=async slug=>{const b=await chromium.launch({args:GL}),p=await b.newPage({viewport:{width:1080,height:1920}});p.on('pageerror',e=>console.log('GREŠKA',String(e).slice(0,600)));p.on('console',m=>{const t=m.text();if(['error','warning'].includes(m.type())&&!/GPU stall|no longer repeat/.test(t))console.log('KONZOLA',t.slice(0,500))});
+  await p.route('http://promo.local/**',r=>{const f=local(new URL(r.request().url()));fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill({body:fs.readFileSync(f),contentType:TYPES[path.extname(f)]||'application/octet-stream'}):r.fulfill({status:404,body:''})});
+  await p.goto(`http://promo.local/web/stage.html?v=${slug}`);await p.waitForFunction('window.ready===true',null,{timeout:120000});return{b,p}};
+exports.app=async()=>{const b=await chromium.launch({args:GL}),c=await b.newContext({viewport:{width:430,height:932},deviceScaleFactor:3,locale:'hr-HR',timezoneId:'Europe/Zagreb',colorScheme:'light',serviceWorkers:'block'}),p=await c.newPage();p.on('pageerror',e=>console.log('APP',e.message.slice(0,300)));
+  await p.route('**/api/**',r=>r.request().method()==='GET'||/\/api\/plan$/.test(r.request().url())?r.fallback():r.abort());   // do not count as a visitor
+  await p.addInitScript(()=>{for(const [k,v] of Object.entries({'transitly-cookie-notice-v1':'seen','transitly-theme':'light','transit-xmas':'0','transit-map-3d':'0'}))localStorage.setItem(k,v);Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>8});Object.defineProperty(navigator,'deviceMemory',{get:()=>8})});return{b,c,p}};
