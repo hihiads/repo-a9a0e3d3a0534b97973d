@@ -49,6 +49,7 @@ import { alertRareVehicleFollowers } from './services/rareVehicleAlerts.js';
 import { createVehicleHistory, historyDates, readVehicleHistory, recordVehicleHistory } from './services/vehicleHistory.js';
 import { createPlusRecorder, validDay, validZetId } from './services/plusData.js';
 import { createOffRouteTracker } from './services/offRoute.js';
+import { createTramJams } from './services/tramJams.js';
 import { nightRouteIds } from './services/nightLines.js';
 import { bikeStations } from './services/bikeShare.js';
 import { createTrainDetails } from './services/trainDetails.js';
@@ -907,6 +908,7 @@ setInterval(() => void recordPrahaHistory().catch(error => console.error('[Praha
 
 const plusData = createPlusRecorder();
 const markOffRoute = createOffRouteTracker();
+const findTramJams = createTramJams();
 let monitoringVehicles = false;
 async function monitorVehicles() {
   if (!process.env.MONGODB_URI || monitoringVehicles) return;
@@ -1076,6 +1078,7 @@ async function fetchRealtimeVehiclesFromZet() {
       });
 
     markOffRoute(vehicles, gtfsData.shapeResponse?.shapes);
+    const jams = findTramJams(vehicles, gtfsData.shapeResponse?.shapes);
     correctArrivals(vehicles, tripUpdatesByStop);
     const alerts = parseServiceAlerts(feed.entity, { routesById });
     for (const tripId of cancelledTripIds(feed.entity)) cancelledTrips.add(tripId);
@@ -1092,7 +1095,7 @@ async function fetchRealtimeVehiclesFromZet() {
       void loadGtfsData();
     }
     const vehiclesByTrip = new Map(vehicles.filter(vehicle => vehicle.tripId).map(vehicle => [String(vehicle.tripId), vehicle]));
-    return { vehicles, vehiclesByTrip, tripUpdatesByStop, cancelledTrips, delayByTrip, alerts, staleVehiclesDropped: staleCount };
+    return { vehicles, vehiclesByTrip, tripUpdatesByStop, cancelledTrips, delayByTrip, alerts, jams, staleVehiclesDropped: staleCount };
   } catch (error) {
     rtFeedStatus = 'unavailable';
     rtFeedError = error.message;
@@ -1170,6 +1173,7 @@ app.get('/api/vehicles/:cityId', (req, res, next) => {
     status: 'live',
     message: `Prikazano ${realtime.vehicles.length} vozila uživo`,
     vehicles: cityId === 'zagreb' ? currentPositions(realtime.vehicles) : realtime.vehicles,
+    ...(realtime.jams?.length && { jams: realtime.jams }),
     staleVehiclesDropped: realtime.staleVehiclesDropped,
     lastUpdate: cityId === 'praha' ? prahaRealtime.state.time : realtimeCacheTime,
     source: 'gtfs-realtime'

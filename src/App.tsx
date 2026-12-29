@@ -24,7 +24,7 @@ const CityMap = lazy(async () => { const [module] = await Promise.all([import('.
 const PlannerPanel = lazy(() => import('./components/PlannerPanel'));
 import { api, AuthStatus } from './api';
 import { useAuth } from './contexts/AuthContext';
-import { Vehicle, City, Route, Stop, TransitShape, BikeStation } from './types';
+import { Vehicle, City, Route, Stop, TransitShape, BikeStation, TramJam } from './types';
 import CookieNotice from './components/CookieNotice';
 import Presence from './components/Presence';
 import { readPreference, readStoredStringList, writePreference } from './services/localPreferences';
@@ -106,6 +106,7 @@ function App() {
   const [showStops, setShowStops] = useState(false);
   // Bajs (javni bicikli): sloj na karti, osvježava se svake minute dok je uključen
   const [showBikes, setShowBikes] = useState(() => { try { return localStorage.getItem('transit-show-bikes') === '1'; } catch { return false; } });
+  const [jams, setJams] = useState<TramJam[]>([]);
   const [bikeStations, setBikeStations] = useState<BikeStation[]>([]);
   const [showSelectedRoute, setShowSelectedRoute] = useState(() => readPreference('transit-show-selected-route') !== '0');
   const [tripStops, setTripStops] = useState<Stop[]>([]);
@@ -234,6 +235,7 @@ function App() {
 
     if (selectedCity.status !== 'active') {
       setVehicles([]);
+      setJams([]);
       setRoutes([]);
       setStops([]);
       setShapes([]);
@@ -255,6 +257,7 @@ function App() {
       .then(response => {
         if (cancelled) return;
         setVehicles(response.vehicles);
+        setJams(response.jams ?? []);
         setDataStatus(response.status);
         setMaintenance(Boolean(response.maintenance));
       })
@@ -263,6 +266,7 @@ function App() {
         // Karta se svejedno otvara, a vozila stižu čim poslužitelj odgovori
         setOffline(true);
         setVehicles([]);
+        setJams([]);
       })
       .finally(() => {
         if (cancelled) return;
@@ -356,6 +360,7 @@ function App() {
           waitingSince = 0;
           setOffline(false);
           setVehicles(response.vehicles);
+          setJams(response.jams ?? []);
           setDataStatus(response.status);
           setMaintenance(Boolean(response.maintenance));
           if (response.maintenance) { setSelectedVehicle(null); setProfileVehicle(null); }
@@ -732,6 +737,7 @@ function App() {
     onStopClick: (stop) => { setNearestDistance(null); setSelectedStop(stop); },
     onUserMove: () => setFollowVehicleId(null),
     bikeStations: showBikes && selectedCity.id === 'zagreb' ? bikeStations : [],
+    jams,
     onPickPoint: planning ? pickPoint : undefined,
     picking: pickingPlace !== null,
     position: mapPosition,

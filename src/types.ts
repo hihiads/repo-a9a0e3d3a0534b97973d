@@ -75,6 +75,15 @@ export interface BikeStation {
   docks: number;
 }
 
+/** Tramvaji koji u istom smjeru minutama stoje jedan iza drugoga; `path` je dionica pruge */
+export interface TramJam {
+  id: string;
+  path: [number, number][];
+  lines: string[];
+  trams: number;
+  minutes: number;
+}
+
 export interface TransitShape {
   id: string;
   routeId: string;
@@ -112,6 +121,7 @@ export interface City {
 }
 
 export interface VehicleResponse {
+  jams?: TramJam[];
   status: 'demo' | 'live' | 'unavailable';
   message?: string;
   maintenance?: boolean;

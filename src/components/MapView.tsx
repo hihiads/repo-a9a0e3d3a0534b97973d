@@ -2,8 +2,8 @@ import { t } from '../services/i18n';
 import { isPrague } from '../services/network';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type L from 'leaflet';
-import { MapContainer, Popup, useMap, useMapEvents, CircleMarker, Polyline, ZoomControl } from 'react-leaflet';
-import { Vehicle, Stop, TransitShape, BikeStation } from '../types';
+import { MapContainer, Popup, useMap, useMapEvents, CircleMarker, Polyline, Tooltip, ZoomControl } from 'react-leaflet';
+import { Vehicle, Stop, TransitShape, BikeStation, TramJam } from '../types';
 import { drawnWithLine } from '../services/routePath';
 import { HeadingTracker } from '../services/vehicleHeading';
 import VehicleMarker from './VehicleMarker';
@@ -12,6 +12,7 @@ import { followFleet, setMotionPaused } from '../services/markerMotion';
 import { Fleet } from './city3d/fleet';
 import { VehicleIconStyle } from '../services/vehicleIconStyle';
 import BaseLayer from './BaseLayer';
+import { jamLabel, jamTexts } from '../services/tramJams';
 
 /** Zadnji pogled na kartu (Leaflet zoom); prenosi se između 2D i 3D karte */
 export interface MapPosition { center: [number, number]; zoom: number }
@@ -38,6 +39,8 @@ export interface MapViewProps {
   onUserMove?: () => void;
   /** Bajs stanice; prazno = sloj isključen */
   bikeStations?: BikeStation[];
+  /** Zastoji tramvaja */
+  jams?: TramJam[];
   /** Dugi pritisak (ili desni klik) na kartu; uz `picking` i običan dodir */
   onPickPoint?: (lat: number, lon: number) => void;
   picking?: boolean;
@@ -156,6 +159,16 @@ function BikeMarkers({ stations }: { stations: BikeStation[] }) {
       </div>
     </Popup>
   </CircleMarker>)}</>;
+}
+
+function JamInfo({ jam }: { jam: TramJam }) {
+  const [title, lines, trams, minutes, note] = jamTexts(jam);
+  return <div className="p-1">
+    <div className="font-bold">{title}</div>
+    <div className="text-sm font-semibold">{lines}</div>
+    <div className="text-sm">{trams} · {minutes}</div>
+    <div className="mt-1 text-[11px] text-slate-500">{note}</div>
+  </div>;
 }
 
 /** Crta samo stajališta u vidnom polju (uz rezervu), umjesto svih nekoliko tisuća. */
@@ -284,6 +297,7 @@ export default function MapView({
   onStopClick,
   onUserMove,
   bikeStations = [],
+  jams = [],
   onPickPoint,
   picking = false,
   position,
@@ -359,6 +373,13 @@ export default function MapView({
       {/* Stanice */}
       {showStops && <StopMarkers stops={stops} onStopClick={onStopClick} />}
       {bikeStations.length > 0 && <BikeMarkers stations={bikeStations} />}
+
+      {jams.map(jam => (
+        <Polyline key={`jam-${jam.id}`} positions={jam.path} pathOptions={{ color: '#dc2626', weight: 14, opacity: 0.55 }}>
+          <Tooltip permanent interactive direction="top" className="jam-label">{jamLabel(jam)}</Tooltip>
+          <Popup><JamInfo jam={jam} /></Popup>
+        </Polyline>
+      ))}
 
       {/* Vozila */}
       <VehicleMarkers vehicles={vehicles} fleet={fleet} selectedId={selectedVehicleId} onClick={onVehicleClick} />

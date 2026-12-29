@@ -70,6 +70,8 @@ html[data-theme='dark'] .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg)
 html[data-theme='dark'] .leaflet-control-attribution { background:rgba(20,30,42,.88) !important; color:#cbd5e1 !important; }
 html[data-theme='dark'] .leaflet-control-attribution a { color:#7dd3fc !important; }
 html[data-theme='dark'] .leaflet-control-zoom a { background:#17212d !important; color:#e2e8f0 !important; border-color:#344252 !important; }
+.leaflet-tooltip.jam-label { background:#b91c1c; border-color:#b91c1c; color:#fff; font-weight:700; cursor:pointer; }
+.leaflet-tooltip.jam-label::before { border-top-color:#b91c1c; }
 html[data-theme='dark'] .leaflet-popup-content-wrapper, html[data-theme='dark'] .leaflet-popup-tip { background:#17212d; color:#e2e8f0; }
 html[data-theme='dark'] .leaflet-container a.leaflet-popup-close-button { color:#cbd5e1; }
 html[data-theme='dark'] .leaflet-container a.leaflet-popup-close-button:hover { color:#fff; }

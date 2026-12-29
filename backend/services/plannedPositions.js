@@ -13,7 +13,7 @@ const FIX_GAP = 90; // između dva GPS-a duži razmak ne kaže kad je vozilo kre
 const TYPES = { 0: 'tram', 3: 'bus', 11: 'trolleybus' };
 
 /** Trasa u metrima oko svoje prve točke, s prijeđenim putem do svake točke */
-function measure(coordinates) {
+export function measure(coordinates) {
   const [lat0, lon0] = coordinates[0], east = 111_320 * Math.cos(lat0 * Math.PI / 180), north = 110_540;
   const points = coordinates.map(([lat, lon]) => [(lon - lon0) * east, (lat - lat0) * north]);
   const arcs = [0];
@@ -22,7 +22,7 @@ function measure(coordinates) {
 }
 
 /** Najbliže mjesto na trasi između dva prijeđena puta */
-function nearest({ points, arcs }, [px, py], from, to) {
+export function nearest({ points, arcs }, [px, py], from, to) {
   let best = null;
   for (let i = 1; i < points.length && arcs[i - 1] <= to; i++) {
     if (arcs[i] < from) continue;
@@ -34,7 +34,7 @@ function nearest({ points, arcs }, [px, py], from, to) {
   return best;
 }
 
-function pointAt({ points, arcs }, arc) {
+export function pointAt({ points, arcs }, arc) {
   let i = 1;
   while (i < arcs.length - 1 && arcs[i] < arc) i++;
   const length = arcs[i] - arcs[i - 1], part = length ? Math.max(0, Math.min(1, (arc - arcs[i - 1]) / length)) : 0;

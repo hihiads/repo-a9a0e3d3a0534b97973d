@@ -5,7 +5,8 @@ import { t } from '../../services/i18n';
 import { lightDevice } from '../../services/mapPower';
 import { API_ROOT } from '../../services/platform';
 import { HeadingTracker } from '../../services/vehicleHeading';
-import type { BikeStation, Stop } from '../../types';
+import { jamLabel, jamTexts } from '../../services/tramJams';
+import type { BikeStation, Stop, TramJam } from '../../types';
 import { baseStyle, FONT_BOLD, LABELS_ABOVE } from '../baseStyle';
 import { LEAN_MAP } from '../glSetup';
 import type { MapViewProps } from '../MapView';
@@ -17,12 +18,13 @@ type Feature = { type: 'Feature'; geometry: { type: 'Point'; coordinates: number
 const collection = (features: Feature[]) => ({ type: 'FeatureCollection' as const, features });
 const point = (lat: number, lon: number, properties: Feature['properties'] = {}): Feature => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties });
 
-const SOURCES = ['route', 'stops', 'bikes', 'marks'] as const;
+const SOURCES = ['route', 'jams', 'stops', 'bikes', 'marks'] as const;
 
 /** Vlastiti slojevi: trasa i stajališta na tlu (zgrade ih zaklanjaju), oznake iznad svega */
 function addOverlays(map: GlMap, layer: CityLayer, night: boolean) {
   for (const id of SOURCES) map.addSource(id, { type: 'geojson', data: collection([]) });
   map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': night ? '#ffd60a' : '#0b4fae', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 17, 6], 'line-opacity': 0.6 } }, LABELS_ABOVE);
+  map.addLayer({ id: 'jams', type: 'line', source: 'jams', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#dc2626', 'line-width': 14, 'line-opacity': 0.6 } }, LABELS_ABOVE);
   map.addLayer({ id: 'stops', type: 'circle', source: 'stops', minzoom: 13, paint: {
     'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 3, 17, 8], 'circle-color': '#ffffff', 'circle-stroke-width': 2.5,
     'circle-stroke-color': ['case', ['get', 'route'], '#1d4ed8', '#4b5563'], 'circle-pitch-alignment': 'map' } }, LABELS_ABOVE);
@@ -30,11 +32,13 @@ function addOverlays(map: GlMap, layer: CityLayer, night: boolean) {
   map.addLayer({ id: 'stop-names', type: 'symbol', source: 'stops', minzoom: 16, layout: { 'text-field': ['get', 'name'], 'text-font': FONT_BOLD, 'text-size': 12, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-max-width': 8 },
     paint: { 'text-color': night ? '#e2e8f0' : '#1f2937', 'text-halo-color': night ? '#0d1322' : '#ffffff', 'text-halo-width': 1.5 } });
   map.addLayer({ id: 'bikes', type: 'circle', source: 'bikes', minzoom: 12, paint: { 'circle-radius': 7, 'circle-color': ['case', ['>', ['get', 'bikes'], 0], '#15803d', '#94a3b8'], 'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' } });
+  map.addLayer({ id: 'jam-names', type: 'symbol', source: 'jams', filter: ['==', ['geometry-type'], 'Point'], layout: { 'text-field': ['get', 'name'], 'text-font': FONT_BOLD, 'text-size': 14, 'text-allow-overlap': true, 'text-offset': [0, -1.6] },
+    paint: { 'text-color': '#ffffff', 'text-halo-color': '#b91c1c', 'text-halo-width': 3 } });
   map.addLayer({ id: 'marks', type: 'circle', source: 'marks', paint: { 'circle-radius': ['case', ['get', 'me'], 8, 11], 'circle-color': ['case', ['get', 'me'], '#2563eb', 'rgba(255,255,255,0.6)'], 'circle-stroke-width': ['case', ['get', 'me'], 3, 4], 'circle-stroke-color': ['case', ['get', 'me'], '#ffffff', '#f59e0b'] } });
 }
 
 export default function CityMap(props: MapViewProps & { onFail: () => void; /** Korisnik nije sam birao 3D, pa ga smijemo vratiti na običnu kartu */ automatic: boolean }) {
-  const { vehicles, stops, shapes, center, zoom, selectedRouteIds, routeStops, darkMode = false, selectedStop, selectedVehicleId = null, selectedShapeId, userLocation, bikeStations, position } = props;
+  const { vehicles, stops, shapes, center, zoom, selectedRouteIds, routeStops, darkMode = false, selectedStop, selectedVehicleId = null, selectedShapeId, userLocation, bikeStations, jams, position } = props;
   const latest = useRef(props);
   latest.current = props;
   const container = useRef<HTMLDivElement>(null);
@@ -78,15 +82,18 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
       const vehicle = layer.pick(event.point.x, event.point.y);
       if (vehicle) return latest.current.onVehicleClick(vehicle);
       const around: [[number, number], [number, number]] = [[event.point.x - 12, event.point.y - 12], [event.point.x + 12, event.point.y + 12]];
-      const [hit] = map.queryRenderedFeatures(around, { layers: ['stops', 'bikes'] });
+      const [hit] = map.queryRenderedFeatures(around, { layers: ['jam-names', 'stops', 'bikes', 'jams'] });
       if (!hit) return;
       const id = String(hit.properties.id);
-      if (hit.layer.id === 'stops') {
+      if (hit.layer.id.startsWith('jam')) {
+        const jam = latest.current.jams?.find(item => item.id === id);
+        if (jam) new Popup({ offset: 10 }).setLngLat(event.lngLat).setDOMContent(infoCard(jamTexts(jam))).addTo(map);
+      } else if (hit.layer.id === 'stops') {
         const stop = [...latest.current.stops, ...latest.current.routeStops ?? []].find(item => item.id === id);
         if (stop) latest.current.onStopClick(stop);
       } else {
         const station = latest.current.bikeStations?.find(item => String(item.id) === id);
-        if (station) new Popup({ offset: 10 }).setLngLat([station.lon, station.lat]).setDOMContent(bikeCard(station)).addTo(map);
+        if (station) new Popup({ offset: 10 }).setLngLat([station.lon, station.lat]).setDOMContent(infoCard(bikeTexts(station))).addTo(map);
       }
     });
     map.on('contextmenu', pick);
@@ -171,6 +178,14 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
   }, [ready, bikeStations?.length ? bikeStations : null]);
 
   useEffect(() => {
+    put('jams', (jams ?? []).flatMap((jam: TramJam) => {
+      const properties = { id: jam.id, name: jamLabel(jam) }, middle = jam.path[jam.path.length >> 1];
+      return [{ type: 'Feature', geometry: { type: 'LineString', coordinates: jam.path.map(([lat, lon]) => [lon, lat]) }, properties }, point(middle[0], middle[1], properties)];
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, jams?.length ? jams : null]);
+
+  useEffect(() => {
     put('marks', [...(selectedStop ? [point(selectedStop.lat, selectedStop.lon, { me: false })] : []), ...(userLocation ? [point(userLocation[0], userLocation[1], { me: true })] : [])]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, selectedStop, userLocation]);
@@ -200,9 +215,11 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
   );
 }
 
-function bikeCard(station: BikeStation) {
+const bikeTexts = (station: BikeStation) => ['Bajs', station.name, `${t("Slobodnih bicikala: {0}", station.bikes)} · ${t("Slobodnih mjesta: {0}", station.docks)}`, t("Podaci: nextbike (CC0)")];
+
+function infoCard(texts: string[]) {
   const card = document.createElement('div');
-  for (const text of ['Bajs', station.name, `${t("Slobodnih bicikala: {0}", station.bikes)} · ${t("Slobodnih mjesta: {0}", station.docks)}`, t("Podaci: nextbike (CC0)")]) {
+  for (const text of texts) {
     const line = document.createElement('div');
     line.textContent = text;
     card.append(line);

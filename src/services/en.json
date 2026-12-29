@@ -1222,5 +1222,11 @@
   "Osvježi stranicu": "Refresh the page",
   "Provjeri internetsku vezu i pokušaj ponovno.": "Check your internet connection and try again.",
   "Nema veze": "No connection",
-  "Nema veze s Transitlyjem. Položaji vozila nisu svježi.": "No connection to Transitly. Vehicle positions are out of date."
+  "Nema veze s Transitlyjem. Položaji vozila nisu svježi.": "No connection to Transitly. Vehicle positions are out of date.",
+  "Zastoj · {0} min": "Blocked \u00b7 {0} min",
+  "Zastoj tramvaja": "Trams blocked",
+  "Linije: {0}": "Lines: {0}",
+  "Tramvaja koji stoje: {0}": "Trams standing: {0}",
+  "Stoje već {0} min": "Standing for {0} min",
+  "Procjena Transitlyja iz GPS-a, nije ZET-ova obavijest.": "Transitly's estimate from GPS, not a ZET notice."
 }
