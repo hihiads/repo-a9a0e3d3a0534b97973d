@@ -77,7 +77,7 @@ news() {
 
 latest='' check=0 retry=0 state='' newsat=0
 while true; do
-  pause=10
+  pause=10 start=$EPOCHSECONDS
   if ! from_zet -m 20 --max-filesize 8388608 -o live "$zet/gtfs-rt-protobuf"; then
     now="ZET ne odgovara" pause=60
   elif ! has=$(gzip -c live | to_site -m 20 -H 'Content-Type: application/x-protobuf' -H 'Content-Encoding: gzip' --data-binary @- "$site/live"); then
@@ -99,7 +99,9 @@ while true; do
   fi
   [ "$now" = "$state" ] || echo "$now"
   state=$now
-  sleep "$pause"
+  # The pause counts from the start of the round, so that a slow transfer does not stretch it
+  rest=$((pause - EPOCHSECONDS + start))
+  sleep $((rest < 1 ? 1 : rest > pause ? pause : rest))
 done
 PROGRAM
 chmod 755 /usr/local/bin/transitly-zet
