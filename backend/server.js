@@ -1405,6 +1405,12 @@ setInterval(() => {
   if (gtfsLoaded) void checkLeaveAlerts(planJourney, zagrebCalendar).catch(error => console.error('[Leave alerts]', error.name));
 }, 30_000).unref();
 
+// ZET-ove obavijesti s njegove stranice; stižu s laptopa svakih 10 minuta
+app.get('/api/zagreb/news', (req, res) => {
+  const items = zetPush.news();
+  res.set('Cache-Control', items ? 'public, max-age=120' : 'no-store').json({ available: items !== null, items: items ?? [] });
+});
+
 app.get('/api/announcement', asyncRoute(async (req, res) => {
   const audience = ['hzpp', 'praha'].includes(req.query.audience) ? req.query.audience : 'zet';
   const options = await readDashboardSettings();

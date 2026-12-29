@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { byteLimit } from './gtfsArchive.js';
+import { mergeZetNews, parseZetNews } from './zetNews.js';
 
 const digest = text => createHash('sha256').update(text).digest();
 const LIVE_MS = 60_000;
@@ -18,9 +19,12 @@ export const scheduleUrl = 'https://www.zet.hr/gtfs-scheduled/latest';
  */
 export function createZetPush({ key, onSchedule, maxArchive = 64 * 1024 * 1024 }) {
   const router = express.Router();
+  const news = new Map(); // adresa ZET-ova RSS-a -> obavijesti
   let liveCopy = null, archive = null, receiving = false;
   const push = {
     router,
+    /** ZET-ove obavijesti; null dok ih laptop ne pošalje */
+    news: () => news.size ? mergeZetNews([...news.values()]) : null,
     live: () => liveCopy && Date.now() - liveCopy.at < LIVE_MS ? liveCopy.bytes : null,
     /** Zadnji poslani vozni red u obliku odgovora na fetchFeed(scheduleUrl) */
     schedule: () => archive && { ok: true, status: 200, url: scheduleUrl, headers: archive.headers, body: createReadStream(archive.path) }
@@ -39,6 +43,12 @@ export function createZetPush({ key, onSchedule, maxArchive = 64 * 1024 * 1024 }
     if (!Buffer.isBuffer(req.body) || !req.body.length) return res.sendStatus(400);
     liveCopy = { bytes: req.body, at: Date.now() };
     res.type('text/plain').send(archive?.headers.get('etag') ?? '');
+  });
+  router.post('/news', express.raw({ type: 'application/rss+xml', limit: '2mb' }), (req, res) => {
+    const source = req.get('x-zet-path');
+    if (!Buffer.isBuffer(req.body) || !source || source.length > 200 || (!news.has(source) && news.size >= 3)) return res.sendStatus(400);
+    try { news.set(source, parseZetNews(req.body)); } catch { return res.sendStatus(400); }
+    res.sendStatus(204);
   });
   router.post('/schedule', async (req, res) => {
     const etag = req.get('x-zet-etag'), modified = req.get('x-zet-last-modified');

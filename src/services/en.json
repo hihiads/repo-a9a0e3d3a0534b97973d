@@ -1228,5 +1228,8 @@
   "Linije: {0}": "Lines: {0}",
   "Tramvaja koji stoje: {0}": "Trams standing: {0}",
   "Stoje već {0} min": "Standing for {0} min",
-  "Procjena Transitlyja iz GPS-a, nije ZET-ova obavijest.": "Transitly's estimate from GPS, not a ZET notice."
+  "Procjena Transitlyja iz GPS-a, nije ZET-ova obavijest.": "Transitly's estimate from GPS, not a ZET notice.",
+  "ZET-ove obavijesti": "ZET announcements",
+  "Otvori na zet.hr": "Open on zet.hr",
+  "Izvor: ZET": "Source: ZET"
 }

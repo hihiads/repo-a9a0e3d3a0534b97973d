@@ -31,6 +31,16 @@ test('live positions need the key, are unpacked, and expire', async t => {
   });
 });
 
+test('ZET news is kept per feed and merged; anything that is not RSS is refused', async () => {
+  await serve({ key }, async (push, post) => {
+    const rss = title => `<rss><channel><item><title>${title}</title></item></channel></rss>`, send = (path, body) => post('news', body, { 'content-type': 'application/rss+xml', 'x-zet-path': path });
+    assert.equal(push.news(), null);
+    assert.deepEqual([(await send('/a', '<html></html>')).status, push.news()], [400, null]);
+    for (const [path, title] of [['/a', 'staro'], ['/a', 'novo'], ['/b', 'drugo']]) assert.equal((await send(path, rss(title))).status, 204);
+    assert.deepEqual(push.news().map(({ title }) => title), ['novo', 'drugo']);
+  });
+});
+
 test('a timetable is stored, announced and reported back; a bad one leaves the old one', async () => {
   let loads = 0;
   await serve({ key, onSchedule: () => loads++, maxArchive: 10 }, async (push, post) => {

@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { API_ROOT } from '../services/platform';
-import { t } from '../services/i18n';
+import { language, t } from '../services/i18n';
 import { isPrague } from '../services/network';
 import { deleteArrivalWatch, listArrivalWatches, pushSupport, type ArrivalWatch } from '../services/arrivalAlerts';
 import { bulletinText, vehicleNoticeText, type Announcement, type Bulletin, type VehicleNotice } from './SiteAnnouncement';
 
+interface ZetNews { title: string; text: string; at: number | null; url: string | null }
+const newsDate = new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : 'hr-HR', { timeZone: 'Europe/Zagreb', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
 /** Obavijesti o prometu (admin, ZET feed, dojave putnika) i praćenja dolazaka ovog uređaja na jednom mjestu. */
 export default function NotificationsPanel({ onClose }: { onClose: () => void }) {
   const [notices, setNotices] = useState<{ announcement: Announcement | null; bulletins: Bulletin[]; vehicleNotices: VehicleNotice[] } | null>(null);
+  const [news, setNews] = useState<ZetNews[]>([]);
   const [failed, setFailed] = useState(false);
   const [watches, setWatches] = useState<ArrivalWatch[] | null>(null);
 
@@ -18,6 +22,8 @@ export default function NotificationsPanel({ onClose }: { onClose: () => void })
       .then(response => response.ok ? response.json() : Promise.reject(new Error(String(response.status))))
       .then(data => setNotices({ announcement: data.announcement ?? null, bulletins: data.bulletins ?? [], vehicleNotices: data.vehicleNotices ?? [] }))
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    if (!isPrague) fetch(API_ROOT + '/zagreb/news', { signal: controller.signal })
+      .then(response => response.ok ? response.json() : { items: [] }).then(({ items }) => setNews(items)).catch(() => undefined);
     if (pushSupport() === 'supported') listArrivalWatches().then(setWatches, () => setWatches([]));
     else setWatches([]);
     return () => controller.abort();
@@ -49,6 +55,17 @@ export default function NotificationsPanel({ onClose }: { onClose: () => void })
             : <ul className="space-y-2">{items.map(item => <li key={item.key}
                 className={`whitespace-pre-wrap break-words rounded-xl border px-3 py-2 text-sm ${item.level === 'warning' ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-sky-300 bg-sky-50 text-sky-950'}`}>{item.text}</li>)}</ul>}
         </section>
+        {news.length > 0 && <section aria-labelledby="zet-news-title">
+          <h2 id="zet-news-title" className="mb-2 text-sm font-bold uppercase tracking-wide text-slate-600">{t("ZET-ove obavijesti")}</h2>
+          <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">{news.map(item => <li key={item.url ?? item.title}>
+            <details className="px-3 py-2 text-sm text-slate-800">
+              <summary className="min-h-11 cursor-pointer content-center font-semibold">{item.title}{item.at && <span className="block text-xs font-normal text-slate-600">{newsDate.format(item.at)}</span>}</summary>
+              {item.text && <p className="whitespace-pre-line break-words pb-2 pt-1">{item.text}</p>}
+              {item.url && <a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-block py-2 font-semibold text-primary underline">{t("Otvori na zet.hr")}</a>}
+            </details>
+          </li>)}</ul>
+          <p className="mt-1 text-xs text-slate-600">{t("Izvor: ZET")}</p>
+        </section>}
         <section aria-labelledby="watches-title">
           <h2 id="watches-title" className="mb-2 text-sm font-bold uppercase tracking-wide text-slate-600">{t("Moja praćenja")}</h2>
           {!watches ? <p className="text-sm text-slate-600">{t("Učitavam…")}</p>

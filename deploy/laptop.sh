@@ -47,7 +47,7 @@ systemctl mask $SLEEP
 
 cat > /usr/local/bin/transitly-zet <<'PROGRAM'
 #!/bin/bash
-# Every 10 s: ZET's live positions to Transitly. The timetable only when the server does not have the current one.
+# Every 10 s: ZET's live positions to Transitly. Every 10 min: ZET's announcements. The timetable only when the server does not have the current one.
 set -uo pipefail
 zet=https://www.zet.hr
 site=https://transitly.eu/api/zet-feed
@@ -63,7 +63,19 @@ timetable() {
   rm -f zet.zip
 }
 
-latest='' check=0 retry=0 state=''
+# ZET's announcements: the RSS feeds its home page links to
+news() {
+  local path sent=0
+  while read -r path; do
+    case $path in *://*|//*|*[[:space:]]*) continue ;; /*) ;; *) path=/$path ;; esac
+    from_zet -m 20 --max-filesize 2097152 -o news "$zet$path" &&
+      to_site -m 20 -H 'Content-Type: application/rss+xml' -H "X-Zet-Path: $path" --data-binary @news "$site/news" && sent=$((sent + 1))
+  done < <(from_zet -m 20 -L --max-redirs 3 --proto-redir =https --max-filesize 4194304 "$zet/" | grep -oiE "href=[\"'][^\"']*rss[^\"']*" |
+    sed -E "s/^href=[\"']//I; s/&amp;/\&/g; s#^https?://(www\.)?zet\.hr##I" | sort -u | head -3)
+  echo "Obavijesti: poslano RSS-ova $sent"
+}
+
+latest='' check=0 retry=0 state='' newsat=0
 while true; do
   pause=10
   if ! from_zet -m 20 --max-filesize 8388608 -o live "$zet/gtfs-rt-protobuf"; then
@@ -80,6 +92,10 @@ while true; do
       timetable &
       retry=$((SECONDS + 1200))
     fi
+  fi
+  if ((SECONDS >= newsat)); then
+    news &
+    newsat=$((SECONDS + 600))
   fi
   [ "$now" = "$state" ] || echo "$now"
   state=$now
@@ -118,7 +134,7 @@ UNIT
 systemctl daemon-reload
 systemctl enable transitly-zet
 systemctl restart transitly-zet
-sleep 12
+sleep 20
 echo
 journalctl -u transitly-zet -n 5 --no-pager -o cat
 echo
