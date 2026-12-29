@@ -1,5 +1,5 @@
 // node capture.cjs <slug> <name> '<steps json>' : films the live app frame by frame (30 fps, light theme) -> work/<slug>/app/<name>/0001.jpg
-// A minute of real vehicle positions is recorded first and replayed on a virtual clock, so slow rendering never shows as lag.
+// Half a minute of real vehicle positions is recorded first and replayed on a virtual clock, so slow rendering never shows as lag.
 // steps: ["goto","/path"] ["wait",frames] ["roll",frames] ["click","exact button name"] ["clickCss","selector"] ["fill","css",n,"text"] ["type","text"]
 //        ["vehicle","regex on marker title"] ["zoom",±n] ["shot"] ["text"]      wait = off camera, roll = on camera
 const {app}=require('./lib.cjs');const fs=require('fs');const W=ms=>new Promise(r=>setTimeout(r,ms));
@@ -9,7 +9,7 @@ const pack=[],URL0='https://transitly.eu/api/vehicles/zagreb';let api=null;
 const {b,p}=await app();
 // record what the app itself receives
 await p.route(/\/api\/vehicles\/zagreb/,async r=>{if(api)return r.fulfill({json:api()});const a=await r.fetch();const j=await a.json();pack.push([Date.now(),j]);await r.fulfill({json:j})});
-await p.goto('https://transitly.eu/');for(let i=0;i<9;i++){await W(5000);await p.evaluate(u=>fetch(u).then(r=>r.text()).catch(()=>{}),URL0)}
+await p.goto('https://transitly.eu/');for(let i=0;i<6;i++){await W(5000);await p.evaluate(u=>fetch(u).then(r=>r.text()).catch(()=>{}),URL0)}
 if(!pack.length)throw Error('nema podataka o vozilima');console.log('snimki položaja',pack.length);
 let v0=pack[0][0]+3000,steps=0;const now=()=>v0+steps;api=()=>(pack.filter(q=>q[0]<=now()-300).pop()||pack[0])[1];
 const cdp=await p.context().newCDPSession(p);await p.clock.install({time:new Date(v0)});
@@ -18,7 +18,7 @@ let f=0;const shoot=async(file,scale=3)=>{const {data}=await cdp.send('Page.capt
 const run=async(n,film)=>{for(let i=0;i<n;i++){await step(f%3===2?34:33);if(film)await shoot(`${dir}/${String(++f).padStart(4,'0')}.jpg`);else await W(30)}};
 const tap=(l,q)=>console.log(l,'kadar',f,'sek',(f/30).toFixed(2),'tap',q?`[${((q.x+q.width/2)/430).toFixed(3)},${((q.y+q.height/2)/932).toFixed(3)}]`:'');
 for(const [k,...a] of STEPS){
- if(k==='goto'){steps=0;await p.goto('https://transitly.eu'+a[0]);await W(6000);await p.clock.pauseAt(new Date(v0+7000));steps=7000}
+ if(k==='goto'){steps=0;await p.goto('https://transitly.eu'+a[0]);await W(6000);steps=await p.evaluate(()=>Date.now())-v0+500;await p.clock.pauseAt(new Date(now()))}
  else if(k==='wait')await run(a[0],false);else if(k==='roll')await run(a[0],true);
  else if(k==='click'||k==='clickCss'){const l=k==='click'?p.getByRole('button',{name:a[0],exact:true}).first():p.locator(a[0]).nth(a[1]||0);tap(a[0],await l.boundingBox());await l.click({timeout:5000,force:true,noWaitAfter:true})}
  else if(k==='fill')await p.locator(a[0]).nth(a[1]).fill(a[2]);

@@ -1,0 +1,70 @@
+# Transitly promo shorts
+
+One run makes one new vertical video (1080×1920, 30 fps, 12–20 s) and schedules it on TikTok through Buffer.
+
+## Steps
+
+```bash
+cd promo
+npm i --silent && pip install -q --break-system-packages scipy
+python3 publish.py status                          # what was already posted, and how many views each got
+mkdir -p work/<slug>                                # write work/<slug>/spec.json and scene.js, start from example/detektiv
+node capture.cjs <slug> <name> '[["goto","/"],["wait",20],["zoom",2],["roll",27],["vehicle","ramvaj linije 6,"],["roll",70],["text"]]'
+python3 build.py <slug>                             # voices, data.json, mix.wav; must end with ZVUK OK
+node render.js <slug> stills 0,1.4,3,5,7,9,11,14    # look at work/<slug>/stills.jpg and fix, usually 2–3 rounds
+node render.js <slug> && ./finish.sh <slug>         # about 90 s; look at work/<slug>/qa.jpg
+python3 publish.py post <slug>                      # next free slot, 12:30 or 18:30 Zagreb time
+```
+
+ElevenLabs and Buffer keys are added by the environment's network proxy. There is no key to look for, print or ask for.
+`work/` is not committed. A daily run changes no other files, commits nothing and pushes nothing.
+
+## Never
+
+- Publish when a check fails, a frame looks broken or `build.py` does not end with `ZVUK OK`. Fix it, or stop and say what failed.
+- Repeat an idea, joke or opening line that `publish.py status` shows or that is in the list below.
+- Say or write: official app, cooperation with ZET or HŽPP, "zauvijek besplatno", accuracy percentages, buying tickets, "preuzmi aplikaciju" (it is a website, not in the stores).
+- Use real people, other brands' logos, politics, accidents, insults aimed at drivers or passengers, or any name, email or location of a private person.
+- Invent numbers. Every number in the video or description comes from what `capture.cjs` just filmed (its `text` step prints the screen).
+
+## Facts
+
+- ZET vehicles are live on the map from GPS. The last fix can be about a minute old and the position in between is estimated.
+- HŽPP train positions are estimates from the timetable and reported delays, not GPS. Credit `Podaci: hzpp.top` on screen. Trip planning ("Kamo ideš?") is for ZET, by timetable.
+- Whenever the map is visible, show the note `Karta: OpenFreeMap © OpenMapTiles © OpenStreetMap`.
+- Description ends with: independent project, not ZET's official app; the voice is AI (ElevenLabs); the date of the map footage.
+- Do not film at night and present it as day. Buttons and texts must be the app's own.
+
+## What works
+
+- The first second already shows the joke, with a caption on frame 0. One simple situation everyone in Zagreb knows, one twist, then the phone for 2.5–4 s, then the vehicle arrives and the brand card (last 2 s).
+- 5–7 spoken lines of 2–6 words. Look at the views in `publish.py status` and do more of what did well.
+- Wide framing: whole bodies visible, never a face filling the screen. Something new in every video: place, prop, weather, costume, structure. Pigeons are the running gag.
+- Description: long (600–1200 characters), funny, in natural Croatian, with a question for the comments, and exactly 5 hashtags.
+- Already used: walking vs tram, friend "arriving", granny who knows, Zagreb pigeon, three trams at once, four types of passengers, ZET live, HŽPP live, night lines, asking for directions to the zoo, rare vehicle, quiz at the stop, race to Maksimir, "još pet minuta", detective.
+
+## Croatian and the voice
+
+- Proofread every line and the description. Lines are called šestica, sedmica, jedanaestica; instrumental is **sedmicom**, never "sedmikom". Check cases and č/ć, ž, š, đ.
+- Write numbers, times and abbreviations as words in `say`; use `show` (same number of words) when the caption should differ. Avoid English words in `say`.
+- `c` is sent as `ts` on purpose, otherwise the voice says k. If build.py flags a c, reword the line.
+- Voices: `narator` (deep man), `decko` (young man), `cura` (young woman), `baka` (older woman). Free text costs credits; unchanged lines are cached.
+
+## spec.json
+
+`dur`, `cover` (second used as thumbnail), `lines` [{t, voice, say, show?, col?, top?}], `ev` (named times used by scene and sounds), `clips` [{t0, dir, n, from?, tap:[x,y,s], zoom:[x,y,k,s,dur]}] (x and y as printed by capture.cjs), `music` {bpm, ch, mel 1–3, mar?, gain}, `sfx`, `caption`.
+Times may be numbers or `"phone+0.3"`. A sound is `[time, name, gain, pan, [args]]` with any function from `sound.py`, or `["@walk",from,to]`, `["@arrive",from,to]`, `["@phone",t]`, `["@brand",t]`. Keep animal sounds and crowds off the spoken lines.
+
+## Scene API (`web/engine.js`, `web/props.js`)
+
+A scene builds its objects once and sets `window.setTime = async t => {...}`, which must depend only on `t`.
+
+- World: people stand on the pavement, x −7.6…−1.62, y .14, facing +z (the camera). Vehicles run along z at x 0 (`placeZ(v, noseZ)`), a bus also at x 3.1. A stopped tram has its nose at z≈2.6. The stop pole is at x −1.95, z 1.6; the shelter at −5.6, −4.2.
+- `buildStreet({sky,stopName,plates,tracks})`, `setSky('day'|'cloudy'|'sunset'|'morning')`, `street.pole|shelter|clouds`, `tree`, `bench`, `SKIES` (add your own, e.g. night).
+- `stick({hair:'tuft|bun|short|pony',hat:'cap|bucket|fedora',shirt,skirt,scarf,pack,bag,cane,scale,seed,face:{glasses,wrinkle,lash}})`, `put(g,x,y,z,ry)`, `setPose(g,POSE.walk(t))`, `mixPose`, `setFace(g,track([[time,'face',{px,py}],…],t),t,{talk:env(line,t)})`. Faces: `FACE`. Hand target: `kL|kR:[x,y,z,1]` in torso space. A phone in hand: `g.userData.phone.visible`.
+- `pigeon({scale,pack,tie,seed})`, `setPigeon(g,'walk|stand|peck|fly|spread',t,{lid,brow,ba,open,hx,hp})`, `flyPath(g,t,t0,t1,a,mid,b)`.
+- `tram({line,dest,num,load:'some|full|empty'})`, `bus({line,dest,num})`, `v.userData.open(0…1)`, `v.userData.doorZ(i)`, `slide(t,a,b,z0,z1)` for braking, `leave(t,a,z0)`, `path([[t,x,z],…],t)` for walking.
+- `runCam([{t,p,p2,l,f}],t)`, `label('')(t,from,to,x,y,rot,text)`, `dom('note',…)`, `flash`, `drawCaps(C,t,{top})`, `drawBrand(t,ev.brand)`, `render()`.
+- `buildRecPhone().userData.set(t,from,to,DATA.clips,{x,y,k,ry})` plays the filmed app; y −.235, k 1.02 shows the whole phone, y −.03, k 1.36 brings the vehicle card close.
+- Props: `confetti`, `fall` (snow, leaves), `seasons`, `snowHat`, `beard`, `nest`, `car` (also taxi), `snail`, `banner`, `burek`. Build new ones from `mesh`, `rbox`, `cyl`, `sph`, `ctex`.
+- TikTok covers the bottom 18 % and the right 12 % of the screen: keep text and faces out of there.
