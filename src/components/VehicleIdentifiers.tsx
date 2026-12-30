@@ -8,6 +8,8 @@ import type { Vehicle } from '../types';
 
 const VehiclePhotoGallery = lazy(() => import('./VehiclePhotoGallery'));
 
+export const driveLabel = (drive: Vehicle['drive']) => drive && { diesel: t("Dizel"), CNG: t("Prirodni plin (CNG)"), electric: t("Električni") }[drive];
+
 export function VehiclePhotos({ model, zetId }: { model?: string; zetId?: string }) {
   const [open, setOpen] = useState(false);
   return (
@@ -42,6 +44,7 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
   const catalogModel = type === 'tram' && !isPrague ? vehicleTramModel(vehicle) : result?.model;
   const model = vehicle.model || catalogModel;
   // Učitane fotografije: ZET po ZET ID-u, Prag po "cz" + evidencijski broj
+  const drive = driveLabel(vehicle.drive);
   const photoId = isRijeka ? undefined : isPrague ? (/^\d{1,8}$/.test(vehicle.garageNumber ?? '') ? `cz${vehicle.garageNumber}` : undefined)
     : vehicle.zetId && /^\d{1,8}$/.test(vehicle.zetId) ? vehicle.zetId : undefined;
   return (
@@ -51,11 +54,15 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
           <dt className="text-xs text-slate-600">{!isZagreb ? t("Garažni broj") : t("ZET ID")}</dt>
           <dd className="font-semibold">{id || '—'}</dd>
         </div>
-        {vehicle.type === 'bus' && isZagreb && <div>
+        {vehicle.type === 'bus' && !isPrague && <div>
           <dt className="text-xs text-slate-600">{t("Registracija vozila")}</dt>
           <dd className="font-semibold" aria-live="polite">
             {plate || (canLookUp && !result ? t("Tražim registraciju…") : t("Nije dostupna"))}
           </dd>
+        </div>}
+        {drive && <div>
+          <dt className="text-xs text-slate-600">{t("Pogon")}</dt>
+          <dd className="font-semibold">{drive}</dd>
         </div>}
         {result?.operator && <div>
           <dt className="text-xs text-slate-600">{t("Prijevoznik")}</dt>
@@ -78,7 +85,7 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
           <dd className="break-words">{safeHttpUrl(vehicle.modelSource) ? <a href={safeHttpUrl(vehicle.modelSource)} target="_blank" rel="noopener noreferrer" className="underline">{model}</a> : model}</dd>
         </div>}
       </dl>
-      {showPhotos && (model || photoId) && <VehiclePhotos key={`${photoId ?? ''}:${model ?? ''}`} model={model ?? undefined} zetId={photoId} />}
+      {showPhotos && !isRijeka && (model || photoId) && <VehiclePhotos key={`${photoId ?? ''}:${model ?? ''}`} model={model ?? undefined} zetId={photoId} />}
     </>
   );
 }

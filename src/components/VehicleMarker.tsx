@@ -26,13 +26,14 @@ function VehicleMarker({ vehicle, fleet, selected = false, onClick }: VehicleMar
     return [lat, lon];
   });
   const icon = useMemo(
-    () => vehicleIcon(vehicle.type, String(vehicle.line ?? ''), vehicle.rare),
-    [vehicle.type, vehicle.line, vehicle.rare]
+    () => vehicleIcon(vehicle),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ikona ovisi samo o ovim podacima, a vozilo se mijenja svakih 10 s
+    [vehicle.type, vehicle.line, vehicle.rare, vehicle.model, vehicle.garageNumber]
   );
 
   useEffect(() => {
-    if (markerRef.current) return followVehicle(vehicle.id, vehicle.type, markerRef.current, fleet);
-  }, [icon, vehicle.id, vehicle.type, fleet]);
+    if (markerRef.current) return followVehicle(vehicle.id, markerRef.current, fleet);
+  }, [icon, vehicle.id, fleet]);
 
   // Odabrano vozilo ostaje potpuno nacrtano i kad je ostatak karte u gustom prikazu (točkice)
   useEffect(() => {

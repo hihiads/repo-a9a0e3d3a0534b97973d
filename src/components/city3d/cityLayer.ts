@@ -10,7 +10,8 @@ import { tramPainter, tramSpec } from './tramModels';
 import { LandmarkPainter } from './landmarkPainter';
 import { planStreet } from './street';
 import { TOWN } from './places';
-import { isPrague } from '../../services/network';
+import { isPrague, isRijeka } from '../../services/network';
+import { busPainter, busSpec } from './busModels';
 
 const COLUMNS = 10, ROWS = 20, CELL_WIDTH = 96, CELL_HEIGHT = 48;
 const MAX_SECTIONS = 2500, SECTION_FLOATS = 8;
@@ -137,8 +138,8 @@ export class CityLayer implements CustomLayerInterface {
 
   constructor(private options: CityOptions) {
     // Praški tramvaji nemaju vlastite modele, pa ostaju na zajedničkoj karoseriji
-    this.trams = options.trains || isPrague ? null : tramPainter();
-    this.fleet = options.trains?.fleet ?? new Fleet(this.trams ? { spec: tramSpec } : {});
+    this.trams = options.trains || isPrague ? null : isRijeka ? busPainter() : tramPainter();
+    this.fleet = options.trains?.fleet ?? new Fleet(this.trams ? { spec: isRijeka ? busSpec : tramSpec } : {});
   }
 
   onAdd(map: GlMap, context: WebGL2RenderingContext | WebGLRenderingContext) {
@@ -423,7 +424,7 @@ export class CityLayer implements CustomLayerInterface {
       if (!place || badges >= 1000) continue;
       const spot = this.project(place.x, place.y, 0);
       if (!spot || spot.x < -200 || spot.y < -200 || spot.x > canvas.clientWidth + 200 || spot.y > canvas.clientHeight + 200) continue;
-      if (this.trams && place.vehicle.type === 'tram') tramsUsed = this.fleet.write(id, now, scale, this.tramSections, tramsUsed);
+      if (this.trams && place.vehicle.type === (isRijeka ? 'bus' : 'tram')) tramsUsed = this.fleet.write(id, now, scale, this.tramSections, tramsUsed);
       else used = this.fleet.write(id, now, scale, this.sections, used);
       const cell = this.cell(place.vehicle), size = (id === this.selectedId ? 1.3 : 1) * Math.min(1, Math.max(0.62, (map.getZoom() - 8) / 6));
       this.badges.set([place.x, place.y, roof * scale, size, cell % COLUMNS, Math.floor(cell / COLUMNS)], badges++ * 6);

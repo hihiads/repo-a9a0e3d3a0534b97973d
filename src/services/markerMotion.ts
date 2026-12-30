@@ -1,11 +1,10 @@
 import type L from 'leaflet';
 import { applyVehiclePose } from '../components/vehicleIcon';
 import { fromPlane, type Fleet } from '../components/city3d/fleet';
-import type { Vehicle } from '../types';
 
 // Markeri 2D karte prate isto kretanje kao 3D karta (Fleet): po trasi, okrenuti u smjeru ceste na kojoj upravo jesu.
 
-interface Follower { marker: L.Marker; type: Vehicle['type']; x: number; y: number; heading: number }
+interface Follower { marker: L.Marker; x: number; y: number; heading: number }
 
 /** Smjer uzimamo na ~120 m puta: slika vozila je na karti duža od samog vozila */
 const REACH_METERS = 60;
@@ -27,7 +26,7 @@ function put(id: string, follower: Follower, now: number) {
   // U koracima od 5°: dovoljno fino, a stil se ne računa u svakoj slici
   const heading = Math.round((place.heading * 36) / Math.PI) * 5;
   const element = follower.marker.getElement();
-  if (heading !== follower.heading && element) { follower.heading = heading; applyVehiclePose(element, follower.type, heading + 90); }
+  if (heading !== follower.heading && element) { follower.heading = heading; applyVehiclePose(element, heading + 90); }
 }
 
 function tick(now: number) {
@@ -50,8 +49,8 @@ export function followFleet(next: Fleet) {
 }
 
 /** Marker (ili njegova nova ikona) od sada prati vozilo; vraća funkciju koja prestaje */
-export function followVehicle(id: string, type: Vehicle['type'], marker: L.Marker, source: Fleet) {
-  const follower: Follower = { marker, type, x: Infinity, y: Infinity, heading: Infinity };
+export function followVehicle(id: string, marker: L.Marker, source: Fleet) {
+  const follower: Follower = { marker, x: Infinity, y: Infinity, heading: Infinity };
   fleet = source;
   followers.set(id, follower);
   put(id, follower, performance.now());

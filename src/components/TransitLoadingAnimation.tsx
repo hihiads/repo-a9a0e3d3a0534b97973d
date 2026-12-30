@@ -12,8 +12,8 @@ interface TransitLoadingAnimationProps {
 const STOPS = 5;
 const VEHICLE_IMAGE: Record<TransitMode, string> = {
   // Rijeka nema tramvaja
-  tram: isRijeka ? '/vehicle-icons/autotrolej-bus.webp' : isPrague ? '/vehicle-icons/pid-tram.webp' : '/vehicle-icons/zet-tram.webp',
-  bus: isRijeka ? '/vehicle-icons/autotrolej-bus.webp' : isPrague ? '/vehicle-icons/pid-bus.webp' : '/vehicle-icons/zet-bus.webp',
+  tram: isRijeka ? '/vehicle-icons/autotrolej/man12.webp' : isPrague ? '/vehicle-icons/pid-tram.webp' : '/vehicle-icons/zet-tram.webp',
+  bus: isRijeka ? '/vehicle-icons/autotrolej/man12.webp' : isPrague ? '/vehicle-icons/pid-bus.webp' : '/vehicle-icons/zet-bus.webp',
   train: '/vehicle-icons/hzpp-train.webp',
 };
 

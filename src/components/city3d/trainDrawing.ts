@@ -1,5 +1,5 @@
-import { Builder, Piece, type Paint } from './modelPainter.ts';
-import { SHAPES, partOf, trainSpec, type Part } from './trainModels.ts';
+import { Builder, Piece, type Paint, type Part } from './modelPainter.ts';
+import { SHAPES, partOf, trainSpec } from './trainModels.ts';
 
 // Bočni crtež vlaka iz istih vlastitih modela kao na 3D karti, pa ne trebamo tuđe slike vozila.
 
@@ -74,6 +74,10 @@ class Sketch extends Builder {
     for (let i = 0; i < axles; i++) this.fill('#383c41', first + i * span - 0.2, first + i * span + 0.2, 0.34, 0.66);
     for (let i = 1; i < axles; i++) for (const x of [-0.28, 0.1]) this.fill('#8a9096', first + (i - 0.5) * span + x, first + (i - 0.5) * span + x + 0.18, 0.5, 0.92);
   }
+  override axle(at: number) {
+    if (this.bodies) return;
+    for (const [radius, color] of [[0.47, '#1f2225'], [0.3, '#9aa0a5'], [0.22, '#5a5f64'], [0.1, '#c3c8cc']] as const) { this.g.fillStyle = color; this.g.beginPath(); this.g.arc(at, 0.47, radius, 0, Math.PI * 2); this.g.fill(); }
+  }
   override box(piece: number, x0: number, x1: number, _y0: number, _y1: number, z0: number, z1: number) {
     if (this.bodies) return;
     if (piece === Piece.Pantograph) { this.fill('#8f3a34', x0, x1, z0, z1); return; }
@@ -97,6 +101,9 @@ class Sketch extends Builder {
     this.fill('#1d2125', from - 0.03, from + 0.19, z - 0.15, z + 0.15); this.fill(color, from, from + 0.16, z - 0.11, z + 0.11);
   }
 }
+
+/** Skica jednog dijela za druga vozila (busevi) */
+export const sketch = (g: CanvasRenderingContext2D, part: Part, bodies: boolean): Builder => new Sketch(g, part, bodies, () => true, ['#fff4cf', '#d3211c']);
 
 /** Duljina crteža u metrima i samo crtanje; vozila su zapisana kao na 3D karti ("serija/slika/vrsta") */
 export function trainDrawing(cars: string[]) {

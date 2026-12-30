@@ -40,6 +40,7 @@ import { auditDashboard, cleanText, dashboardCollection, feedbackCollection, lis
 import { createSiteClosedGate } from './middleware/siteClosed.js';
 import { cityHtml } from './services/cityPage.js';
 import { createProgressCheck, fromRijeka, rijekaEntities, tripIsCurrent } from './services/rijeka.js';
+import { rijekaBus } from './services/rijekaFleet.js';
 import { createPlannedPositions } from './services/plannedPositions.js';
 import { createTravelTimes } from './services/travelTimes.js';
 import { drawShapes } from './services/routeShapes.js';
@@ -803,7 +804,8 @@ const rijekaRealtime = createRealtimeCache('Autotrolej', 10_000, async () => {
   if (result.vehicles.length < entities.length / 2 && now - rijekaTriedAt > 60 * 60_000) void loadRijekaData();
   // Izvor šalje samo mjesto vozila: kašnjenje i dolasci računaju se iz mjesta na trasi i voznog reda
   const { compute } = planned.rijeka, clock = serviceClock(rijekaData, now);
-  result.vehicles = result.vehicles.filter(vehicle => tripIsCurrent(rijekaTripHours.get(vehicle.tripId), clock[1]));
+  result.vehicles = result.vehicles.filter(vehicle => tripIsCurrent(rijekaTripHours.get(vehicle.tripId), clock[1]))
+    .map(vehicle => ({ ...vehicle, ...rijekaBus(vehicle.garageNumber) }));
   for (const vehicle of result.vehicles) {
     const delay = compute.delay(rijekaData, ...clock, vehicle, now);
     if (delay === null || !progresses(vehicle.id, vehicle.tripId, delay, now)) continue;
@@ -1187,6 +1189,7 @@ app.get('/api/vehicle-history/fleet/:zetId', slowLimiter, asyncRoute(async (req,
   if (!/^\d{1,8}$/.test(zetId)) return res.sendStatus(400);
   const empty = { registrationNumber: null, depot: null, model: null };
   if ((await readDashboardSettings()).hideLiveVehicles) return res.json(empty);
+  if (req.query.city === 'rijeka') return res.json({ ...empty, ...rijekaBus(zetId) });
   const entry = await getBusFleetEntry(zetId);
   res.json(entry ? { registrationNumber: entry.registrationNumber ?? null, depot: entry.depot ?? null, model: entry.model ?? null } : empty);
 }));

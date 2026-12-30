@@ -24,6 +24,6 @@ test('the Rijeka page is Croatian unless English is chosen and says nothing abou
     assert.match(page, new RegExp(`<html lang="${language}"`));
     assert.match(page, /<title>Transitly – [^<]*Autotrolej/);
     assert.match(page, /rel="canonical" href="https:\/\/transitly\.eu\/rijeka\/"/);
-    assert.match(page, /autotrolej-bus\.webp/);
+    assert.match(page, /autotrolej\/man12\.webp/);
   }
 });

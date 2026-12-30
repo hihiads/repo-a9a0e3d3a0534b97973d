@@ -31,7 +31,7 @@ const RIJEKA = {
 };
 const CITIES = {
   praha: { texts: PRAGUE, language: 'cs', icon: 'pid-tram' },
-  rijeka: { texts: RIJEKA, language: 'hr', icon: 'autotrolej-bus' }
+  rijeka: { texts: RIJEKA, language: 'hr', icon: 'autotrolej/man12' }
 };
 
 export function cityHtml(html, city, cookie = '') {

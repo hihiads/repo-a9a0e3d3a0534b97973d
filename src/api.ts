@@ -1,4 +1,4 @@
-import { Stop, City, VehicleResponse, VehicleProfile, VehicleHistoryDay, StopsResponse, RoutesResponse, StopDeparturesResponse, SystemStatus, TransitShape } from './types';
+import { Stop, City, VehicleResponse, VehicleProfile, VehicleHistoryDay, StopsResponse, RoutesResponse, StopDeparturesResponse, SystemStatus, TransitShape, Vehicle } from './types';
 import { isZagreb, networkCityId } from './services/network';
 import { API_ROOT } from './services/platform';
 import { t } from './services/i18n';
@@ -102,8 +102,9 @@ export const api = {
     registrationNumber: string | null;
     depot: string | null;
     model: string | null;
+    drive?: Vehicle['drive'];
   }> {
-    const res = await fetch(`${API_ROOT}/vehicle-history/fleet/${encodeURIComponent(zetId)}`, { signal });
+    const res = await fetch(`${API_ROOT}/vehicle-history/fleet/${encodeURIComponent(zetId)}${isZagreb ? '' : `?city=${networkCityId}`}`, { signal });
     if (!res.ok) throw new Error(t("Podaci o vozilu nisu dostupni."));
     return res.json();
   },

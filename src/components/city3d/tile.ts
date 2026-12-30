@@ -1,12 +1,13 @@
-import { isPrague } from '../../services/network.ts';
+import { isPrague, isRijeka } from '../../services/network.ts';
 
-// Zgrade Zagreba (ZG3D 2022, LoD 2.2) i Praga (Budovy 3D, IPR Praha). Pločica nosi samo krovove; zidove dižemo iz rubova krova.
+// Zgrade Zagreba (ZG3D 2022, LoD 2.2) i Praga (Budovy 3D, IPR Praha); za Rijeku tlocrti Overture Maps s procijenjenom visinom. Pločica nosi samo krovove; zidove dižemo iz rubova krova.
 // Uz njih je popis stabala (Meta/WRI CHMv2). Format opisuje scripts/city3d/pack.py.
 
 export const TILE_ZOOM = 15;
 /** `latitude` je vrijednost LAT kojom su pločice izrađene (scripts/city3d) */
 export const CITY: { latitude: number; center: [lat: number, lon: number]; bounds: [[number, number], [number, number]] } = isPrague
   ? { latitude: 50.08, center: [50.08, 14.43], bounds: [[13.9, 49.7], [15.1, 50.45]] }
+  : isRijeka ? { latitude: 45.33, center: [45.3271, 14.4422], bounds: [[13.9, 45.05], [15.05, 45.6]] }
   : { latitude: 45.81, center: [45.813, 15.977], bounds: [[15.5, 45.5], [16.6, 46.1]] };
 /** Metara u jednoj pločici */
 export const TILE_METERS = 40075016.686 * Math.cos((CITY.latitude * Math.PI) / 180) / 2 ** TILE_ZOOM;

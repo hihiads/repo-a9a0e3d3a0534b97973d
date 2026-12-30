@@ -2,7 +2,7 @@ import { FUNICULAR, funicularCar, LANDMARKS } from './landmarks.ts';
 import { Sculptor } from './sculptor.ts';
 import { COMMON, PATTERNS } from './shaders.ts';
 import type { Street } from './street.ts';
-import { isPrague } from '../../services/network.ts';
+import { isZagreb } from '../../services/network.ts';
 
 type Program = { program: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
 interface Part { x: number; y: number; far: number; first: number; count: number }
@@ -159,7 +159,7 @@ export class LandmarkPainter {
   /** `reach`: manji na slabijem uređaju, pa se sitni modeli pojave tek bliže; `street`: pogled je dovoljno blizu za lampe i stupove */
   draw(matrix: Float32Array, scene: (at: Program['at']) => void, eye: { x: number; y: number }, clock: number, reach: number, street: boolean) {
     const { gl, shader: { program, at } } = this, close = ({ x, y, far }: { x: number; y: number; far: number }) => Math.hypot(x - eye.x, y - eye.y) < far * reach;
-    const near = !isPrague && LANDMARKS.some(close), equipped = street && this.made[1].count > 0;
+    const near = isZagreb && LANDMARKS.some(close), equipped = street && this.made[1].count > 0;
     if (!near && !equipped) return;
     if (near) this.parts ??= this.build();
     gl.useProgram(program); scene(at);

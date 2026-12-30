@@ -4,12 +4,12 @@ import { MODEL_FRAGMENT, MODEL_VERTEX } from './modelShaders.ts';
 
 export type Paint = (from: number, to: number, low: number, high: number, color: string) => void;
 export type Side = { paint: Paint; glass: Paint; shape: (points: [number, number][], color: string, glass?: boolean) => void; length: number; left?: boolean };
-/** `face` crta čelo gledano sprijeda, širine FACE_METERS */
-export interface Part { shape: string; length: number; draw: (side: Side) => void; face?: (front: Side) => void }
+/** `face` crta čelo gledano sprijeda, širine FACE_METERS, a `back` stražnji kraj (samo uz `sides`) */
+export interface Part { shape: string; length: number; draw: (side: Side) => void; face?: (front: Side) => void; back?: (rear: Side) => void }
 export const FACE_METERS = 2.6;
 
-/** Dio modela koji vrh nosi: 0 oplata, 1 podvozje, 2 oprema na krovu, 3 pantograf, 4 svjetlo na čelu, 5 na stražnjem kraju, 6 čelo gledano sprijeda, 7 mijeh */
-export const Piece = { Skin: 0, Under: 1, Roof: 2, Pantograph: 3, FrontLamp: 4, RearLamp: 5, Face: 6, Bellows: 7 };
+/** Dio modela koji vrh nosi: 0 oplata, 1 podvozje, 2 oprema na krovu, 3 pantograf, 4 svjetlo na čelu, 5 na stražnjem kraju, 6 čelo gledano sprijeda, 7 mijeh, 8 stražnji kraj */
+export const Piece = { Skin: 0, Under: 1, Roof: 2, Pantograph: 3, FrontLamp: 4, RearLamp: 5, Face: 6, Bellows: 7, Back: 8 };
 const FLOATS = 4;
 
 /** Koliko ploha gleda naprijed: 0 bok ili krov, 1 ravno čelo */
@@ -32,17 +32,18 @@ export class Builder {
     this.quad(piece, p(0, 0, 0), p(1, 0, 0), p(1, 0, 1), p(0, 0, 1)); this.quad(piece, p(0, 1, 0), p(1, 1, 0), p(1, 1, 1), p(0, 1, 1));
     this.quad(piece, p(0, 0, 0), p(0, 1, 0), p(0, 1, 1), p(0, 0, 1)); this.quad(piece, p(1, 0, 0), p(1, 1, 0), p(1, 1, 1), p(1, 0, 1));
   }
-  /** Sanduk provučen kroz presjeke [x, pola širine, visina]; `round` zaobljuje krov, `face` daje prednjim plohama sliku čela */
-  loft(stations: [number, number, number][], bottom: number, round = 1, face = false) {
+  /** Sanduk provučen kroz presjeke [x, pola širine, visina]; `round` zaobljuje krov, `face` i `back` daju krajnjim plohama sliku čela i stražnjeg kraja */
+  loft(stations: [number, number, number][], bottom: number, round = 1, face = false, back = false) {
     const profile = [[0.96, 0], [1, 0.16], [1, 0.66], [1 - 0.05 * round, 1 - 0.16 * round], [1 - 0.24 * round, 1 - 0.05 * round], [1 - 0.6 * round, 1]];
     const outline = [...profile.map(([y, z]) => [-y, z]), ...[...profile].reverse()];
     const ring = ([x, half, top]: [number, number, number]) => outline.map(([y, z]) => [x, y * half, bottom + z * (top - bottom)]);
     const rings = stations.map(ring), last = outline.length - 1;
     for (let r = 1; r < rings.length; r++) for (let i = 1; i <= last; i++) {
       const a = rings[r - 1][i - 1], b = rings[r][i - 1], c = rings[r][i];
-      this.quad(face && facing(a, b, c) > 0.6 ? Piece.Face : Piece.Skin, a, b, c, rings[r - 1][i]);
+      const steep = facing(a, b, c) > 0.6, ahead = r * 2 < rings.length;
+      this.quad(steep && face && (ahead || !back) ? Piece.Face : steep && back && !ahead ? Piece.Back : Piece.Skin, a, b, c, rings[r - 1][i]);
     }
-    for (const end of [rings[0], rings[rings.length - 1]]) for (let i = 1; i <= last / 2; i++) this.quad(face && end === rings[0] ? Piece.Face : Piece.Skin, end[i - 1], end[i], end[last - i], end[last - i + 1]);
+    for (const end of [rings[0], rings[rings.length - 1]]) for (let i = 1; i <= last / 2; i++) this.quad(face && end === rings[0] ? Piece.Face : back && end !== rings[0] ? Piece.Back : Piece.Skin, end[i - 1], end[i], end[last - i], end[last - i + 1]);
   }
   /** Tramvajsko postolje za prugu od 1000 mm */
   tramBogie(at: number) {
@@ -56,9 +57,16 @@ export class Builder {
     for (const side of [-1, 1]) this.box(Piece.Under, first - 0.7, at + span * (axles - 1) / 2 + 0.7, side * 1.02 - 0.09, side * 1.02 + 0.09, 0.42, 0.86);
     for (let i = 0; i < axles; i++) for (const side of [-1, 1]) this.wheel(first + i * span, side * 0.8);
   }
-  private wheel(x: number, y: number, radius = 0.46) {
-    const at = (i: number) => [x + Math.cos(i * Math.PI / 4) * radius, y, radius + Math.sin(i * Math.PI / 4) * radius];
-    for (let i = 0; i < 8; i++) this.put(Piece.Under, [x, y, radius], at(i), at(i + 1));
+  /** Osovina busa: guma i svjetliji naplatak uz bok */
+  axle(at: number, half: number) {
+    for (const side of [-1, 1]) {
+      this.box(Piece.Under, at - 0.4, at + 0.4, side * (half - 0.15) - 0.14, side * (half - 0.15) + 0.14, 0.02, 0.6);
+      this.wheel(at, side * (half + 0.01), 0.47); this.wheel(at, side * (half + 0.02), 0.27, 0.47, Piece.Roof);
+    }
+  }
+  private wheel(x: number, y: number, radius = 0.46, middle = radius, piece: number = Piece.Under) {
+    const at = (i: number) => [x + Math.cos(i * Math.PI / 4) * radius, y, middle + Math.sin(i * Math.PI / 4) * radius];
+    for (let i = 0; i < 8; i++) this.put(piece, [x, y, middle], at(i), at(i + 1));
   }
   private beam([x0, z0]: number[], [x1, z1]: number[], wide: number) {
     const t = 0.05;
@@ -177,7 +185,7 @@ export class ModelPainter {
     for (const left of sides ? [false, true] : [false]) {
       g.clearRect(0, 0, WIDTH + FACE, row);
       clipped(0, WIDTH, () => part.draw(surface(part.length, 0, WIDTH, left)));
-      clipped(WIDTH, FACE, () => part.face?.(surface(FACE_METERS, WIDTH, FACE, left)));
+      clipped(WIDTH, FACE, () => (left ? part.back : part.face)?.(surface(FACE_METERS, WIDTH, FACE, left)));
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, (look + (left ? this.looks.length : 0)) * row, WIDTH + FACE, row, gl.RGBA, gl.UNSIGNED_BYTE, g.getImageData(0, 0, WIDTH + FACE, row).data);
     }

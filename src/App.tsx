@@ -712,8 +712,7 @@ function App() {
   const historyAction = (
     <a href={`${networkHome}vehicle-history`}><History size={18} aria-hidden="true" />{t("Povijest vozila")}</a>
   );
-  // Za Rijeku nema otvorenih podataka o zgradama za 3D kartu
-  const can3d = selectedCity.id === networkCityId && !isRijeka;
+  const can3d = selectedCity.id === networkCityId;
   const locateActions = (
     <>
       {can3d && <button type="button" aria-pressed={show3d} onClick={() => change3d(!show3d)} aria-label={t("3D karta")} title={t("3D karta")} className="font-extrabold">{show3d ? '2D' : '3D'}</button>}

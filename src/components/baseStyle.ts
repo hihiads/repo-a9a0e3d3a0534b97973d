@@ -1,12 +1,13 @@
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import { baseTiles } from '../services/baseTiles';
-import { isPrague } from '../services/network';
+import { isPrague, isRijeka } from '../services/network';
 
 /** Zadnji sloj podloge; zgrade i vozila idu iznad njega, a nazivi mjesta iznad svega */
 export const LABELS_ABOVE = 'place';
 
 const BUILDINGS_ATTRIBUTION = isPrague
   ? '<a href="https://geoportalpraha.cz/data-a-sluzby/7e6316e95cfe4f36ae06bbfb687bf34b">Budovy 3D © IPR Praha (CC BY 4.0)</a>'
+  : isRijeka ? '© <a href="https://docs.overturemaps.org/attribution/">Overture Maps</a>, Microsoft (ODbL)'
   : '<a href="https://data.zagreb.hr/dataset/zg3d-2022-3d-model-gz">ZG3D 2022 © Grad Zagreb</a>';
 const CITY_ATTRIBUTION = BUILDINGS_ATTRIBUTION + ' © <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/">Meta/WRI CHMv2</a>';
 

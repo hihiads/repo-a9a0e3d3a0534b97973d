@@ -37,14 +37,14 @@ void main() {
   if (u_shadow > 0.5) { color = vec4(0.05, 0.08, 0.16, 1.0) * 0.34; return; }
   vec3 n = normal(v_pos);
   float part = v_kind.x;
-  if (part > 6.5) { finish(lit(vec3(0.20, 0.21, 0.23), n)); return; }
+  if (part > 6.5 && part < 7.5) { finish(lit(vec3(0.20, 0.21, 0.23), n)); return; }
   if (part > 3.5 && part < 5.5) { finish(v_kind.y < 0.5 ? lit(vec3(0.55), n) : v_kind.y < 1.5 ? vec3(1.0, 0.97, 0.85) : vec3(0.95, 0.13, 0.10)); return; }
   if (part > 0.5 && part < 5.5) { finish(lit(part < 1.5 ? vec3(0.17, 0.17, 0.18) : part < 2.5 ? vec3(0.52, 0.54, 0.56) : vec3(0.32, 0.20, 0.19), n)); return; }
   // Rub reda ostaje pola piksela unutra da se susjedna oplata ne prelije
   float row = clamp(1.0 - v_skin.y, 0.02, 0.98);
   // Red teksture: 640 piksela boka, pa 64 piksela čela širokog 2,6 m
   float column = part > 5.5 ? 640.0 + 64.0 * clamp(v_across / 2.6 + 0.5, 0.03, 0.97) : clamp(v_skin.x * 640.0, 1.0, 639.0);
-  float look = v_skin.z + (v_across < 0.0 && part < 5.5 ? LEFT_ROWS : 0.0);
+  float look = v_skin.z + (part > 7.5 || (v_across < 0.0 && part < 5.5) ? LEFT_ROWS : 0.0);
   // Na sredini krova slika prelazi s jednog boka na drugi; bez vlastitih gradijenata ondje ostaje točkasta crta
   vec2 along = vec2(column / 704.0, row / SKIN_ROWS);
   vec4 skin = textureGrad(u_skins, along + vec2(0.0, look / SKIN_ROWS), dFdx(along), dFdy(along));

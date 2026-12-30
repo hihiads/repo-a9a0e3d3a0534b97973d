@@ -4,8 +4,8 @@ import { locale, t } from '../services/i18n';
 import { zetTramModel } from '../services/zetTramModel';
 import { isPrague, isRijeka, isZagreb, networkHome } from '../services/network';
 import { vehicleTypeLabel } from '../services/vehicleType';
-import type { VehicleHistoryDay } from '../types';
-import { VehiclePhotos } from './VehicleIdentifiers';
+import type { Vehicle, VehicleHistoryDay } from '../types';
+import { driveLabel, VehiclePhotos } from './VehicleIdentifiers';
 
 const time = new Intl.DateTimeFormat(locale, {
   timeZone: 'Europe/Zagreb', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
@@ -13,11 +13,11 @@ const time = new Intl.DateTimeFormat(locale, {
 const types = { all: 'Sve', bus: 'Autobusi', ...(!isRijeka && { tram: 'Tramvaji' }), ...(isPrague && { trolleybus: 'Trolejbusi' }) } as const;
 
 type HistoryVehicle = VehicleHistoryDay['vehicles'][number];
-type FleetEntry = { registrationNumber: string | null; depot: string | null; model: string | null };
+type FleetEntry = { registrationNumber: string | null; depot: string | null; model: string | null; drive?: Vehicle['drive'] };
 
 function VehicleDetails({ id, vehicle }: { id: string; vehicle: HistoryVehicle }) {
-  // Registracije i modeli postoje samo za ZET (popis autobusa i rasponi brojeva tramvaja)
-  const bus = isZagreb && vehicle.type === 'bus';
+  // Registracije i modeli postoje za ZET (popis autobusa i rasponi brojeva tramvaja) i Autotrolej
+  const bus = !isPrague && vehicle.type === 'bus';
   const [fleet, setFleet] = useState<FleetEntry | null>();
   useEffect(() => {
     if (!bus) return;
@@ -28,7 +28,7 @@ function VehicleDetails({ id, vehicle }: { id: string; vehicle: HistoryVehicle }
     return () => controller.abort();
   }, [bus, vehicle.zetId]);
 
-  const model = !isZagreb ? null : bus ? fleet?.model : zetTramModel(vehicle.zetId);
+  const model = isPrague ? null : bus ? fleet?.model : zetTramModel(vehicle.zetId);
   return (
     <div id={id} className="mt-2 space-y-3 rounded-xl bg-slate-50 p-3">
       <dl className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
@@ -39,6 +39,10 @@ function VehicleDetails({ id, vehicle }: { id: string; vehicle: HistoryVehicle }
         {bus && <div>
           <dt className="text-xs text-slate-600">{t("Registracija vozila")}</dt>
           <dd className="font-semibold" aria-live="polite">{fleet === undefined ? t("Tražim registraciju…") : fleet?.registrationNumber ?? t("Nije dostupna")}</dd>
+        </div>}
+        {fleet?.drive && <div>
+          <dt className="text-xs text-slate-600">{t("Pogon")}</dt>
+          <dd className="font-semibold">{driveLabel(fleet.drive)}</dd>
         </div>}
         {fleet?.depot && <div>
           <dt className="text-xs text-slate-600">{t("Garaža")}</dt>
