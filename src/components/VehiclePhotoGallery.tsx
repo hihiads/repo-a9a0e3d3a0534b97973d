@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { t } from '../services/i18n';
 import { safeHttpUrl } from '../services/safeUrl';
-import { photosForModel } from '../services/vehiclePhotos';
+import { ownPhotoUrl, photosForModel } from '../services/vehiclePhotos';
 import { API_ROOT } from '../services/platform';
 
 type UploadedPhoto = { model: string; revision: string; revisions?: string[] };
@@ -24,20 +24,20 @@ export default function VehiclePhotoGallery({ model, zetId }: { model?: string; 
   }, [url]);
 
   if (loading) return <p role="status" className="px-3 pb-2 text-xs text-slate-600">{t("Učitavam fotografije…")}</p>;
-  if (uploaded && url) {
-    const revisions = uploaded.revisions ?? [uploaded.revision];
+  const ownUrl = ownPhotoUrl(zetId);
+  const uploadedUrls = uploaded ? (uploaded.revisions ?? [uploaded.revision]).map(revision => `${url}/${encodeURIComponent(revision)}.webp`) : [];
+  const imageUrls = ownUrl ? [...uploadedUrls, ownUrl] : uploadedUrls;
+  if (imageUrls.length) {
+    const name = uploaded?.model ?? model;
     return <figure className="px-2 pb-2">
-      <div className={revisions.length > 1 ? 'grid grid-cols-2 gap-2' : undefined}>
-        {revisions.map((revision, index) => {
-          const imageUrl = `${url}/${encodeURIComponent(revision)}.webp`;
-          return <a key={revision} href={imageUrl} target="_blank" rel="noopener noreferrer" aria-label={t("Otvori fotografiju vozila")}>
-            <img src={imageUrl} alt={uploaded.model} decoding="async" loading={index ? 'lazy' : undefined}
-              onError={() => revisions.length === 1 && setUploaded(undefined)}
-              className="aspect-[4/3] w-full rounded-lg bg-slate-100 object-contain" />
-          </a>;
-        })}
+      <div className={imageUrls.length > 1 ? 'grid grid-cols-2 gap-2' : undefined}>
+        {imageUrls.map((imageUrl, index) => <a key={imageUrl} href={imageUrl} target="_blank" rel="noopener noreferrer" aria-label={t("Otvori fotografiju vozila")}>
+          <img src={imageUrl} alt={name ?? ''} decoding="async" loading={index ? 'lazy' : undefined}
+            onError={() => uploadedUrls.length === 1 && imageUrl !== ownUrl && setUploaded(undefined)}
+            className="aspect-[4/3] w-full rounded-lg bg-slate-100 object-contain" />
+        </a>)}
       </div>
-      <figcaption className="px-1 pt-1.5 text-xs text-slate-600">{uploaded.model} · {zetId?.startsWith('cz') ? `PID ${zetId.slice(2)}` : `ZET ${zetId}`}</figcaption>
+      <figcaption className="px-1 pt-1.5 text-xs text-slate-600">{name && `${name} · `}{zetId?.startsWith('cz') ? `PID ${zetId.slice(2)}` : `ZET ${zetId}`}</figcaption>
     </figure>;
   }
 

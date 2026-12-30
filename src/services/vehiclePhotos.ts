@@ -33,3 +33,8 @@ export function photosForModel(model: string) {
   const match = models.find(([, pattern]) => pattern.test(normalized));
   return match ? vehiclePhotos[match[0]] : [];
 }
+
+/** Vozila (ZET ID) s vlastitom fotografijom u public/vehicle-photos/zet; tramvaj je "10" + garažni broj */
+const ownPhotos = ['255', '561', '605', '651', '655', '10485', '102217'];
+
+export const ownPhotoUrl = (zetId?: string) => zetId && ownPhotos.includes(zetId) ? `/vehicle-photos/zet/${zetId}.webp` : undefined;
