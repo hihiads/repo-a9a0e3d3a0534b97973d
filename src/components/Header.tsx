@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react';
-import { isPrague, openNetwork } from '../services/network';
+import { network, openNetwork } from '../services/network';
 import { t } from '../services/i18n';
 import { useAuth } from '../contexts/AuthContext';
 import DeleteAccountDialog from './DeleteAccountDialog';
@@ -65,8 +65,9 @@ export default function Header({
           <div className="shrink-0">
             <div className="flex items-center gap-2">
               <label className="sr-only" htmlFor="transit-provider">{t("Odaberi prijevoznika")}</label>
-              <select id="transit-provider" aria-label={t("Odaberi prijevoznika")} defaultValue={isPrague ? 'praha' : 'zet'} onChange={event => openNetwork(event.target.value)} className="min-h-8 max-w-[5.5rem] rounded-lg border border-white/20 bg-[#19364a] px-2 text-xs font-bold text-white outline-none hover:bg-[#25475d] focus-visible:ring-2 focus-visible:ring-[#a9f0d1]">
+              <select id="transit-provider" aria-label={t("Odaberi prijevoznika")} defaultValue={network} onChange={event => openNetwork(event.target.value)} className="min-h-8 max-w-[6.75rem] rounded-lg border border-white/20 bg-[#19364a] px-2 text-xs font-bold text-white outline-none hover:bg-[#25475d] focus-visible:ring-2 focus-visible:ring-[#a9f0d1]">
                 <option className="text-slate-900" value="zet">ZET</option>
+                <option className="text-slate-900" value="rijeka">Autotrolej</option>
                 <option className="text-slate-900" value="hzpp">HŽPP</option>
                 {pragueAvailable && <option className="text-slate-900" value="praha">PID</option>}
               </select>

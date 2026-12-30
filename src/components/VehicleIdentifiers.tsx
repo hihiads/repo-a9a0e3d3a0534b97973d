@@ -3,7 +3,7 @@ import { api } from '../api';
 import { t } from '../services/i18n';
 import { safeHttpUrl } from '../services/safeUrl';
 import { vehicleTramModel } from '../services/zetTramModel';
-import { isPrague } from '../services/network';
+import { isPrague, isRijeka, isZagreb } from '../services/network';
 import type { Vehicle } from '../types';
 
 const VehiclePhotoGallery = lazy(() => import('./VehiclePhotoGallery'));
@@ -25,7 +25,7 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
   const [lookup, setLookup] = useState<{ id: string; plate: string | null; depot: string | null; model: string | null;
     operator?: string | null; airConditioned?: boolean | null; usbChargers?: boolean | null }>();
   // ZET: registracija i model autobusa (popis s autobusi.org); Prag: model, prijevoznik, klima i USB za svako vozilo (Golemio)
-  const canLookUp = source === 'realtime' && (isPrague || type === 'bus');
+  const canLookUp = source === 'realtime' && !isRijeka && (isPrague || type === 'bus');
 
   useEffect(() => {
     if (!canLookUp) return;
@@ -42,16 +42,16 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
   const catalogModel = type === 'tram' && !isPrague ? vehicleTramModel(vehicle) : result?.model;
   const model = vehicle.model || catalogModel;
   // Učitane fotografije: ZET po ZET ID-u, Prag po "cz" + evidencijski broj
-  const photoId = isPrague ? (/^\d{1,8}$/.test(vehicle.garageNumber ?? '') ? `cz${vehicle.garageNumber}` : undefined)
+  const photoId = isRijeka ? undefined : isPrague ? (/^\d{1,8}$/.test(vehicle.garageNumber ?? '') ? `cz${vehicle.garageNumber}` : undefined)
     : vehicle.zetId && /^\d{1,8}$/.test(vehicle.zetId) ? vehicle.zetId : undefined;
   return (
     <>
       <dl className="flex flex-wrap gap-x-3 gap-y-1.5 text-sm text-slate-900 md:gap-x-5 md:gap-y-2">
         <div>
-          <dt className="text-xs text-slate-600">{isPrague ? t("Garažni broj") : t("ZET ID")}</dt>
+          <dt className="text-xs text-slate-600">{!isZagreb ? t("Garažni broj") : t("ZET ID")}</dt>
           <dd className="font-semibold">{id || '—'}</dd>
         </div>
-        {vehicle.type === 'bus' && !isPrague && <div>
+        {vehicle.type === 'bus' && isZagreb && <div>
           <dt className="text-xs text-slate-600">{t("Registracija vozila")}</dt>
           <dd className="font-semibold" aria-live="polite">
             {plate || (canLookUp && !result ? t("Tražim registraciju…") : t("Nije dostupna"))}

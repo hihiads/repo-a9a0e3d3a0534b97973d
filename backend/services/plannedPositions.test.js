@@ -73,3 +73,15 @@ test('arrivals follow from the last GPS fix, skip passed stops, and are empty wh
   assert.deepEqual(arrive(45.8, 15.9, 10, 35990), []);
   assert.deepEqual(arrive(45.8, 15.91, 200, 36340), []);
 });
+
+test('the delay follows from the place on the shape, and is unknown while the vehicle waits or is off the shape', () => {
+  const data = network([[45.8, 15.9], [45.8, 15.92], [45.82, 15.92]]), positions = createPlannedPositions(), now = 1e12;
+  const delay = (lat, lon, seconds, tripId = 'a') => positions.delay(data, weekday, seconds, { id: 'v', tripId, lat, lon, delaySeconds: null, lastUpdate: now }, now);
+  // Na pola puta do druge stanice po voznom redu je 40 s nakon polaska
+  assert.ok(Math.abs(delay(45.8, 15.91, 36340) - 300) <= 5);
+  assert.ok(Math.abs(delay(45.8, 15.91, 36010) + 30) <= 5, 'early');
+  assert.equal(delay(45.8, 15.92, 36090), 0, 'standing at a stop on time');
+  assert.equal(delay(45.8, 15.9, 36100), null);
+  assert.equal(delay(45.9, 15.91, 36040), null);
+  assert.equal(delay(45.8, 15.91, 36040, 'x'), null);
+});

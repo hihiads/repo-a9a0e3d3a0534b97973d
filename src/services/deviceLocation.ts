@@ -45,3 +45,16 @@ export function getDevicePosition(
     success({ coords: { latitude: position.coords.latitude, longitude: position.coords.longitude } });
   })().catch(() => failure({ code: 2, PERMISSION_DENIED: permissionDeniedCode }));
 }
+
+/** Lokacija bez novog upita za dozvolu: svježa ako je dozvola već dana, inače zadnja poznata iz karte */
+export async function quietLocation(fallback?: [number, number]): Promise<[number, number] | undefined> {
+  try {
+    const permission = await navigator.permissions?.query({ name: 'geolocation' as PermissionName });
+    if (permission?.state === 'granted') {
+      return await new Promise(resolve => navigator.geolocation.getCurrentPosition(
+        position => resolve([position.coords.latitude, position.coords.longitude]), () => resolve(fallback),
+        { enableHighAccuracy: true, timeout: 6000, maximumAge: 30_000 }));
+    }
+  } catch { /* preglednik bez Permissions API-ja */ }
+  return fallback;
+}

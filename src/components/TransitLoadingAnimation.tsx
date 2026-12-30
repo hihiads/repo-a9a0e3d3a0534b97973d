@@ -1,5 +1,5 @@
 import './TransitLoadingAnimation.css';
-import { isPrague } from '../services/network';
+import { isPrague, isRijeka } from '../services/network';
 
 type TransitMode = 'train' | 'bus' | 'tram';
 
@@ -11,8 +11,9 @@ interface TransitLoadingAnimationProps {
 
 const STOPS = 5;
 const VEHICLE_IMAGE: Record<TransitMode, string> = {
-  tram: isPrague ? '/vehicle-icons/pid-tram.webp' : '/vehicle-icons/zet-tram.webp',
-  bus: isPrague ? '/vehicle-icons/pid-bus.webp' : '/vehicle-icons/zet-bus.webp',
+  // Rijeka nema tramvaja
+  tram: isRijeka ? '/vehicle-icons/autotrolej-bus.webp' : isPrague ? '/vehicle-icons/pid-tram.webp' : '/vehicle-icons/zet-tram.webp',
+  bus: isRijeka ? '/vehicle-icons/autotrolej-bus.webp' : isPrague ? '/vehicle-icons/pid-bus.webp' : '/vehicle-icons/zet-bus.webp',
   train: '/vehicle-icons/hzpp-train.webp',
 };
 

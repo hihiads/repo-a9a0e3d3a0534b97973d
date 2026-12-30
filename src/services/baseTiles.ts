@@ -1,4 +1,5 @@
 import { isNativeApp } from './platform';
+import { isRijeka } from './network';
 import { tileUrlFrom } from './tileJson';
 
 /**
@@ -8,7 +9,9 @@ import { tileUrlFrom } from './tileJson';
 // Stadia stranicu prepoznaje po domeni; aplikacija nema domenu pa šalje ključ
 const stadiaKey = isNativeApp() ? import.meta.env.VITE_STADIA_API_KEY?.trim() : undefined;
 const query = stadiaKey ? `?api_key=${encodeURIComponent(stadiaKey)}` : '';
-const osm = '© <a href="https://openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+// Otvoreni podaci Autotroleja traže navođenje izvora; ostali izvori su navedeni u Uvjetima
+const source = isRijeka ? '© <a href="https://data.gov.hr/">Autotrolej</a>, <a href="https://transitous.org/">Transitous</a> (CC BY 4.0) ' : '';
+const osm = source + '© <a href="https://openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 export const STADIA_ATTRIBUTION = `© <a href="https://stadiamaps.com/">Stadia Maps</a> ${osm}`;
 export const stadiaRasterUrl = (minimal: boolean) => `https://tiles.stadiamaps.com/tiles/${minimal ? 'alidade_smooth' : 'osm_bright'}/{z}/{x}/{y}{r}.png${query}`;
 

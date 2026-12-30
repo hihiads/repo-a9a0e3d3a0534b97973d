@@ -5,7 +5,7 @@ import L from 'leaflet';
 import { api } from '../api';
 import { API_ROOT } from '../services/platform';
 import { t } from '../services/i18n';
-import { isPrague } from '../services/network';
+import { isZagreb } from '../services/network';
 import { vehicleTypeColor } from '../services/vehicleType';
 import BaseLayer from './BaseLayer';
 import type { Departure, Stop } from '../types';
@@ -331,7 +331,7 @@ export default function PlusPanel({ onClose, unlocked, free = false, cityId, fav
 }) {
   const [tab, setTab] = useState<Tab>(initialZetId ? 'replay' : 'board');
   // Ostale kartice računaju samo iz ZET-ovih vozila
-  const tabs: [Tab, string][] = [['board', t("Moja ploča")], ...(isPrague ? [] : [['punctuality', t("Točnost linija")], ['replay', t("Reprodukcija vožnje")], ['collection', t("Kolekcija")], ['day', t("Zagreb u 24 h")]] as [Tab, string][])];
+  const tabs: [Tab, string][] = [['board', t("Moja ploča")], ...(!isZagreb ? [] : [['punctuality', t("Točnost linija")], ['replay', t("Reprodukcija vožnje")], ['collection', t("Kolekcija")], ['day', t("Zagreb u 24 h")]] as [Tab, string][])];
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="plus-title" className="anim-panel fixed inset-0 z-[1500] flex flex-col bg-white">
       <header className="flex items-center justify-between gap-3 bg-slate-800 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] text-white">

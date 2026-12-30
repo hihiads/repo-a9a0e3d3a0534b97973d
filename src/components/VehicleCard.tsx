@@ -14,7 +14,8 @@ import { API_ROOT, isNativeApp } from '../services/platform';
 import { api } from '../api';
 import { vehicleTramModel } from '../services/zetTramModel';
 import { vehicleTypeColor } from '../services/vehicleType';
-import { isPrague } from '../services/network';
+import { isPrague, isRijeka, isZagreb } from '../services/network';
+import { quietLocation } from '../services/deviceLocation';
 import { Flag, PlayCircle, Share2, Ticket } from 'lucide-react';
 import { useLineStats, type LineStats } from '../services/lineStats';
 import { useLineStatus } from '../services/lineStatus';
@@ -23,19 +24,6 @@ import { distanceMeters } from '../services/geo';
 
 // Pozicija vozila kasni 10–20 s za stvarnom, pa je dopuštena razlika veća od same GPS greške
 const ON_BOARD_METERS = 80;
-
-/** Lokacija bez novog upita za dozvolu: svježa ako je dozvola već dana, inače zadnja poznata iz karte */
-async function quietLocation(fallback?: [number, number]): Promise<[number, number] | undefined> {
-  try {
-    const permission = await navigator.permissions?.query({ name: 'geolocation' as PermissionName });
-    if (permission?.state === 'granted') {
-      return await new Promise(resolve => navigator.geolocation.getCurrentPosition(
-        position => resolve([position.coords.latitude, position.coords.longitude]), () => resolve(fallback),
-        { enableHighAccuracy: true, timeout: 6000, maximumAge: 30_000 }));
-    }
-  } catch { /* preglednik bez Permissions API-ja */ }
-  return fallback;
-}
 
 type RunTrip = { tripId: string; line: string; type: Vehicle['type']; headsign: string; start: string; end: string; from: string; to: string };
 
@@ -107,7 +95,7 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
     setCaught(Boolean(vehicle.rare && vehicle.zetId && vehicle.source === 'realtime' &&
       catchVehicle({ zetId: vehicle.zetId, type: vehicle.type, model: vehicle.model, line: vehicle.line })));
   }, [vehicle.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const usualText = usualDelayText(useLineStats(vehicle.line, vehicle.source === 'realtime' && !vehicle.id.startsWith('praha-')));
+  const usualText = usualDelayText(useLineStats(vehicle.line, vehicle.source === 'realtime' && isZagreb));
 
   // Link otvara kartu s ovim vozilom (App čita ?vozilo=ZET ID); u aplikaciji vodi na web-stranicu
   async function shareRide() {
@@ -139,12 +127,12 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
     });
     return () => { active = false; };
   }, [vehicle.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lineStatus = useLineStatus(vehicle.line, vehicle.source === 'realtime' && !isPrague);
+  const lineStatus = useLineStatus(vehicle.line, vehicle.source === 'realtime' && isZagreb);
   // ZET ID i model u kartici; model autobusa dolazi s popisa vozila, a svih praških vozila iz Golemija (kao u punom profilu)
   const [busModel, setBusModel] = useState<string | null>(null);
   useEffect(() => {
     setBusModel(null);
-    if ((vehicle.type !== 'bus' && !isPrague) || vehicle.model || vehicle.source !== 'realtime') return;
+    if (isRijeka || (vehicle.type !== 'bus' && !isPrague) || vehicle.model || vehicle.source !== 'realtime') return;
     const controller = new AbortController();
     api.getVehicleRegistration(vehicle.id, controller.signal).then(result => setBusModel(result.model), () => {});
     return () => controller.abort();
@@ -169,7 +157,7 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
   }
   const getSourceLabel = (source: string) => {
     if (source === 'demo') return t("Ogledni podaci");
-    if (source === 'realtime') return isPrague ? t("PID · uživo") : t("ZET · uživo");
+    if (source === 'realtime') return isPrague ? t("PID · uživo") : isRijeka ? t("Autotrolej · uživo") : t("ZET · uživo");
     return source;
   };
 
@@ -177,7 +165,8 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
     addRide({ zetId: vehicle.zetId!, type: vehicle.type, line: vehicle.line, direction: vehicle.direction, model: model ?? null, at: Date.now() });
     setRiding(true);
   };
-  const canReport = vehicle.source === 'realtime' && Boolean(vehicle.tripId) && vehicle.type !== 'unknown' && !reported && Boolean(user || onRequireLogin);
+  // Dojave se prikazuju po broju linije korisnicima ZET-a
+  const canReport = isZagreb && vehicle.source === 'realtime' && Boolean(vehicle.tripId) && vehicle.type !== 'unknown' && !reported && Boolean(user || onRequireLogin);
   const notice = 'border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950';
   const smallAction = 'flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg border border-slate-300 px-1 text-[11px] font-semibold leading-tight text-slate-800 hover:bg-slate-50 disabled:opacity-70 md:text-xs';
   // Stanje linije i uobičajeno kašnjenje u jednom sitnom retku
@@ -230,7 +219,7 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
         <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
           <span className="uppercase tracking-wide">{vehicleTypeLabel(vehicle.type)}</span>
           {vehicle.zetId && <> · <span className="font-semibold tabular-nums text-slate-800">ZET {vehicle.zetId}</span></>}
-          {isPrague && vehicle.garageNumber && <> · <span className="font-semibold tabular-nums text-slate-800">{vehicle.garageNumber}</span></>}
+          {!isZagreb && vehicle.garageNumber && <> · <span className="font-semibold tabular-nums text-slate-800">{vehicle.garageNumber}</span></>}
           {model && <> · {model}</>}
           {runNumber && <> · <button type="button" aria-expanded={showRun} onClick={() => setShowRun(value => !value)}
             className="font-semibold text-slate-700 underline decoration-dotted underline-offset-2">{t("Vozni red") + " "}{runNumber}</button></>}
@@ -239,7 +228,7 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
         </p>
 
         <div className="mt-2 space-y-2">
-          {showRun && vehicle.tripId && !isPrague && <RunSchedule tripId={vehicle.tripId} />}
+          {showRun && vehicle.tripId && isZagreb && <RunSchedule tripId={vehicle.tripId} />}
           {vehicle.offRoute && <p role="status" className={notice}>{t("Vozi izvan uobičajene trase. Moguć je obilazak, pa neke stanice možda preskače.")}</p>}
           {onBoard && !riding && <div role="status" className={`flex flex-wrap items-center gap-2 ${notice}`}>
             <span className="min-w-0 flex-1">{t("Čini se da si u ovom vozilu. Zabilježiti vožnju?")}</span>

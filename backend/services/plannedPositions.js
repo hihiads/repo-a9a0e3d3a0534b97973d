@@ -222,6 +222,17 @@ export function createPlannedPositions(travel = createTravelTimes()) {
     return result;
   };
 
+  /** Kašnjenje u sekundama prema mjestu vozila na trasi, za izvore koji ga ne šalju; null dok čeka polazak ili ga na trasi nema */
+  positions.delay = function delay(data, days, seconds, vehicle, now) {
+    prepare(data, days, seconds, now);
+    const age = Math.max(0, (now - vehicle.lastUpdate) / 1000), spot = progress(data, vehicle, seconds, age);
+    if (!spot || spot.waiting) return null;
+    // Dok stoji na stanici vrijeme po voznom redu teče od dolaska do polaska: unutar toga vozilo ne kasni
+    const { times } = spot.run, arcs = spot.run.arcs, due = seconds - age;
+    const from = between(arcs, times, spot.arc - AT_STOP), to = between(arcs, times, spot.arc + AT_STOP);
+    return Math.round(due - Math.max(from, Math.min(to, due)));
+  };
+
   /** Iz novih GPS mjesta izmjeri koliko je vozilo vozilo od stanice do stanice (od polaska do polaska) */
   positions.learn = function learn(data, days, seconds, vehicles, now) {
     prepare(data, days, seconds, now);

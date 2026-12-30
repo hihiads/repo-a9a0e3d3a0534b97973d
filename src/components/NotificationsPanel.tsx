@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { API_ROOT } from '../services/platform';
 import { language, t } from '../services/i18n';
-import { isPrague } from '../services/network';
+import { isZagreb, network } from '../services/network';
 import { deleteArrivalWatch, listArrivalWatches, pushSupport, type ArrivalWatch } from '../services/arrivalAlerts';
 import { bulletinText, vehicleNoticeText, type Announcement, type Bulletin, type VehicleNotice } from './SiteAnnouncement';
 
@@ -18,11 +18,11 @@ export default function NotificationsPanel({ onClose }: { onClose: () => void })
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(API_ROOT + '/announcement?audience=' + (isPrague ? 'praha' : 'zet'), { signal: controller.signal })
+    fetch(API_ROOT + '/announcement?audience=' + network, { signal: controller.signal })
       .then(response => response.ok ? response.json() : Promise.reject(new Error(String(response.status))))
       .then(data => setNotices({ announcement: data.announcement ?? null, bulletins: data.bulletins ?? [], vehicleNotices: data.vehicleNotices ?? [] }))
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
-    if (!isPrague) fetch(API_ROOT + '/zagreb/news', { signal: controller.signal })
+    if (isZagreb) fetch(API_ROOT + '/zagreb/news', { signal: controller.signal })
       .then(response => response.ok ? response.json() : { items: [] }).then(({ items }) => setNews(items)).catch(() => undefined);
     if (pushSupport() === 'supported') listArrivalWatches().then(setWatches, () => setWatches([]));
     else setWatches([]);

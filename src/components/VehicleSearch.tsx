@@ -12,7 +12,7 @@ const SpeechRecognition = typeof window !== 'undefined'
   : undefined;
 import RareVehicleFollows from './RareVehicleFollows';
 import { t } from '../services/i18n';
-import { isPrague } from '../services/network';
+import { isZagreb } from '../services/network';
 import { nearestStop, searchStops } from '../services/stopSearch';
 import type { Stop, Vehicle } from '../types';
 
@@ -76,7 +76,7 @@ export default function VehicleSearch({ vehicles, stops = [], origin, onSelect, 
     </ul>
   </>;
 
-  const label = isPrague ? (onStopSelect ? t("Linija, garažni broj ili stajalište") : t("Broj linije ili garažni broj"))
+  const label = !isZagreb ? (onStopSelect ? t("Linija, garažni broj ili stajalište") : t("Broj linije ili garažni broj"))
     : onStopSelect ? t("Linija, ZET ID ili stajalište") : t("Broj linije ili ZET ID");
   return (
     <section id="vehicle-search" aria-label={t("Pretraži vozila i stajališta")} onKeyDown={event => {
@@ -95,7 +95,7 @@ export default function VehicleSearch({ vehicles, stops = [], origin, onSelect, 
       </label>
       {term && matches.length === 0 && stopGroups.length === 0 && <p role="status" className="p-3 text-sm text-slate-600">{onStopSelect ? t("Nema rezultata.") : t("Nema vozila s tim brojem.")}</p>}
       {vehiclesFirst ? <>{vehicleResults}{stopResults}</> : <>{stopResults}{vehicleResults}</>}
-      {!term && !isPrague && <details className="mt-2 border-t border-slate-200 pt-2" onToggle={event => setShowFollows(event.currentTarget.open)}>
+      {!term && isZagreb && <details className="mt-2 border-t border-slate-200 pt-2" onToggle={event => setShowFollows(event.currentTarget.open)}>
         <summary className="cursor-pointer rounded-lg px-2 py-2 text-sm font-semibold">{t("Praćenje rijetkih vozila")}</summary>
         {showFollows && <RareVehicleFollows />}
       </details>}

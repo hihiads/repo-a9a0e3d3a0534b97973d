@@ -1,5 +1,5 @@
 import { Search, X } from 'lucide-react';
-import { isPrague, openNetwork } from '../services/network';
+import { network, openNetwork } from '../services/network';
 import { t } from '../services/i18n';
 import { useAuth } from '../contexts/AuthContext';
 import DeleteAccountDialog from './DeleteAccountDialog';
@@ -41,9 +41,10 @@ export default function MinimalHeader({
           <span aria-hidden="true" className="xmas-logo size-3 shrink-0 bg-[color:var(--signal)] outline outline-1 outline-[color:var(--ink)]" />
           <span className="ui-mono text-sm font-bold tracking-[0.18em]">TRANSITLY</span>
           <label className="sr-only" htmlFor="transit-provider">{t("Odaberi prijevoznika")}</label>
-          <select id="transit-provider" aria-label={t("Odaberi prijevoznika")} defaultValue={isPrague ? 'praha' : 'zet'} onChange={event => openNetwork(event.target.value)}
+          <select id="transit-provider" aria-label={t("Odaberi prijevoznika")} defaultValue={network} onChange={event => openNetwork(event.target.value)}
             className="ui-mono min-h-8 cursor-pointer border-0 border-b border-[color:var(--ink)] bg-transparent px-1 text-xs font-bold text-[color:var(--ink)] outline-none">
             <option value="zet">ZET</option>
+            <option value="rijeka">Autotrolej</option>
             <option value="hzpp">HŽPP</option>
             {pragueAvailable && <option value="praha">PID</option>}
           </select>

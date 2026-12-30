@@ -1,9 +1,9 @@
 import L from 'leaflet';
 import { Vehicle } from '../types';
 import { vehicleImagePose } from '../services/vehicleHeading';
-import { isPrague } from '../services/network';
+import { isPrague, isRijeka } from '../services/network';
 
-// Ikone vozila: slika tramvaja/autobusa/trolejbusa mreže (ZET ili PID) s brojem linije ispod.
+// Ikone vozila: slika tramvaja/autobusa/trolejbusa mreže (ZET, PID ili Autotrolej) s brojem linije ispod.
 // Veličina se ne zapisuje u ikonu nego dolazi iz CSS varijable --vs na karti (vidi VehicleScaleController),
 // pa promjena zooma ne traži ponovno građenje stotina ikona.
 type ImageType = 'tram' | 'bus' | 'trolleybus';
@@ -13,6 +13,8 @@ export const VEHICLE_IMAGES: Partial<Record<ImageType, VehicleImage>> = isPrague
   bus: { src: '/vehicle-icons/pid-bus.webp', width: 60, height: 17 },
   // Visina uključuje oduzimače struje iznad krova
   trolleybus: { src: '/vehicle-icons/pid-trolleybus.webp', width: 60, height: 22 },
+} : isRijeka ? {
+  bus: { src: '/vehicle-icons/autotrolej-bus.webp', width: 62, height: 16 },
 } : {
   tram: { src: '/vehicle-icons/zet-tram.webp', width: 78, height: 24 },
   bus: { src: '/vehicle-icons/zet-bus.webp', width: 62, height: 16 },

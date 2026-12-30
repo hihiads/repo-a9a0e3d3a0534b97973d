@@ -1,5 +1,5 @@
-// index.html je napisan za Zagreb; /praha/ dobiva isti dokument s praškim naslovom, opisom i početnim zaslonom.
-const TEXTS = {
+// index.html je napisan za Zagreb; /praha/ i /rijeka/ dobivaju isti dokument sa svojim naslovom, opisom i početnim zaslonom.
+const PRAGUE = {
   cs: {
     title: 'Transitly – tramvaje a autobusy PID živě v Praze',
     description: 'Transitly je bezplatná mapa pražských tramvají, autobusů a trolejbusů PID živě: polohy vozidel, odjezdy ze zastávek a zpoždění.',
@@ -17,18 +17,37 @@ const TEXTS = {
   }
 };
 
-export function pragueHtml(html, cookie = '') {
-  const language = /(?:^|;\s*)transitly-language=(hr|en|cs)(?:;|$)/.exec(cookie)?.[1] ?? 'cs', text = TEXTS[language];
+const RIJEKA = {
+  hr: {
+    title: 'Transitly – Autotrolej autobusi uživo u Rijeci',
+    description: 'Transitly je besplatna karta riječkih Autotrolej autobusa uživo: položaji vozila, polasci sa stanica i kašnjenja.',
+    loading: 'Učitavam Autotrolej i Transitly podatke…', locale: 'hr_HR'
+  },
+  en: {
+    title: 'Transitly – Live Autotrolej buses in Rijeka',
+    description: 'Transitly is a free live map of Rijeka Autotrolej buses: vehicle positions, departures and delays.',
+    loading: 'Loading Autotrolej and Transitly data…', locale: 'en_GB'
+  }
+};
+const CITIES = {
+  praha: { texts: PRAGUE, language: 'cs', icon: 'pid-tram' },
+  rijeka: { texts: RIJEKA, language: 'hr', icon: 'autotrolej-bus' }
+};
+
+export function cityHtml(html, city, cookie = '') {
+  const { texts, icon, language: usual } = CITIES[city];
+  const chosen = /(?:^|;\s*)transitly-language=(hr|en|cs)(?:;|$)/.exec(cookie)?.[1];
+  const language = texts[chosen] ? chosen : usual, text = texts[language];
   return html
     .replace(/<html lang="[^"]*"/, `<html lang="${language}"`)
     .replace(/<title>[^<]*<\/title>/, `<title>${text.title}</title>`)
     .replace(/(<meta property="og:title" content=")[^"]*/, `$1${text.title}`)
     .replace(/(<meta (?:name|property)="(?:og:)?description" content=")[^"]*/g, `$1${text.description}`)
     .replace(/(<meta property="og:locale" content=")[^"]*/, `$1${text.locale}`)
-    .replace(/(<(?:link rel="canonical" href|meta property="og:url" content)=")[^"]*/g, '$1https://transitly.eu/praha/')
+    .replace(/(<(?:link rel="canonical" href|meta property="og:url" content)=")[^"]*/g, `$1https://transitly.eu/${city}/`)
     .replace(/\s*<link rel="alternate" hreflang[^>]*>/g, '')
     .replace(/\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/, '')
-    .replaceAll('/vehicle-icons/zet-tram.webp', '/vehicle-icons/pid-tram.webp')
+    .replaceAll('/vehicle-icons/zet-tram.webp', `/vehicle-icons/${icon}.webp`)
     .replace(/(<span class="transit-loader__label">)[^<]*/, `$1${text.loading}`)
     .replace(/<main class="boot-seo">[\s\S]*?<\/main>/, `<main class="boot-seo"><h1>${text.title}</h1><p>${text.description}</p></main>`);
 }

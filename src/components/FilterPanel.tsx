@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { isPrague } from '../services/network';
+import { isPrague, isRijeka } from '../services/network';
 import { t } from '../services/i18n';
 import { Route, Stop, Vehicle } from '../types';
 
@@ -162,14 +162,15 @@ export default function FilterPanel({
     return a.localeCompare(b);
   });
 
-  const typeOptions: { value: VehicleType; label: string }[] = [
+  // U Rijeci voze samo autobusi, pa se vrsta ne bira
+  const typeOptions: { value: VehicleType; label: string }[] = isRijeka ? [] : [
     { value: 'all', label: t("Sve") },
     { value: 'tram', label: t("Tramvaji") },
     { value: 'bus', label: t("Autobusi") },
     ...(isPrague ? [{ value: 'trolleybus' as const, label: t("Trolejbusi") }] : []),
   ];
   // Na uskom ekranu stanu samo kratke oznake
-  const compactTypeOptions: { value: VehicleType; label: string }[] = [
+  const compactTypeOptions: { value: VehicleType; label: string }[] = isRijeka ? [] : [
     { value: 'all', label: t("Sve") },
     { value: 'tram', label: t("Tramvaj") },
     { value: 'bus', label: t("Autobus") },
@@ -201,18 +202,19 @@ export default function FilterPanel({
     return (
       <div className="ui-float rounded-2xl border border-white/70 bg-white p-2 shadow-[0_8px_30px_rgba(22,45,58,0.14)] backdrop-blur">
         <div className="flex flex-wrap items-center gap-1.5">
-          <div role="group" aria-label={t("Vrsta vozila")} className="flex w-full min-w-0 gap-1 min-[480px]:w-auto min-[480px]:flex-1">
+          {!isRijeka && <div role="group" aria-label={t("Vrsta vozila")} className="flex w-full min-w-0 gap-1 min-[480px]:w-auto min-[480px]:flex-1">
             {compactTypeOptions.map(option => (
               <button key={option.value} type="button" aria-pressed={selectedType === option.value}
                 onClick={() => onTypeChange(option.value)}
                 className={`min-h-10 min-w-0 flex-auto rounded-xl px-2 text-xs font-semibold transition-colors ${selectedType === option.value ? chipOn : chipOff}`}>{option.label}</button>
             ))}
-          </div>
-          <button type="button" onClick={() => onOnlyLowFloorChange(!onlyLowFloor)} aria-pressed={onlyLowFloor}
+          </div>}
+          {/* Izvor za Rijeku ne kaže koja su vozila niskopodna */}
+          {!isRijeka && <button type="button" onClick={() => onOnlyLowFloorChange(!onlyLowFloor)} aria-pressed={onlyLowFloor}
             aria-label={t("Samo niskopodna vozila")} title={t("Samo niskopodna vozila")}
             className={`grid size-10 shrink-0 place-items-center rounded-xl transition-colors ${onlyLowFloor ? chipOn : chipOff}`}>
             <WheelchairIcon />
-          </button>
+          </button>}
           <button type="button" onClick={toggleFavorites} aria-pressed={favoritesActive}
             aria-label={t("Samo omiljene linije")} title={t("Samo omiljene linije")}
             className={`grid size-10 shrink-0 place-items-center rounded-xl transition-colors ${favoritesActive ? 'bg-amber-400 text-black' : chipOff}`}>
@@ -245,7 +247,7 @@ export default function FilterPanel({
 
       <div className="space-y-4">
         <div>
-          <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">{t("Vrsta prijevoza")}</label>
+          <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">{isRijeka ? t("Omiljene linije") : t("Vrsta prijevoza")}</label>
           {/* Prag ima i trolejbuse: gumbi prelaze u novi red umjesto da izlaze iz okvira */}
           <div className="flex flex-wrap gap-2">
             {typeOptions.map(option => (
@@ -259,10 +261,10 @@ export default function FilterPanel({
               <StarIcon filled={favoritesActive} />
             </button>
           </div>
-          <button type="button" onClick={() => onOnlyLowFloorChange(!onlyLowFloor)} aria-pressed={onlyLowFloor}
+          {!isRijeka && <button type="button" onClick={() => onOnlyLowFloorChange(!onlyLowFloor)} aria-pressed={onlyLowFloor}
             className={`mt-2 inline-flex min-h-10 items-center gap-2 ${chipBase} ${onlyLowFloor ? chipOn : chipOff}`}>
             <WheelchairIcon />{t("Samo niskopodna vozila")}
-          </button>
+          </button>}
           {onlyLowFloor && <p className="mt-1.5 text-xs leading-snug text-slate-600">{isPrague ? t("Prikazana su vozila na vožnjama koje PID označava kao niskopodne.") : t("Prikazani su niskopodni tramvaji (TMK 2100 samo na srednjim vratima) i svi autobusi. Tramvaji nepoznatog modela su skriveni.")}</p>}
         </div>
 
