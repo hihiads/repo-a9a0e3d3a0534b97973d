@@ -88,3 +88,17 @@ test('an estimated vehicle waits when the new GPS fix is behind the estimate, an
   assert.ok(places.every((place, i) => !i || place.x >= places[i - 1].x), 'only forward');
   assert.ok(places.every(place => Math.abs(place.heading) < 0.01), 'always facing east');
 });
+
+test('an estimated vehicle keeps the usual pace of the street instead of racing to a corrected estimate', () => {
+  const road = [[45.81, 15.96], [45.81, 16.0]], meters = 1 / (toPlane(45.81, 15.961).x - toPlane(45.81, 15.96).x) / 1000;
+  // Uobičajeno 60 m u 9 s; druga procjena je 200 m ispred nacrtanog mjesta
+  const estimated = x => vehicle(45.81, 15.965 + x * meters, { estimated: true, ahead: 60 });
+  const steps = places => places.slice(1).map((place, i) => place.x - places[i].x);
+  const places = drive([shape('own', '109', road)], [estimated(0), ...Array.from({ length: 20 }, (_, i) => estimated(260 + i * 66))]);
+  assert.ok(Math.max(...steps(places)) < (60 / 9) * 1.31, 'at most 30 % faster than usual');
+  const target = toPlane(45.81, 15.965 + (260 + 19 * 66) * meters).x;
+  assert.ok(Math.abs(places.at(-10).x - target) < 60, 'and still catches up');
+  // Preveliku razliku ne hvata vožnjom
+  const far = drive([shape('own', '109', road)], [estimated(0), estimated(900)]);
+  assert.ok(Math.max(...steps(far)) > 700);
+});

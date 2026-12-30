@@ -26,6 +26,18 @@ const ON_ROUTE_METERS = 25;
 const JITTER_METERS = 80;
 /** Kad novi GPS pokaže da smo procijenili predaleko, vozilo pričeka da ga procjena stigne */
 const ESTIMATE_JITTER_METERS = 300;
+/** Zaostatak veći od ovoga vozilo ne bi dostiglo ni za nekoliko minuta, pa skoči */
+const ESTIMATE_SNAP_METERS = 500;
+
+/**
+ * Put do idućeg osvježavanja: `ahead` je uobičajen put na tom mjestu u to doba dana (server ga uči iz vožnji).
+ * Razliku do nove procjene hvata postupno, najviše 30 % brže od uobičajenog (ili 18 km/h dok bi inače stajalo),
+ * umjesto da je cijelu prejuri u jednom klizanju. Izmjereno 28. 12. 2026.: brže od 60 km/h 2 % vremena umjesto 5,6 %.
+ */
+function usualPace(ahead: number, behind: number) {
+  const seconds = MOTION_MS / 1000;
+  return Math.max(0, Math.min(ahead + (behind * seconds) / 20, Math.max(ahead * 1.3, 5 * seconds)));
+}
 
 export type Point = { x: number; y: number };
 type Lane = Point & { heading: number };
@@ -181,7 +193,7 @@ export class Fleet {
     for (const vehicle of vehicles) {
       seen.add(vehicle.id);
       const old = this.tracks.get(vehicle.id), spec = parts(vehicle), point = toPlane(vehicle.lat, vehicle.lon);
-      if (old && old.seen.x === point.x && old.seen.y === point.y && old.shaped) { old.vehicle = vehicle; continue; }
+      if (old && old.seen.x === point.x && old.seen.y === point.y && old.shaped && !vehicle.estimated) { old.vehicle = vehicle; continue; }
       const path = this.track(vehicle, point, old);
       if (path) {
         // Nastavlja od mjesta na kojem je nacrtano; prelazak na drugu trasu samo ako i ona prolazi tuda
@@ -196,7 +208,8 @@ export class Fleet {
         const real = arc;
         if (animate) arc += vehicle.ahead ?? 0;
         if (from !== undefined && arc < from && from - arc <= (vehicle.estimated ? ESTIMATE_JITTER_METERS : jitterMeters)) arc = from;
-        const jump = from === undefined || !animate || arc < from || arc - from > Math.min(snapMeters, 2 * straight + 300 + (vehicle.ahead ?? 0));
+        const jump = from === undefined || !animate || arc < from || arc - from > (vehicle.estimated ? ESTIMATE_SNAP_METERS : Math.min(snapMeters, 2 * straight + 300 + (vehicle.ahead ?? 0)));
+        if (vehicle.estimated && !jump) arc = from! + usualPace(vehicle.ahead ?? 0, real - from!);
         this.tracks.set(vehicle.id, { vehicle, ...spec, seen: point, path, shaped: true, from: jump ? Math.min(real, arc) : from!, to: arc, start: now });
         continue;
       }
