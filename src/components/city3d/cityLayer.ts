@@ -7,6 +7,9 @@ import { sunPosition } from './sun';
 import { CITY, TILE_METERS, TILE_ZOOM, toTile, type Mesh } from './tile';
 import type { ModelPainter } from './modelPainter';
 import { tramPainter, tramSpec } from './tramModels';
+import { LandmarkPainter } from './landmarkPainter';
+import { planStreet } from './street';
+import { TOWN } from './places';
 import { isPrague } from '../../services/network';
 
 const COLUMNS = 10, ROWS = 20, CELL_WIDTH = 96, CELL_HEIGHT = 48;
@@ -124,6 +127,7 @@ export class CityLayer implements CustomLayerInterface {
   private vehicleVertices = 0;
   private sections = new Float32Array(MAX_SECTIONS * SECTION_FLOATS);
   private trams: ModelPainter | null;
+  private landmarks = new LandmarkPainter();
   private tramSections = new Float32Array(MAX_SECTIONS * SECTION_FLOATS);
   private badges = new Float32Array(1000 * 6);
   private matrix = new Float64Array(16);
@@ -182,6 +186,8 @@ export class CityLayer implements CustomLayerInterface {
 
     (this.options.trains?.painter ?? this.trams)?.attach(gl, (vertex, fragment) => this.link(vertex, fragment));
 
+    this.landmarks.attach(gl, (vertex, fragment) => this.link(vertex, fragment));
+
     const canvas = document.createElement('canvas');
     canvas.width = COLUMNS * CELL_WIDTH; canvas.height = ROWS * CELL_HEIGHT;
     this.atlasContext = canvas.getContext('2d')!;
@@ -198,6 +204,7 @@ export class CityLayer implements CustomLayerInterface {
     this.map.getCanvas().removeEventListener('webglcontextlost', this.options.onLost);
     this.release();
     (this.options.trains?.painter ?? this.trams)?.detach();
+    this.landmarks.detach();
     for (const buffer of this.buffers) gl.deleteBuffer(buffer);
     this.buffers = [];
     gl.deleteVertexArray(this.vehicleVao); gl.deleteVertexArray(this.badgeVao); gl.deleteVertexArray(this.personVao); gl.deleteTexture(this.atlas);
@@ -238,7 +245,8 @@ export class CityLayer implements CustomLayerInterface {
         this.idle = window.setTimeout(() => this.stopWorker(), 4000);
       };
     }
-    this.worker.postMessage({ id, url: this.options.tileUrl(id) });
+    const [x, y] = id.split('-').map(Number);
+    this.worker.postMessage({ id, url: this.options.tileUrl(id), x: (x - ORIGIN_TILE.x) * TILE_METERS, y: (y - ORIGIN_TILE.y) * TILE_METERS, town: TOWN });
   }
 
   private stopWorker() {
@@ -377,7 +385,23 @@ export class CityLayer implements CustomLayerInterface {
     const people = crowd(eye, PEOPLE_RADIUS, limit, this.stops, paths, this.fleet.lanes(eye, PEOPLE_RADIUS + 60));
     this.people = people.length / PERSON_FLOATS;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.personBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, people);
+    if (!this.options.trains) this.equip(eye);
     this.peopleAt = map.isSourceLoaded('omt') ? { ...eye, night } : null;
+  }
+
+  /** Lampe, kontaktna mreža i peroni oko pogleda, iz istih pločica podloge */
+  private equip(eye: Point) {
+    const { map } = this, plane = (line: number[][]) => line.map(([lon, lat]) => toPlane(lat, lon));
+    const query = (sourceLayer: string, filter?: unknown[]) => map.querySourceFeatures('omt', { sourceLayer, filter: filter as never });
+    const lines = (filter: unknown[]) => query('transportation', filter).flatMap(({ geometry, properties }) => (geometry.type === 'LineString' ? [geometry.coordinates] : geometry.type === 'MultiLineString' ? geometry.coordinates : []).map(line => ({ line: plane(line), kind: String(properties.class) })));
+    const areas = (layer: string, filter?: unknown[]) => query(layer, filter).flatMap(({ geometry }) => (geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.type === 'MultiPolygon' ? geometry.coordinates : []).map(rings => rings.map(plane)));
+    const open = ['!=', ['get', 'brunnel'], 'tunnel'], walk = ['all', ['==', ['get', 'class'], 'path'], ['==', ['get', 'subclass'], 'pedestrian'], open], light = this.options.light;
+    this.landmarks.setStreet(planStreet({
+      eye, radius: light ? 220 : PEOPLE_RADIUS, limit: light ? 90 : 260, stops: this.stops,
+      tracks: lines(['all', ['==', ['get', 'class'], 'transit'], ['==', ['get', 'subclass'], 'tram'], open]).map(({ line }) => line),
+      roads: lines(['any', walk, ['all', ['in', ['get', 'class'], ['literal', ['primary', 'secondary', 'tertiary', 'minor']]], open]]).map(({ line, kind }) => ({ line, side: kind === 'path' ? 1.5 : kind === 'minor' ? 4 : 7.5 })),
+      squares: areas('transportation', walk), buildings: areas('building')
+    }));
   }
 
   /** Na udaljenoj karti vozila su veća nego u stvarnosti, inače bi bila točkice */
@@ -446,6 +470,9 @@ export class CityLayer implements CustomLayerInterface {
         gl.drawElements(gl.TRIANGLES, tile.levels[Math.max(0, level - (this.options.light && level > 0 && far > 0.9 ? 1 : 0))], gl.UNSIGNED_INT, 0);
       }
     };
+    const drawLandmarks = (shadow: boolean) => {
+      if (tiles.length) this.landmarks.draw(this.flatMatrix(), at => this.scene(at, shadow, cast, fog, reach), toPlane(middle.lat, middle.lng), this.clock, this.options.light || this.quality < 1 ? 0.6 : 1, crowded);
+    };
     const drawTrees = (shadow: boolean) => {
       if (map.getZoom() < 14.3 || this.quality < 1) return;
       const { program, at } = this.tree;
@@ -492,16 +519,29 @@ export class CityLayer implements CustomLayerInterface {
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.STENCIL_TEST); gl.stencilMask(0xff); gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT);
       gl.stencilFunc(gl.EQUAL, 0, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
-      if (this.quality > 1) { drawBuildings(true); drawTrees(true); }
+      if (this.quality > 1) { drawBuildings(true); drawLandmarks(true); drawTrees(true); }
       drawVehicles(true); drawPeople(true);
       gl.disable(gl.STENCIL_TEST);
+    }
+    else if (crowded) {
+      // Krugovi svjetla na tlu prije zgrada, da ih zidovi zaklone
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.disable(gl.DEPTH_TEST);
+      this.landmarks.drawGlow(this.flatMatrix(), true, 1, 1);
     }
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
     drawBuildings(false);
+    drawLandmarks(false);
     drawTrees(false);
     drawVehicles(false);
     drawPeople(false);
+    if (crowded) {
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      this.landmarks.drawWires(this.flatMatrix(), this.night, reach);
+      // Sjaj od 2,8 m: koliko metar iznosi na dubini 1 zna se iz visine zaslona i kuta kamere
+      if (this.night) { gl.blendFunc(gl.ONE, gl.ONE); this.landmarks.drawGlow(this.flatMatrix(), false, canvas.width / canvas.height, 2.8 * Math.hypot(m[1], m[5], m[9])); }
+      gl.depthMask(true);
+    }
 
     if (badges) {
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);

@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMesh } from './tile.ts';
+import { buildMesh, TILE_METERS } from './tile.ts';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { LANDMARKS } from './landmarks.ts';
+import { funicularAt } from './landmarkPainter.ts';
+import { Sculptor } from './sculptor.ts';
+import { planStreet } from './street.ts';
+import { ORIGIN_TILE } from './fleet.ts';
 import { Fleet, sectionsOf, toPlane } from './fleet.ts';
 import { sunPosition } from './sun.ts';
 import { Builder } from './modelPainter.ts';
@@ -107,4 +114,40 @@ test('every tram model has its own drawing, with doors only on the right-hand si
   assert.equal(seen.size, 7);
   assert.deepEqual(tramSpec({ type: 'tram', zetId: null }).kinds, tramSpec({ type: 'tram', zetId: ids[2200] }).kinds, 'unknown tram');
   assert.equal(tramSpec({ type: 'bus', zetId: '482' }).kinds, undefined);
+});
+
+test('landmarks are drawn at their own place, with sane heights and a light total', () => {
+  let total = 0;
+  for (const { name, x, y, build } of LANDMARKS) {
+    const model = new Sculptor();
+    build(model);
+    total += model.colors.length;
+    assert.ok(model.colors.length > 100 && model.points.every(Number.isFinite), name);
+    for (let i = 0; i < model.points.length; i += 3) {
+      assert.ok(Math.hypot(model.points[i] - x, model.points[i + 1] - y) < 170, `${name} strays from its place`);
+      assert.ok(model.points[i + 2] > -1 && model.points[i + 2] < 106, `${name} has height ${model.points[i + 2]}`);
+    }
+  }
+  assert.ok(total < 260_000, `${total} vertices`);
+  assert.equal(funicularAt(0), 0); assert.equal(funicularAt(50), 1); assert.ok(funicularAt(20) > 0.4 && funicularAt(20) < 0.6);
+});
+
+test('a building replaced by a landmark is left out and the others keep their shape', () => {
+  const file = readFileSync(new URL('../../../backend/city3d/17837-11676.bin', import.meta.url)), raw = file[0] === 0x1f ? gunzipSync(file) : file;
+  const buffer = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length), place = { x: (17837 - ORIGIN_TILE.x) * TILE_METERS, y: (11676 - ORIGIN_TILE.y) * TILE_METERS }, town = hidden => ({ old: { x: 0, y: 0, radius: 1500 }, hidden, looks: [] }), whole = buildMesh(buffer, place.x, place.y, town([])), first = whole.vertices;
+  const less = buildMesh(buffer, place.x, place.y, town([{ x: place.x + first[0] / 10, y: place.y + first[1] / 10, radius: 60 }]));
+  assert.ok(less.indices.length < whole.indices.length && less.indices.length > 0);
+  assert.ok(less.levels[2] === less.indices.length && less.indices.every(index => index < less.vertices.length / 4));
+  assert.equal(buildMesh(buffer, place.x, place.y, town([{ x: 1e6, y: 1e6, radius: 5 }])).indices.length, whole.indices.length);
+});
+
+test('street lamps stay off the tracks and out of buildings', () => {
+  const track = [{ x: -200, y: 0 }, { x: 200, y: 0 }], house = [[{ x: -50, y: 5 }, { x: 50, y: 5 }, { x: 50, y: 40 }, { x: -50, y: 40 }]];
+  const { lamps, wires, model } = planStreet({ eye: { x: 0, y: 0 }, radius: 150, limit: 200, tracks: [track, track], roads: [{ line: track, side: 7 }, { line: [{ x: 0, y: -100 }, { x: 0, y: 100 }], side: 0 }], squares: [], buildings: [house], stops: [{ x: 0, y: -2 }] });
+  assert.ok(lamps.length > 9 && wires.length > 0 && model.colors.length > 0);
+  for (let i = 0; i < lamps.length; i += 3) {
+    assert.ok(Math.abs(lamps[i + 1]) >= 2.6, 'lamp on the track');
+    assert.ok(!(Math.abs(lamps[i]) < 50 && lamps[i + 1] > 5 && lamps[i + 1] < 40), 'lamp inside a house');
+    for (let k = i + 3; k < lamps.length; k += 3) assert.ok(Math.hypot(lamps[i] - lamps[k], lamps[i + 1] - lamps[k + 1]) >= 13, 'lamps on top of each other');
+  }
 });

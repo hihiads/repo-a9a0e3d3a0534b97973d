@@ -12,7 +12,7 @@ export const CITY: { latitude: number; center: [lat: number, lon: number]; bound
 export const TILE_METERS = 40075016.686 * Math.cos((CITY.latitude * Math.PI) / 180) / 2 ** TILE_ZOOM;
 
 export interface Mesh {
-  /** x, y, z u decimetrima i oznaka (bit 15 krov, bit 14 visoka zgrada, ostalo sjeme boje) */
+  /** x, y, z u decimetrima i oznaka (bit 15 krov, bit 14 visoka zgrada, bit 13 stara gradska kuća, ostalo sjeme boje ili STYLE + vlastito pročelje) */
   vertices: Int16Array;
   indices: Uint32Array;
   /** Koliko indeksa nacrtati za 1/8, 1/3 i sve zgrade (od najveće prema najmanjoj) */
@@ -26,7 +26,21 @@ export function toTile(lat: number, lon: number) {
   return { x: ((lon + 180) / 360) * n, y: ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n };
 }
 
-export function buildMesh(buffer: ArrayBuffer): Mesh {
+const STYLE = 0x1fdf, SEEDS = 0x1f00;
+export interface Place { x: number; y: number; radius: number }
+/** Što o gradu treba znati uz samu pločicu; mjesta su u metrima u ravnini karte */
+export interface Town {
+  /** Stara jezgra: ondje su kuće s vijencima i izlozima, dalje pretežno novogradnja */
+  old: Place;
+  /** Zgrade koje zamjenjuje vlastiti model */
+  hidden: Place[];
+  /** Tornjevi iz obzora grada koji imaju vlastito pročelje (brojevi stilova su u BUILDING_FRAGMENT) */
+  looks: (Place & { style: number })[];
+}
+const NOWHERE: Town = { old: { x: 0, y: 0, radius: 1 }, hidden: [], looks: [] };
+
+/** `originX`, `originY`: ishodište pločice u metrima u ravnini karte */
+export function buildMesh(buffer: ArrayBuffer, originX = 0, originY = 0, { old: core, hidden, looks }: Town = NOWHERE): Mesh {
   const [buildings, vertexCount, triangleCount, treeCount] = new Uint32Array(buffer, 0, 4);
   let offset = 16;
   const u16 = (length: number) => { const part = new Uint16Array(buffer, offset, length); offset += length * 2; return part; };
@@ -44,16 +58,23 @@ export function buildMesh(buffer: ArrayBuffer): Mesh {
   let v = 0, i = 0, vertex = 0, triangle = 0;
   const wallAt = new Map<number, number>();
   const edges = new Map<number, number>();
+  const mark = (b: number) => { if (b + 1 === Math.ceil(buildings / 8)) levels[0] = i; if (b + 1 === Math.ceil(buildings / 3)) levels[1] = i; };
 
   for (let b = 0; b < buildings; b++) {
     const count = perVertex[b], start = v / 4;
-    let x = 0, y = 0, z = 0, top = 0;
+    let x = 0, y = 0, z = 0, top = 0, left = Infinity, right = -Infinity, up = Infinity, down = -Infinity;
     for (let k = 0; k < count; k++, vertex++) {
       x = (x + dx[vertex]) << 16 >> 16; y = (y + dy[vertex]) << 16 >> 16; z = (z + dz[vertex]) << 16 >> 16;
       if (z > top) top = z;
+      left = Math.min(left, x); right = Math.max(right, x); up = Math.min(up, y); down = Math.max(down, y);
       vertices[v++] = x; vertices[v++] = y; vertices[v++] = z; v++;
     }
-    const seed = ((vertices[start * 4] * 31 + vertices[start * 4 + 1] * 17) & 0x3fff) | (top > 300 ? 0x4000 : 0);
+    const px = originX + (left + right) / 20, py = originY + (up + down) / 20, near = (place: Place) => Math.hypot(place.x - px, place.y - py) < place.radius;
+    if (hidden.length && hidden.some(near)) { v = start * 4; triangle += perTriangle[b]; mark(b); continue; }
+    const number = ((vertices[start * 4] * 31 + vertices[start * 4 + 1] * 17) & 0x3fff) % SEEDS, look = looks.find(near);
+    // Kuća pred brojem: iz sjemena, pa ista kuća uvijek izgleda isto
+    const old = top < 320 && (number % 100) / 100 < 1.75 - Math.hypot(px - core.x, py - core.y) / core.radius;
+    const seed = (look && top > 200 ? STYLE + look.style : number) | (old ? 0x2000 : 0) | (top > 300 ? 0x4000 : 0);
     for (let k = 0; k < count; k++) vertices[(start + k) * 4 + 3] = seed | 0x8000;
 
     edges.clear(); wallAt.clear();
@@ -85,8 +106,7 @@ export function buildMesh(buffer: ArrayBuffer): Mesh {
       indices[i++] = m; indices[i++] = m + 1; indices[i++] = n;
       indices[i++] = n; indices[i++] = m + 1; indices[i++] = n + 1;
     }
-    if (b + 1 === Math.ceil(buildings / 8)) levels[0] = i;
-    if (b + 1 === Math.ceil(buildings / 3)) levels[1] = i;
+    mark(b);
   }
   levels[2] = i;
   return { vertices: vertices.slice(0, v), indices: indices.slice(0, i), levels, trees };
