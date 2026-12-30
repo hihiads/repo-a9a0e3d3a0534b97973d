@@ -8,7 +8,7 @@ const bk=E.burek(D.userData.aR.e),beak=G();beak.position.set(0,-.36,.25);U.trave
 // suitcase from Zagreb, the pigeon rides on it
 const sc=G(mesh(rbox(.62,.78,.3,.07),toon(0xd64545),{y:.5,o:5}),mesh(rbox(.3,.05,.05,.02),toon(0x2b3038),{y:1.02,z:-.08,o:3}));for(const x of[-.2,.2])sc.add(mesh(cyl(.06,.06,.08,14).rotateZ(PI/2),toon(0x2b3038),{x,y:.07,o:3}));for(const x of[-.12,.12])sc.add(mesh(cyl(.014,.014,.16,8),toon(0x2b3038),{x,y:.94,z:-.08}));
 sc.add(mesh(new THREE.PlaneGeometry(.4,.4),flat(0xffffff,{transparent:true,map:ctex(256,256,c=>{c.fillStyle='#fff';c.beginPath();c.arc(128,128,122,0,7);c.fill();c.fillStyle='#2c83db';c.font='900 130px I';c.textAlign='center';c.textBaseline='middle';c.fillText('ZG',128,138)})}),{y:.5,z:.156,cast:false,recv:false}));scene.add(sc);
-const v=E.bus({line:V.line,dest:V.dest,num:V.num,rijeka:true,seed:7}),ph=E.buildRecPhone(),note=E.dom('note','Karta: OpenFreeMap © OpenMapTiles © OpenStreetMap<br>Podaci: Autotrolej, Transitous (CC BY 4.0)'),tg=E.label(''),N=2.6,PT=[-1.95,3.17,1.6],HAND=[-2.4,1.35,1.7],ROOF=[-.75,3.22,1.7];
+const v=E.bus({line:V.line,dest:V.dest,num:V.num,rijeka:true,seed:7}),ph=E.buildRecPhone(),full=E.buildFull(),note=E.dom('note','Podaci: Autotrolej, Transitous (CC BY 4.0)<br>Karta: © OpenStreetMap, OpenMapTiles, OpenFreeMap,<br>Overture Maps, Microsoft (ODbL), Meta/WRI CHMv2'),tg=E.label(''),N=2.6,PT=[-1.95,3.17,1.6],HAND=[-2.4,1.35,1.7],ROOF=[-.75,3.22,1.7];
 window.setTime=async t=>{const fin=t>=K.out,mid=t>=K.phone&&!fin,st=t>=K.steal;
   // the visitor from Zagreb
   const dx=-2.75,hold={kR:[.32,.1,.36,1]};E.put(D,dx,H,1.0,t<K.baka+.3?.7:fin?.35:-.45);
@@ -29,6 +29,6 @@ window.setTime=async t=>{const fin=t>=K.out,mid=t>=K.phone&&!fin,st=t>=K.steal;
   E.put(U2,-6.3,H,-1.6,.9);E.setPigeon(U2,'stand',t,{hx:Math.sin(t*1.7)*.6});
   const z=E.slide(t,K.arr-1.1,K.arr+.6,-55,N);E.placeZ(v,z);v.visible=t>K.arr-1.1;v.userData.open(seg(t,K.arr+.8,K.arr+1.1));
   E.runCam([{t:0,p:[-2.8,2.7,12.6],p2:[-2.85,2.6,12.1],l:[-3.0,2.75,0],f:44},{t:K.baka-.3,p:[-3.3,2.4,11.7],p2:[-3.3,2.35,11.3],l:[-3.35,2.75,0],f:43},{t:K.nema,p:[-3.25,2.35,11.1],p2:[-3.2,2.4,11.5],l:[-3.25,2.75,0],f:44},{t:K.phone,p:[-3.4,2.2,9.6],p2:[-3.4,2.2,9.3],l:[-3.5,1.8,-1],f:42},{t:K.out,p:[-2.15,2.6,14.4],p2:[-2.15,2.55,13.8],l:[-2.3,2.75,-1],f:46}],t);
-  tg(t,K.phone+.3,K.tap+.35,540,1500,-4,'NOVO: RIJEKA UŽIVO');
-  const big=eio(seg(t,K.tap+.45,K.tap+1.0));await ph.userData.set(t,K.phone,K.out,R,{x:0,y:lerp(-.235,-.03,big),k:lerp(1.02,1.36,big),ry:-.05});note.style.visibility=on(t,K.phone+.35,K.tap+.5)?'visible':'hidden';
-  E.flash([K.phone,K.out].some(q=>on(t,q,q+.04))?.45:0);E.drawCaps(C,t,{top:mid?150:200});E.drawBrand(t,K.brand);E.render()};await window.setTime(0);
+  tg(t,K.full+.15,K.out-.1,540,1330,-4,'NOVO: RIJEKA U 3D');
+  await ph.userData.set(t,K.phone,K.full,R.slice(0,1),{x:0,y:-.03,k:1.3,ry:-.05});await full(t,K.full,K.out,R[1]);note.style.top='1440px';note.style.visibility=on(t,K.full,K.out)?'visible':'hidden';
+  E.flash([K.phone,K.full,K.out].some(q=>on(t,q,q+.04))?.45:0);E.drawCaps(C,t,{top:mid?150:200});E.drawBrand(t,K.brand);E.render()};await window.setTime(0);

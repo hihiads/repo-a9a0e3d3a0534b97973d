@@ -1,5 +1,5 @@
 {
- "dur": 17.5,
+ "dur": 18.1,
  "cover": 1.0,
  "lines": [
   {
@@ -31,19 +31,19 @@
    "say": "Autobusi uživo na karti."
   },
   {
-   "t": 10.15,
+   "t": 10.75,
    "voice": "decko",
    "say": "Narančast? Još ljepši!",
    "col": "#7dff9b"
   },
   {
-   "t": 13.3,
+   "t": 13.9,
    "voice": "decko",
    "say": "Moj burek!",
    "col": "#7dff9b"
   },
   {
-   "t": 14.55,
+   "t": 15.15,
    "voice": "baka",
    "say": "Dobro došao u Rijeku!",
    "col": "#ff9bd8"
@@ -53,22 +53,28 @@
   "baka": 1.9,
   "nema": 4.35,
   "phone": 6.2,
-  "tap": 7.2,
-  "out": 9.9,
-  "arr": 10.1,
-  "steal": 13.1,
-  "brand": 15.4
+  "tap": 7.35,
+  "full": 7.7,
+  "out": 10.5,
+  "arr": 10.7,
+  "steal": 13.7,
+  "brand": 16.0
  },
  "clips": [
   {
    "t0": "phone",
-   "dir": "ri",
-   "n": 105,
+   "dir": "r3d",
+   "n": 24,
    "tap": [
-    0.107,
-    0.538,
-    1.0
+    0.5,
+    0.282,
+    1.15
    ]
+  },
+  {
+   "t0": "full",
+   "dir": "f3d",
+   "n": 60
   }
  ],
  "music": {
@@ -230,7 +236,16 @@
   [
    "@brand",
    "brand"
+  ],
+  [
+   "full-0.1",
+   "whoosh",
+   0.3,
+   0,
+   [
+    0.5
+   ]
   ]
  ],
- "caption": "Zagrepčanin dođe u Rijeku i čeka tramvaj. 🚋❓\n\nČekaj ti samo, sine. Tramvaja nema, ali ima Autotrolej: narančast, uživo na karti i s galebom koji je tvoj burek primijetio prije tebe. 🥟\n\nNovo na Transitlyju: uz Zagreb je sada tu i Rijeka! Autotrolejeve autobuse vidiš uživo na karti. Dodirneš bus i odmah piše koja je linija, kamo vozi, koje su iduće stanice i za koliko minuta otprilike stiže. Tu su i vozni red i polasci sa stanica, a kartu možeš prebaciti i u 3D.\n\nOtvori transitly.eu/rijeka ili u izborniku na vrhu odaberi Autotrolej. Bez registracije.\n\nJedino galeba još ne pratimo uživo. Zato čuvaj burek.\n\n👇 Riječani, kojom se linijom najčešće vozite?\n📲 Pošalji nekome tko bi u Rijeci stvarno čekao tramvaj.\n📌 Spremi za idući izlet na more.\n\nPoložaji autobusa su iz otvorenih podataka Autotroleja, a dolasci i kašnjenja su procjena. Podaci: Autotrolej, Transitous (CC BY 4.0). Karta: OpenFreeMap, OpenMapTiles, OpenStreetMap. Snimka karte je od 31. 12. Transitly je neovisan projekt i nije službena aplikacija Autotroleja. Glas je napravljen AI-jem (ElevenLabs).\n\n#rijeka #autotrolej #galeb #zagreb #transitly"
+ "caption": "Zagrepčanin dođe u Rijeku i čeka tramvaj. 🚋❓\n\nČekaj ti samo, sine. Tramvaja nema, ali ima Autotrolej: narančast, uživo na karti i s galebom koji je tvoj burek primijetio prije tebe. 🥟\n\nNovo na Transitlyju: uz Zagreb je sada tu i Rijeka! Autotrolejeve autobuse vidiš uživo na karti. Dodirneš bus i odmah piše koja je linija, kamo vozi, koje su iduće stanice i za koliko minuta otprilike stiže. U 3D karti dodirni „Vozi se s njim” i kamera prati tvoj bus kroz grad. Tu su i vozni red i polasci sa stanica.\n\nOtvori transitly.eu/rijeka ili u izborniku na vrhu odaberi Autotrolej. Bez registracije.\n\nJedino galeba još ne pratimo uživo. Zato čuvaj burek.\n\n👇 Riječani, kojom se linijom najčešće vozite?\n📲 Pošalji nekome tko bi u Rijeci stvarno čekao tramvaj.\n📌 Spremi za idući izlet na more.\n\nPoložaji autobusa su iz otvorenih podataka Autotroleja, a dolasci i kašnjenja su procjena. Podaci: Autotrolej, Transitous (CC BY 4.0). Karta: OpenStreetMap, OpenMapTiles, OpenFreeMap, Overture Maps, Microsoft (ODbL), Meta/WRI CHMv2. Visine zgrada u 3D-u većinom su procijenjene. Snimka karte je od 31. 12. Transitly je neovisan projekt i nije službena aplikacija Autotroleja. Glas je napravljen AI-jem (ElevenLabs).\n\n#rijeka #autotrolej #galeb #zagreb #transitly"
 }
