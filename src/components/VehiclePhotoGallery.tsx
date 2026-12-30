@@ -41,7 +41,7 @@ export default function VehiclePhotoGallery({ model, zetId }: { model?: string; 
     </figure>;
   }
 
-  const photos = photosForModel(model ?? '');
+  const photos = photosForModel(model ?? '', zetId?.startsWith('ri') ? 'rijeka' : undefined);
   if (!photos.length) {
     return <p className="px-3 pb-2 text-xs text-slate-600">{t("Fotografije ovog modela još nisu dostupne.")}</p>;
   }
@@ -58,6 +58,7 @@ export default function VehiclePhotoGallery({ model, zetId }: { model?: string; 
           {' · '}
           <a href={safeHttpUrl(photo.licenseUrl)} target="_blank" rel="noopener noreferrer" className="underline">{photo.license}</a>
           <span className="block">{t("Umanjena fotografija")}</span>
+          {photo.example && <span className="block font-semibold">{t("Isti model kod drugog prijevoznika")}</span>}
         </figcaption>
       </figure>)}
     </div>

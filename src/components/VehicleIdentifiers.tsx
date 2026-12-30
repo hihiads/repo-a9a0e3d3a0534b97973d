@@ -79,8 +79,7 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
           <dd className="break-words">{safeHttpUrl(vehicle.modelSource) ? <a href={safeHttpUrl(vehicle.modelSource)} target="_blank" rel="noopener noreferrer" className="underline">{model}</a> : model}</dd>
         </div>}
       </dl>
-      {/* Fotografije modela prikazuju ZET-ove buseve, pa ih za Rijeku ne nudimo */}
-      {showPhotos && (model || photoId) && <VehiclePhotos key={`${photoId ?? ''}:${model ?? ''}`} model={isRijeka ? undefined : model ?? undefined} zetId={photoId} />}
+      {showPhotos && (model || photoId) && <VehiclePhotos key={`${photoId ?? ''}:${model ?? ''}`} model={model ?? undefined} zetId={photoId} />}
     </>
   );
 }

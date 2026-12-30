@@ -49,7 +49,7 @@ function VehicleDetails({ id, vehicle }: { id: string; vehicle: HistoryVehicle }
           <dd className="font-semibold">{model}</dd>
         </div>}
       </dl>
-      {!isPrague && <VehiclePhotos model={isRijeka ? undefined : model ?? undefined} zetId={isRijeka ? `ri${vehicle.zetId}` : vehicle.zetId} />}
+      {!isPrague && <VehiclePhotos model={model ?? undefined} zetId={isRijeka ? `ri${vehicle.zetId}` : vehicle.zetId} />}
       <div>
         <h2 className="mb-1 text-sm font-semibold">{t("Linije ovog dana")}</h2>
         <ul className="space-y-0.5 text-sm text-slate-700">

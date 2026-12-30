@@ -1,4 +1,15 @@
+import rijekaPhotos from '../data/rijekaPhotos.json';
 import vehiclePhotos from '../data/vehiclePhotos.json';
+
+export interface ModelPhoto {
+  file: string;
+  author: string;
+  license: string;
+  licenseUrl: string;
+  source: string;
+  /** Isti model kod drugog prijevoznika */
+  example?: boolean;
+}
 
 const models: [keyof typeof vehiclePhotos, RegExp][] = [
   ['tmk-2400', /\b(?:tmk|nt) 2400\b/],
@@ -27,7 +38,9 @@ const models: [keyof typeof vehiclePhotos, RegExp][] = [
   ['citaro-c2', /\bcitaro c2\b/]
 ];
 
-export function photosForModel(model: string) {
+/** Autotrolejevi modeli imaju svoje slike, po točnom nazivu modela, jer su ZET-ovi busevi druge boje */
+export function photosForModel(model: string, city?: 'rijeka'): ModelPhoto[] {
+  if (city) return (rijekaPhotos as Record<string, ModelPhoto[]>)[model] ?? [];
   const normalized = model.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const match = models.find(([, pattern]) => pattern.test(normalized));
