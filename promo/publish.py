@@ -3,7 +3,7 @@
 # python3 publish.py post <slug> 2026-12-30T12:30     the same at a chosen time
 # python3 publish.py post <slug> now                  publishes right away
 # The Buffer key is added by the network proxy, it is never in this repository.
-import sys, json, os, re, base64, subprocess, datetime as dt, urllib.request, urllib.error
+import sys, json, os, re, base64, subprocess, datetime as dt, urllib.request, urllib.error, govor
 from zoneinfo import ZoneInfo
 Z=ZoneInfo('Europe/Zagreb'); SLOTS=[(12,30),(18,30)]; D=os.path.dirname(os.path.abspath(__file__))
 def q(s,v=None):
@@ -26,6 +26,7 @@ slug=sys.argv[2]; W=f'{D}/work/{slug}/'; spec=json.load(open(W+'spec.json')); te
 assert len(tags)==5,('mora biti točno 5 hashtagova',tags); assert len(text)<=2200,('opis je predug',len(text))
 i=json.loads(subprocess.check_output(['ffprobe','-v','error','-print_format','json','-show_entries','format=duration:stream=codec_type,width,height',W+'video.mp4'])); v=[s for s in i['streams'] if s['codec_type']=='video'][0]
 assert float(i['format']['duration'])<=20.05 and (v['width'],v['height'])==(1080,1920) and len(i['streams'])==2,i
+if govor.report(govor.load(W+'video.mp4'),govor.script(W),'Izgovor u gotovom videu')<govor.MIN: sys.exit('Izgovor nije barem 97 % točan, video se ne objavljuje.')
 busy=[(when(p['dueAt']),p) for p in posts(status=['scheduled','sending','sent','needs_approval']) if p['dueAt']]
 if any(p['text'].strip()==text for _,p in busy): sys.exit('Ovaj opis je već objavljen ili zakazan, ne šaljem ga dvaput.')
 free=lambda t:not any(abs((b-t).total_seconds())<1800 for b,_ in busy); now=dt.datetime.now(Z)

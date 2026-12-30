@@ -6,13 +6,14 @@ One run makes one new vertical video (1080×1920, 30 fps, 12–20 s) and schedul
 
 ```bash
 cd promo
-npm i --silent && pip install -q --break-system-packages scipy
+npm i --silent && pip install -q --break-system-packages scipy onnxruntime
 python3 publish.py status                          # what was already posted, and how many views each got
 mkdir -p work/<slug>                                # write work/<slug>/spec.json and scene.js, start from example/detektiv
 node capture.cjs <slug> <name> '[["goto","/"],["wait",20],["zoom",2],["roll",27],["vehicle","ramvaj linije 6,"],["roll",70],["text"]]'
-python3 build.py <slug>                             # voices, data.json, mix.wav; must end with ZVUK OK
+python3 build.py <slug>                             # voices, data.json, mix.wav; listens to every word; must end with ZVUK OK
 node render.js <slug> stills 0,1.4,3,5,7,9,11,14    # look at work/<slug>/stills.jpg and fix, usually 2–3 rounds
 node render.js <slug> && ./finish.sh <slug>         # about 90 s; look at work/<slug>/qa.jpg
+python3 govor.py <slug>                             # listens to the finished video; at least 97 % of the letters must be right
 python3 publish.py post <slug>                      # next free slot, 12:30 or 18:30 Zagreb time
 ```
 
@@ -21,6 +22,7 @@ ElevenLabs and Buffer keys are added by the environment's network proxy. There i
 
 ## Never
 
+- Publish a video that has not passed the pronunciation check, or loosen, skip or edit that check to get a video out. The owner asked for this. If the speech models cannot be downloaded, publish nothing and say so.
 - Publish when a check fails, a frame looks broken or `build.py` does not end with `ZVUK OK`. Fix it, or stop and say what failed.
 - Repeat an idea, joke or opening line that `publish.py status` shows or that is in the list below.
 - Say or write: official app, cooperation with ZET or HŽPP, "zauvijek besplatno", accuracy percentages, buying tickets, "preuzmi aplikaciju" (it is a website, not in the stores).
@@ -48,7 +50,9 @@ ElevenLabs and Buffer keys are added by the environment's network proxy. There i
 - Proofread every line and the description. Lines are called šestica, sedmica, jedanaestica; instrumental is **sedmicom**, never "sedmikom". Check cases and č/ć, ž, š, đ.
 - Write numbers, times and abbreviations as words in `say`; use `show` (same number of words) when the caption should differ. Avoid English words in `say`.
 - `c` is sent as `ts` on purpose, otherwise the voice says k. If build.py flags a c, reword the line.
-- Voices: `narator` (deep man), `decko` (young man), `cura` (young woman), `baka` (older woman). Free text costs credits; unchanged lines are cached.
+- `govor.py` writes down what two speech models hear and compares it with `say`, letter by letter. The first run downloads 1.6 GB to `~/.cache/govor`. `build.py` records a voice again, three times at most, until every word is heard as written. If a word still fails, replace it with a simpler one; do not misspell `say` to please the check.
+- The check hears wrong sounds, not wrong stress, melody or a foreign accent. Prefer short, common words, and avoid long rows of consonants.
+- Voices: `narator` (deep man), `decko` (young man), `cura` (young woman), `baka` (older woman). Every character costs a credit and a repeated recording costs the same again, so proofread before the first build; unchanged lines are cached. The free ElevenLabs plan has 10,000 credits a month and no native Croatian voices.
 
 ## spec.json
 

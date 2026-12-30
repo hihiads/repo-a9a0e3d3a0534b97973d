@@ -2,19 +2,19 @@
 import sys, json, re, subprocess, base64, hashlib, os, time, urllib.request, urllib.error, wave
 import numpy as np
 from scipy.signal import lfilter
-import sound as S
+import sound as S, govor
 from sound import SR, filt, norm
 D=os.path.dirname(os.path.abspath(__file__)); slug=sys.argv[1]; W=f'{D}/work/{slug}/'; spec=json.load(open(W+'spec.json')); DUR=spec['dur']; N=int(SR*DUR); EV=spec['ev']; os.makedirs(W+'vo',exist_ok=True)
-VOICE=dict(narator='JBFqnCBsd6RMkjVDRZzb',decko='IKne3meq5aSn9XLyUdCD',cura='cgSgspJ2msm6clMCkdW9',baka='XrExE9yKIg1WjnnlVkGX')
+VOICE=dict(narator='onwK4e9ZLuTAKqWW03F9',decko='N2lVS1w4EtoT3dr4eOWO',cura='EXAVITQu4vr4xnSDxMaL',baka='pFZP5JQG7iQjIQuC4Bku')   # the clearest Croatian of 15 stock voices, measured with govor.py
 assert 5<=DUR<=20, 'video smije trajati najviše 20 s'
 def at(x):   # 3.2, "phone" or "phone-0.05"
     if not isinstance(x,str): return x
     m=re.fullmatch(r'([a-z_]\w*)([+-][\d.]+)?',x); return EV[m[1]]+float(m[2] or 0)
 # ---- voices: one request per voice, all its lines together (very short texts sound odd on their own)
-def speak(voice,says):
-    txt='\n\n'.join(says); f=W+'vo/'+hashlib.sha1((voice+txt).encode()).hexdigest()[:12]
+def take(voice,txt,n):
+    f=W+'vo/'+hashlib.sha1((VOICE[voice]+txt+str(n)).encode()).hexdigest()[:12]
     if not os.path.exists(f+'.json'):
-        body=json.dumps(dict(text=txt.replace('c','ts'),model_id='eleven_v3',language_code='hr',voice_settings=dict(stability=.5))).encode()   # the voice reads a plain c as k
+        body=json.dumps(dict(text=txt.replace('c','ts'),model_id='eleven_v3',language_code='hr',seed=n,voice_settings=dict(stability=.5))).encode()   # the voice reads a plain c as k
         for k in range(3):
             try:
                 r=json.load(urllib.request.urlopen(urllib.request.Request(f'https://api.elevenlabs.io/v1/text-to-speech/{VOICE[voice]}/with-timestamps?output_format=mp3_44100_128',body,{'Content-Type':'application/json','User-Agent':'curl/8','xi-api-key':'proxy-injected'}),timeout=90)); break
@@ -24,8 +24,17 @@ def speak(voice,says):
                 time.sleep(8*(k+1))
         a=r['alignment']; C,s,e=a['characters'],a['character_start_times_seconds'],a['character_end_times_seconds']; o=[]; k=0
         for ch in txt:
-            n=2 if ch=='c' else 1; assert ''.join(C[k:k+n])==('ts' if ch=='c' else ch),(k,ch,C[k:k+n]); o.append([ch,s[k],e[k+n-1]]); k+=n
+            q=2 if ch=='c' else 1; assert ''.join(C[k:k+q])==('ts' if ch=='c' else ch),(k,ch,C[k:k+q]); o.append([ch,s[k],e[k+q-1]]); k+=q
         open(f+'.mp3','wb').write(base64.b64decode(r['audio_base64'])); json.dump(o,open(f+'.json','w'),ensure_ascii=False)
+    return f
+def speak(voice,says):   # listen to every take and record again, three times at most, until each word is heard as written
+    txt='\n\n'.join(says); best=None
+    for n in range(1,4):
+        f=take(voice,txt,n); s,wrong=govor.check(govor.load(f+'.mp3'),txt); print(f'{voice}, snimka {n}: {s:.1%}',' '.join(f'{w}→{a}/{b}' for w,a,b,_ in wrong))
+        if best is None or s>best[0]: best=(s,f,wrong)
+        if not wrong: break
+    s,f,wrong=best
+    if wrong: MISS.append(f'IZGOVOR: {voice} ne izgovara čisto: '+', '.join(w for w,*_ in wrong)+'. Zamijeni te riječi drugima.')
     al=json.load(open(f+'.json')); x=np.frombuffer(subprocess.check_output(['ffmpeg','-v','error','-i',f+'.mp3','-f','f32le','-ac','1','-ar',str(SR),'-']),np.float32); out=[]; k=0; env=np.sqrt(np.convolve(x**2,np.ones(441)/441,'same')); thr=env.max()*.03
     for i,t in enumerate(says):
         cs=al[k:k+len(t)]; prev=al[k-1][1] if i else 0; k+=len(t)+2; nxt=al[k][1] if k<len(al) else len(x)/SR
@@ -38,10 +47,10 @@ def words(cs):
         elif cur is None: cur=[c,a,b]; o.append(cur)
         else: cur[0]+=c; cur[2]=b
     return o
-L=spec['lines']; got={}
+L=spec['lines']; got={}; MISS=[]
 for v in dict.fromkeys(l['voice'] for l in L):
     idx=[i for i,l in enumerate(L) if l['voice']==v]; got.update(zip(idx,speak(v,[L[i]['say'] for i in idx])))
-lines=[]; vo=np.zeros(N+SR*4); bad=0
+lines=[]; vo=np.zeros(N+SR*4); bad=len(MISS); print(*MISS,sep='\n')
 for i,l in enumerate(L):
     y,cs=got[i]; t=at(l['t']); room=(at(L[i+1]['t']) if i+1<len(L) else DUR-.25)-t-.04; k=1.0
     if len(y)/SR>room:   # say it slightly faster rather than run into the next line
@@ -81,4 +90,6 @@ out=np.tanh(out[:N]*1.15)/1.15*np.minimum(1,(DUR-np.arange(N)/SR)/.12)[:,None]
 with wave.open(W+'raw.wav','wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(out*.8,-1,1)*32767).astype('<i2').tobytes())
 r=subprocess.run(['ffmpeg','-hide_banner','-i',W+'raw.wav','-af','loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json','-f','null','-'],capture_output=True,text=True).stderr; j=json.loads(r[r.rindex('{'):r.rindex('}')+1])
 subprocess.run(['ffmpeg','-y','-v','error','-i',W+'raw.wav','-af',f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}:measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=false,aresample=44100,alimiter=limit=0.8:level=false",'-t',str(DUR),W+'mix.wav'],check=True)
+if govor.report(govor.load(W+'mix.wav'),govor.script(W),'Izgovor uz glazbu')<govor.MIN: bad+=1; print('NERAZUMLJIVO uz glazbu: stišaj glazbu i zvukove ispod tih riječi')
+if bad: os.replace(W+'mix.wav',W+'mix-lose.wav')   # so finish.sh cannot make a video from it
 print('ZVUK OK' if not bad else f'ZVUK: {bad} problema, popravi spec.json'); sys.exit(bool(bad))
