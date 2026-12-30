@@ -8,7 +8,7 @@ One run makes one new vertical video (1080×1920, 30 fps, 12–20 s) and schedul
 cd promo
 npm i --silent && pip install -q --break-system-packages scipy onnxruntime
 python3 publish.py status                          # what was already posted, and how many views each got
-mkdir -p work/<slug>                                # write work/<slug>/spec.json and scene.js, start from example/detektiv
+mkdir -p work/<slug>                                # write work/<slug>/spec.json and scene.js, start from example/detektiv (Zagreb) or example/rijeka
 node capture.cjs <slug> <name> '[["goto","/"],["wait",20],["zoom",2],["roll",27],["vehicle","ramvaj linije 6,"],["roll",70],["text"]]'
 python3 build.py <slug>                             # voices, data.json, mix.wav; listens to every word; must end with ZVUK OK
 node render.js <slug> stills 0,1.4,3,5,7,9,11,14    # look at work/<slug>/stills.jpg and fix, usually 2–3 rounds
@@ -33,6 +33,7 @@ ElevenLabs and Buffer keys are added by the environment's network proxy. There i
 
 - ZET vehicles are live on the map from GPS. The last fix can be about a minute old and the position in between is estimated.
 - HŽPP train positions are estimates from the timetable and reported delays, not GPS. Credit `Podaci: hzpp.top` on screen. Trip planning ("Kamo ideš?") is for ZET, by timetable.
+- Rijeka (Autotrolej buses, `transitly.eu/rijeka/`, live since 31 December 2026): positions are live from Autotrolej's open data, delays and arrivals are estimates. It has the timetable, stop departures and the 3D map, but no trip planning, news or bikes. Rijeka has no trams. There is no agreement with Autotrolej. The on-screen note adds `Podaci: Autotrolej, Transitous (CC BY 4.0)`. Only one to three buses run at night, so film by day. Most videos stay about Zagreb.
 - Whenever the map is visible, show the note `Karta: OpenFreeMap © OpenMapTiles © OpenStreetMap`.
 - Description ends with: independent project, not ZET's official app; the voice is AI (ElevenLabs); the date of the map footage.
 - Do not film at night and present it as day. Buttons and texts must be the app's own.
@@ -43,7 +44,7 @@ ElevenLabs and Buffer keys are added by the environment's network proxy. There i
 - 5–7 spoken lines of 2–6 words. Look at the views in `publish.py status` and do more of what did well.
 - Wide framing: whole bodies visible, never a face filling the screen. Something new in every video: place, prop, weather, costume, structure. Pigeons are the running gag.
 - Description: long (600–1200 characters), funny, in natural Croatian, with a question for the comments, and exactly 5 hashtags.
-- Already used: walking vs tram, friend "arriving", granny who knows, Zagreb pigeon, three trams at once, four types of passengers, ZET live, HŽPP live, night lines, asking for directions to the zoo, rare vehicle, quiz at the stop, race to Maksimir, "još pet minuta", detective.
+- Already used: walking vs tram, friend "arriving", granny who knows, Zagreb pigeon, three trams at once, four types of passengers, ZET live, HŽPP live, night lines, asking for directions to the zoo, rare vehicle, quiz at the stop, race to Maksimir, "još pet minuta", detective, the visitor from Zagreb who waits for a tram in Rijeka while a seagull steals the burek.
 
 ## Croatian and the voice
 
@@ -65,6 +66,7 @@ A scene builds its objects once and sets `window.setTime = async t => {...}`, wh
 
 - World: people stand on the pavement, x −7.6…−1.62, y .14, facing +z (the camera). Vehicles run along z at x 0 (`placeZ(v, noseZ)`), a bus also at x 3.1. A stopped tram has its nose at z≈2.6. The stop pole is at x −1.95, z 1.6; the shelter at −5.6, −4.2.
 - `buildStreet({sky,stopName,plates,tracks})`, `setSky('day'|'cloudy'|'sunset'|'morning')`, `buildStreet({sky:'noc'})` for night (lamps, lit windows, headlights; build the street before the vehicles and do not change the sky later), `street.pole|shelter|clouds`, `tree`, `bench`, `SKIES`.
+- Rijeka: `buildStreet({tracks:false,rijeka:true,stopName,plates})` (Trsat hill, City Tower, orange stop), `bus({rijeka:true,line,dest,num})` (orange and cream), `pigeon({gull:true})` (seagull), sound `gull`. `capture.cjs` films Rijeka when the first step is `["goto","/rijeka/"]`.
 - `stick({hair:'tuft|bun|short|pony',hat:'cap|bucket|fedora',shirt,skirt,scarf,pack,bag,cane,scale,seed,face:{glasses,wrinkle,lash}})`, `put(g,x,y,z,ry)`, `setPose(g,POSE.walk(t))`, `mixPose`, `setFace(g,track([[time,'face',{px,py}],…],t),t,{talk:env(line,t)})`. Faces: `FACE`. Hand target: `kL|kR:[x,y,z,1]` in torso space. A phone in hand: `g.userData.phone.visible`.
 - `pigeon({scale,pack,tie,seed})`, `setPigeon(g,'walk|stand|peck|fly|spread',t,{lid,brow,ba,open,hx,hp})`, `flyPath(g,t,t0,t1,a,mid,b)`.
 - `tram({line,dest,num,load:'some|full|empty'})`: num 22xx is the older rounded tram, 2401–2440 the new one with the black and cream face. `bus({line,dest,num,man,zglob})`: `man:true` has the black face, `zglob:true` is the 18 m articulated one. Drawn after real photos of 2217, 2425, 184, 373, 527 and 3511; vary them between videos. Both have `v.userData.open(0…1)`, `v.userData.doorZ(i)`, `slide(t,a,b,z0,z1)` for braking, `leave(t,a,z0)`, `path([[t,x,z],…],t)` for walking.

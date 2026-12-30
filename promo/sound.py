@@ -61,6 +61,10 @@ def coo():
     for d,f0,f1 in[(.16,390,430),(.34,455,395),(.05,0,0),(.24,430,370)]:
         t=tt(d); f=np.linspace(f0,f1,len(t)); x.append(np.sin(2*np.pi*np.cumsum(f)/SR)*(.62+.38*np.sin(2*np.pi*27*t))*np.sin(np.pi*np.clip(t/d,0,1))**.6 if f0 else np.zeros(len(t)))
     return np.concatenate(x)
+def gull(n=3):   # seagull laughing: falling, nasal cries
+    x=[]
+    for k in range(n): t=tt(.24); f=np.cumsum(1050+650*np.sin(np.pi*(t/.24)**.6)-120*k)/SR; x+=[(np.sin(2*np.pi*f)+.5*np.sin(4*np.pi*f)+.25*np.sin(6*np.pi*f))*(.7+.3*np.sin(2*np.pi*70*t))*np.sin(np.pi*t/.24)**.7,np.zeros(int(.05*SR))]
+    return norm(np.concatenate(x))
 def flaps(d=1.2,r=11): t=tt(d); return norm(filt(noise(d),300,2600))*np.maximum(0,np.sin(2*np.pi*r*t))**2.4*np.exp(-t*1.7)
 def flap1(): t=tt(.22); return norm(filt(noise(.22),180,1700))*np.sin(np.pi*t/.22)**2
 def crick(d=1.2):

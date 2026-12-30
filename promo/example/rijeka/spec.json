@@ -1,0 +1,236 @@
+{
+ "dur": 17.5,
+ "cover": 1.0,
+ "lines": [
+  {
+   "t": 0.12,
+   "voice": "decko",
+   "say": "Kad dolazi tramvaj?",
+   "col": "#7dff9b"
+  },
+  {
+   "t": 1.98,
+   "voice": "baka",
+   "say": "Tramvaj? U Rijeci?",
+   "col": "#ff9bd8"
+  },
+  {
+   "t": 4.4,
+   "voice": "baka",
+   "say": "Nema tramvaja, sine!",
+   "col": "#ff9bd8"
+  },
+  {
+   "t": 6.35,
+   "voice": "narator",
+   "say": "Sada i u Rijeci!"
+  },
+  {
+   "t": 8.0,
+   "voice": "narator",
+   "say": "Autobusi uživo na karti."
+  },
+  {
+   "t": 10.15,
+   "voice": "decko",
+   "say": "Narančast? Još ljepši!",
+   "col": "#7dff9b"
+  },
+  {
+   "t": 13.3,
+   "voice": "decko",
+   "say": "Moj burek!",
+   "col": "#7dff9b"
+  },
+  {
+   "t": 14.55,
+   "voice": "baka",
+   "say": "Dobro došao u Rijeku!",
+   "col": "#ff9bd8"
+  }
+ ],
+ "ev": {
+  "baka": 1.9,
+  "nema": 4.35,
+  "phone": 6.2,
+  "tap": 7.2,
+  "out": 9.9,
+  "arr": 10.1,
+  "steal": 13.1,
+  "brand": 15.4
+ },
+ "clips": [
+  {
+   "t0": "phone",
+   "dir": "ri",
+   "n": 105,
+   "tap": [
+    0.107,
+    0.538,
+    1.0
+   ]
+  }
+ ],
+ "music": {
+  "bpm": 118,
+  "ch": [
+   "C",
+   "Am",
+   "F",
+   "G"
+  ],
+  "mel": 2,
+  "gain": [
+   [
+    0,
+    0.6
+   ],
+   [
+    "nema-0.02",
+    0.6
+   ],
+   [
+    "nema",
+    0.2
+   ],
+   [
+    "phone-0.1",
+    0.2
+   ],
+   [
+    "phone",
+    0.75
+   ],
+   [
+    "out",
+    0.7
+   ]
+  ]
+ },
+ "sfx": [
+  [
+   0.02,
+   "pop",
+   0.3
+  ],
+  [
+   0.35,
+   "coo",
+   0.12,
+   -0.3
+  ],
+  [
+   "baka-0.05",
+   "whoosh",
+   0.26,
+   0.4,
+   [
+    0.2
+   ]
+  ],
+  [
+   "baka",
+   "pop",
+   0.32,
+   0.3
+  ],
+  [
+   "nema-0.02",
+   "scratch",
+   0.22
+  ],
+  [
+   "nema+1.25",
+   "gull",
+   0.3,
+   0.1
+  ],
+  [
+   "phone",
+   "sparkle",
+   0.16
+  ],
+  [
+   "tap",
+   "tick",
+   0.4,
+   0,
+   [
+    0.8
+   ]
+  ],
+  [
+   "tap+0.02",
+   "pop",
+   0.3,
+   0,
+   [
+    700
+   ]
+  ],
+  [
+   "@phone",
+   "phone"
+  ],
+  [
+   "out-0.35",
+   "whoosh",
+   0.2,
+   0,
+   [
+    0.3,
+    false
+   ]
+  ],
+  [
+   "arr-0.9",
+   "bus_pass",
+   0.2,
+   0.3,
+   [
+    1.8,
+    0.7
+   ]
+  ],
+  [
+   "arr+0.8",
+   "doors",
+   0.2,
+   0.3
+  ],
+  [
+   "steal-0.3",
+   "flaps",
+   0.3,
+   -0.1,
+   [
+    0.9
+   ]
+  ],
+  [
+   "steal-0.35",
+   "gull",
+   0.18,
+   0.1
+  ],
+  [
+   "steal",
+   "whoosh",
+   0.35,
+   0,
+   [
+    0.3
+   ]
+  ],
+  [
+   "steal+0.05",
+   "pop",
+   0.4
+  ],
+  [
+   "@brand",
+   "brand"
+  ]
+ ],
+ "caption": "Zagrepčanin dođe u Rijeku i čeka tramvaj. 🚋❓\n\nČekaj ti samo, sine. Tramvaja nema, ali ima Autotrolej: narančast, uživo na karti i s galebom koji je tvoj burek primijetio prije tebe. 🥟\n\nNovo na Transitlyju: uz Zagreb je sada tu i Rijeka! Autotrolejeve autobuse vidiš uživo na karti. Dodirneš bus i odmah piše koja je linija, kamo vozi, koje su iduće stanice i za koliko minuta otprilike stiže. Tu su i vozni red i polasci sa stanica, a kartu možeš prebaciti i u 3D.\n\nOtvori transitly.eu/rijeka ili u izborniku na vrhu odaberi Autotrolej. Bez registracije.\n\nJedino galeba još ne pratimo uživo. Zato čuvaj burek.\n\n👇 Riječani, kojom se linijom najčešće vozite?\n📲 Pošalji nekome tko bi u Rijeci stvarno čekao tramvaj.\n📌 Spremi za idući izlet na more.\n\nPoložaji autobusa su iz otvorenih podataka Autotroleja, a dolasci i kašnjenja su procjena. Podaci: Autotrolej, Transitous (CC BY 4.0). Karta: OpenFreeMap, OpenMapTiles, OpenStreetMap. Snimka karte je od 31. 12. Transitly je neovisan projekt i nije službena aplikacija Autotroleja. Glas je napravljen AI-jem (ElevenLabs).\n\n#rijeka #autotrolej #galeb #zagreb #transitly"
+}

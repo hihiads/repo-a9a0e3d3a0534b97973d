@@ -57,7 +57,7 @@ for i,l in enumerate(L):
         k=len(y)/SR/room
         if k>1.18: bad+=1; print(f'PREDUGO: red {i} „{l["say"]}” traje {len(y)/SR:.2f} s, mjesta ima {room:.2f} s'); k=1.18
         raw=y.astype(np.float32).tobytes(); y=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-f','f32le','-ar',str(SR),'-ac','1','-i','-','-af',f'atempo={k:.4f}','-f','f32le','-'],input=raw,capture_output=True,check=True).stdout,np.float32)
-    ws=[[w,round(t+a/k,3),round(t+b/k,3)] for w,a,b in words(cs)]
+    end=t+len(y)/SR; ws=[[w,round(min(max(t,t+a/k),end),3),round(min(t+b/k,end),3)] for w,a,b in words(cs)]   # the service counts the silence around a line into its first and last word
     if 'show' in l: w2=l['show'].split(); assert len(w2)==len(ws),('show mora imati isti broj riječi kao say',l); ws=[[a,b[1],b[2]] for a,b in zip(w2,ws)]
     # is every c a hiss and not a k: strongest 25 ms above 4 kHz in the letter against the rest of the line
     hs=np.sqrt(np.convolve(filt(y,4000,11000)**2,np.ones(1102)/1102,'same')); rm=np.sqrt(np.convolve(y**2,np.ones(1102)/1102,'same')).max()

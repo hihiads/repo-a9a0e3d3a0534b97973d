@@ -5,11 +5,11 @@
 const {app}=require('./lib.cjs');const fs=require('fs');const W=ms=>new Promise(r=>setTimeout(r,ms));
 const [,,slug,name,json]=process.argv,dir=`${__dirname}/work/${slug}/app/${name}`,STEPS=JSON.parse(json);
 (async()=>{fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});
-const pack=[],URL0='https://transitly.eu/api/vehicles/zagreb';let api=null;
+const HOME=STEPS[0][1].startsWith('/rijeka')?'/rijeka/':'/',pack=[],URL0='https://transitly.eu/api/vehicles/'+(HOME==='/'?'zagreb':'rijeka');let api=null;
 const {b,p}=await app();
 // record what the app itself receives
-await p.route(/\/api\/vehicles\/zagreb/,async r=>{if(api)return r.fulfill({json:api()});const a=await r.fetch();const j=await a.json();pack.push([Date.now(),j]);await r.fulfill({json:j})});
-await p.goto('https://transitly.eu/');for(let i=0;i<6;i++){await W(5000);await p.evaluate(u=>fetch(u).then(r=>r.text()).catch(()=>{}),URL0)}
+await p.route(/\/api\/vehicles\/(zagreb|rijeka)/,async r=>{if(api)return r.fulfill({json:api()});const a=await r.fetch();const j=await a.json();pack.push([Date.now(),j]);await r.fulfill({json:j})});
+await p.goto('https://transitly.eu'+HOME);for(let i=0;i<6;i++){await W(5000);await p.evaluate(u=>fetch(u).then(r=>r.text()).catch(()=>{}),URL0)}
 if(!pack.length)throw Error('nema podataka o vozilima');console.log('snimki položaja',pack.length);
 let v0=pack[0][0]+3000,steps=0;const now=()=>v0+steps;api=()=>(pack.filter(q=>q[0]<=now()-300).pop()||pack[0])[1];
 const cdp=await p.context().newCDPSession(p);await p.clock.install({time:new Date(v0)});
