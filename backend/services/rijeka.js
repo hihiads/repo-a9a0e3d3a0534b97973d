@@ -35,3 +35,8 @@ export function createProgressCheck() {
     return due > last.due - BACK_SECONDS && now - last.at < STUCK_MS;
   };
 }
+
+const NEAR_SECONDS = 90 * 60;
+/** Vozi li se vožnja otprilike sada; parkirani autobus zna satima nositi jutarnju vožnju. Vožnje iza ponoći imaju i vremena preko 24:00. */
+export const tripIsCurrent = ([start, end], seconds) => [seconds - 86_400, seconds, seconds + 86_400]
+  .some(time => time > start - NEAR_SECONDS && time < end + NEAR_SECONDS);

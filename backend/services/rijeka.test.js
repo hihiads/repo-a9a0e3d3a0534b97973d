@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createProgressCheck, fromRijeka, rijekaEntities } from './rijeka.js';
+import { createProgressCheck, fromRijeka, rijekaEntities, tripIsCurrent } from './rijeka.js';
 
 const bus = { gbr: 831, lon: 14.446193, lat: 45.325954, voznjaId: 1428824, voznjaBusId: 2210107 };
 
@@ -34,4 +34,13 @@ test('a bus that stands for long or drives back along its trip gets no estimate 
   const back = createProgressCheck();
   assert.deepEqual([0, 1, 2].map(i => back('1', 'a', 100 + i * 150, start + i * minute)), [true, false, false]);
   assert.equal(back('1', 'b', 0, start + 3 * minute), true);
+});
+
+test('a trip counts as current only around its own hours, also across midnight', () => {
+  const at = (hour, minute = 0) => hour * 3600 + minute * 60;
+  assert.equal(tripIsCurrent([at(6, 30), at(7, 15)], at(23, 24)), false);
+  assert.equal(tripIsCurrent([at(22, 30), at(23, 20)], at(23, 24)), true);
+  assert.equal(tripIsCurrent([at(23, 40), at(24, 20)], at(0, 10)), true);
+  assert.equal(tripIsCurrent([at(0, 20), at(0, 50)], at(23, 50)), true);
+  assert.equal(tripIsCurrent([at(4, 30), at(5, 0)], at(23, 50)), false);
 });

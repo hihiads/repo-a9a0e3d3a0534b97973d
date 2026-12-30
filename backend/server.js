@@ -39,7 +39,7 @@ import User from './models/User.js';
 import { auditDashboard, cleanText, dashboardCollection, feedbackCollection, listBulletins, listRareVehicles, markRareVehicles, readDashboardSettings, saveDashboardSettings } from './services/dashboard.js';
 import { createSiteClosedGate } from './middleware/siteClosed.js';
 import { cityHtml } from './services/cityPage.js';
-import { createProgressCheck, fromRijeka, rijekaEntities } from './services/rijeka.js';
+import { createProgressCheck, fromRijeka, rijekaEntities, tripIsCurrent } from './services/rijeka.js';
 import { createPlannedPositions } from './services/plannedPositions.js';
 import { createTravelTimes } from './services/travelTimes.js';
 import { drawShapes } from './services/routeShapes.js';
@@ -665,12 +665,15 @@ let rijekaLoaded = false;
 let rijekaLastUpdate = null;
 let rijekaLoadError = null;
 let rijekaTriedAt = 0;
+let rijekaTripHours = new Map();
 
 async function loadRijekaData() {
   rijekaTriedAt = Date.now();
   try {
     Object.assign(rijekaData, await oneFeedAtATime(async () => readStaticFeed(
       await fetchFeed(rijekaStaticUrl, { allowedOrigin: new URL(rijekaStaticUrl).origin, maxBytes: archiveLimit, timeout: 60_000 }))));
+    const { start, end } = tripBounds(rijekaData.trips.length, rijekaData.stopTimesByStop);
+    rijekaTripHours = new Map(rijekaData.trips.map((trip, index) => [String(trip.trip_id), [start[index], end[index]]]));
     rijekaLoaded = true;
     rijekaLastUpdate = new Date();
     rijekaLoadError = null;
@@ -800,6 +803,7 @@ const rijekaRealtime = createRealtimeCache('Autotrolej', 10_000, async () => {
   if (result.vehicles.length < entities.length / 2 && now - rijekaTriedAt > 60 * 60_000) void loadRijekaData();
   // Izvor šalje samo mjesto vozila: kašnjenje i dolasci računaju se iz mjesta na trasi i voznog reda
   const { compute } = planned.rijeka, clock = serviceClock(rijekaData, now);
+  result.vehicles = result.vehicles.filter(vehicle => tripIsCurrent(rijekaTripHours.get(vehicle.tripId), clock[1]));
   for (const vehicle of result.vehicles) {
     const delay = compute.delay(rijekaData, ...clock, vehicle, now);
     if (delay === null || !progresses(vehicle.id, vehicle.tripId, delay, now)) continue;
