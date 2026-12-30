@@ -8,8 +8,6 @@ import type { Vehicle } from '../types';
 
 const VehiclePhotoGallery = lazy(() => import('./VehiclePhotoGallery'));
 
-export const driveLabel = (drive: Vehicle['drive']) => drive && { diesel: t("Dizel"), CNG: t("Prirodni plin (CNG)"), electric: t("Električni") }[drive];
-
 export function VehiclePhotos({ model, zetId }: { model?: string; zetId?: string }) {
   const [open, setOpen] = useState(false);
   return (
@@ -44,7 +42,7 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
   const catalogModel = type === 'tram' && !isPrague ? vehicleTramModel(vehicle) : result?.model;
   const model = vehicle.model || catalogModel;
   // Učitane fotografije: ZET po ZET ID-u, Prag po "cz" + evidencijski broj
-  const drive = driveLabel(vehicle.drive);
+  const depot = vehicle.depot || result?.depot;
   const photoId = isRijeka ? undefined : isPrague ? (/^\d{1,8}$/.test(vehicle.garageNumber ?? '') ? `cz${vehicle.garageNumber}` : undefined)
     : vehicle.zetId && /^\d{1,8}$/.test(vehicle.zetId) ? vehicle.zetId : undefined;
   return (
@@ -60,10 +58,6 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
             {plate || (canLookUp && !result ? t("Tražim registraciju…") : t("Nije dostupna"))}
           </dd>
         </div>}
-        {drive && <div>
-          <dt className="text-xs text-slate-600">{t("Pogon")}</dt>
-          <dd className="font-semibold">{drive}</dd>
-        </div>}
         {result?.operator && <div>
           <dt className="text-xs text-slate-600">{t("Prijevoznik")}</dt>
           <dd className="font-semibold">{result.operator}</dd>
@@ -76,9 +70,9 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
           <dt className="text-xs text-slate-600">{t("USB punjači")}</dt>
           <dd className="font-semibold">{result.usbChargers ? t("Da") : t("Ne")}</dd>
         </div>}
-        {result?.depot && <div>
+        {depot && <div>
           <dt className="text-xs text-slate-600">{t("Garaža")}</dt>
-          <dd className="font-semibold">{result.depot}</dd>
+          <dd className="font-semibold">{depot}</dd>
         </div>}
         {model && <div className="min-w-0">
           <dt className={vehicle.rare ? "text-xs font-semibold text-amber-700" : "text-xs text-slate-600"}>{vehicle.rare ? t("Rijetko vozilo") : t("Model")}</dt>

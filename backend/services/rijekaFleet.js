@@ -7,8 +7,11 @@ import { readFileSync } from 'node:fs';
  */
 const fleet = JSON.parse(readFileSync(new URL('./rijekaFleet.json', import.meta.url), 'utf8'));
 
-/** Registracija, model i pogon (diesel, CNG, electric); prazno za nepoznat broj */
+/** Autotrolej ima jedno spremište (autotrolej.hr, Strategija društva) */
+const depot = 'Školjić';
+
+/** Registracija, model i spremište; za nepoznat broj samo spremište */
 export function rijekaBus(garageNumber) {
   const bus = Object.hasOwn(fleet, garageNumber) ? fleet[garageNumber] : null;
-  return bus ? { registrationNumber: bus.registrationNumber ?? null, model: bus.model, drive: bus.drive } : {};
+  return bus ? { registrationNumber: bus.registrationNumber ?? null, model: bus.model, depot } : { depot };
 }

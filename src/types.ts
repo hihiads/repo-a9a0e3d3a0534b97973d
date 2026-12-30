@@ -33,8 +33,8 @@ export interface Vehicle {
   /** GTFS shape_id trase kojom vozilo vozi; služi za određivanje smjera */
   shapeId?: string | null;
   modelSource?: string;
-  /** Pogon Autotrolejevog busa */
-  drive?: 'diesel' | 'CNG' | 'electric';
+  /** Spremište Autotrolejevog busa */
+  depot?: string;
   lowFloor?: boolean;
   currentStopSequence?: number | null;
   currentStatus?: number | null;

@@ -4,13 +4,11 @@ import { readFileSync } from 'node:fs';
 import { rijekaBus } from './rijekaFleet.js';
 import { busLook } from '../../src/services/autotrolejBuses.ts';
 
-test('garage number gives the plate, model and drive', () => {
-  assert.deepEqual(rijekaBus('789'), { registrationNumber: 'RI-1689-O', model: "MAN 12C Lion's City NL330", drive: 'diesel' });
-  assert.equal(rijekaBus('831').drive, 'CNG');
-  assert.equal(rijekaBus('305').drive, 'electric');
+test('garage number gives the plate, model and depot', () => {
+  assert.deepEqual(rijekaBus('789'), { registrationNumber: 'RI-1689-O', model: "MAN 12C Lion's City NL330", depot: 'Školjić' });
   assert.equal(rijekaBus('303').registrationNumber, null);
-  assert.deepEqual(rijekaBus('999'), {});
-  assert.deepEqual(rijekaBus('constructor'), {});
+  assert.deepEqual(rijekaBus('999'), { depot: 'Školjić' });
+  assert.deepEqual(rijekaBus('constructor'), { depot: 'Školjić' });
 });
 
 test('every model in the list has the right drawing', () => {

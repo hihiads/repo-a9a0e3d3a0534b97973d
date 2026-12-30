@@ -4,8 +4,8 @@ import { locale, t } from '../services/i18n';
 import { zetTramModel } from '../services/zetTramModel';
 import { isPrague, isRijeka, isZagreb, networkHome } from '../services/network';
 import { vehicleTypeLabel } from '../services/vehicleType';
-import type { Vehicle, VehicleHistoryDay } from '../types';
-import { driveLabel, VehiclePhotos } from './VehicleIdentifiers';
+import type { VehicleHistoryDay } from '../types';
+import { VehiclePhotos } from './VehicleIdentifiers';
 
 const time = new Intl.DateTimeFormat(locale, {
   timeZone: 'Europe/Zagreb', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
@@ -13,7 +13,7 @@ const time = new Intl.DateTimeFormat(locale, {
 const types = { all: 'Sve', bus: 'Autobusi', ...(!isRijeka && { tram: 'Tramvaji' }), ...(isPrague && { trolleybus: 'Trolejbusi' }) } as const;
 
 type HistoryVehicle = VehicleHistoryDay['vehicles'][number];
-type FleetEntry = { registrationNumber: string | null; depot: string | null; model: string | null; drive?: Vehicle['drive'] };
+type FleetEntry = { registrationNumber: string | null; depot: string | null; model: string | null };
 
 function VehicleDetails({ id, vehicle }: { id: string; vehicle: HistoryVehicle }) {
   // Registracije i modeli postoje za ZET (popis autobusa i rasponi brojeva tramvaja) i Autotrolej
@@ -39,10 +39,6 @@ function VehicleDetails({ id, vehicle }: { id: string; vehicle: HistoryVehicle }
         {bus && <div>
           <dt className="text-xs text-slate-600">{t("Registracija vozila")}</dt>
           <dd className="font-semibold" aria-live="polite">{fleet === undefined ? t("Tražim registraciju…") : fleet?.registrationNumber ?? t("Nije dostupna")}</dd>
-        </div>}
-        {fleet?.drive && <div>
-          <dt className="text-xs text-slate-600">{t("Pogon")}</dt>
-          <dd className="font-semibold">{driveLabel(fleet.drive)}</dd>
         </div>}
         {fleet?.depot && <div>
           <dt className="text-xs text-slate-600">{t("Garaža")}</dt>
