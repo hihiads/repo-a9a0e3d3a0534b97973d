@@ -107,6 +107,12 @@ test('bounds and verifies photo uploads, publishes sanitized images and prevents
   assert.equal((await send(`/uploads/${pragueToken}/finish`, 'POST', 'admin')).status, 201);
   assert.equal((await (await fetch(`${origin}/photos/cz554`)).json()).model, 'Škoda 15T');
   assert.equal(records.get('554').model, 'Full', 'the ZET vehicle 554 is untouched');
+  // Rijeka buses use "ri" + garage number
+  const { token: rijekaToken } = await (await send('/uploads', 'POST', 'admin', { id: 'ri554', model: 'Conecto', bytes: original.length })).json();
+  await send(`/uploads/${rijekaToken}/0`, 'PUT', 'admin', original);
+  assert.equal((await send(`/uploads/${rijekaToken}/finish`, 'POST', 'admin')).status, 201);
+  assert.equal((await (await fetch(`${origin}/photos/ri554`)).json()).model, 'Conecto');
+  assert.equal(records.get('cz554').model, 'Škoda 15T');
   assert.equal((await send('/uploads', 'POST', 'admin', { id: 'xx554', model: 'x', bytes: 10 })).status, 400);
 
   // A record saved before several photos per vehicle is still served and extended

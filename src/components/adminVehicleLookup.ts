@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { zetTramModel, zetTramNumber } from '../services/zetTramModel';
+import { API_ROOT } from '../services/platform';
 import type { AdminRequest } from './AdminDashboard';
 
 export interface VehicleLookup {
@@ -20,6 +21,12 @@ export async function lookupVehicle(request: AdminRequest, id: string, signal?: 
   const { bus } = await request<{ bus: Fields | null }>(`/vehicle-lookup/${id}`, { signal }).catch(() => ({ bus: null }));
   if (bus) found.push({ type: 'bus', garageNumber: bus.garageNumber, model: bus.model ?? '', source: bus.source });
   return found;
+}
+
+/** An Autotrolej bus by its garage number, from the public fleet list. */
+export async function lookupRijekaBus(_request: AdminRequest, id: string, signal?: AbortSignal): Promise<VehicleLookup[]> {
+  const bus: { model: string | null } = await fetch(`${API_ROOT}/vehicle-history/fleet/${id}?city=rijeka`, { signal }).then(response => response.json()).catch(() => ({ model: null }));
+  return bus.model ? [{ type: 'bus', garageNumber: id, model: bus.model, source: '' }] : [];
 }
 
 /** One match is used as is; when several match, only the preferred type is used. */
@@ -56,7 +63,7 @@ export function useVehicleAutofill(request: AdminRequest, pick: (found: VehicleL
 
   useEffect(() => () => { window.clearTimeout(timer.current); active.current?.abort(); }, []);
 
-  const autofill = (id: string) => {
+  const autofill = (id: string, lookup = lookupVehicle) => {
     window.clearTimeout(timer.current);
     active.current?.abort();
     setNotFound(false);
@@ -64,7 +71,7 @@ export function useVehicleAutofill(request: AdminRequest, pick: (found: VehicleL
     timer.current = window.setTimeout(async () => {
       const controller = new AbortController();
       active.current = controller;
-      const all = await lookupVehicle(request, id, controller.signal);
+      const all = await lookup(request, id, controller.signal);
       if (controller.signal.aborted) return;
       setNotFound(!all.length);
       const found = latest.current.pick(all);

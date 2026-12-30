@@ -37,7 +37,7 @@ export default function VehiclePhotoGallery({ model, zetId }: { model?: string; 
             className="aspect-[4/3] w-full rounded-lg bg-slate-100 object-contain" />
         </a>)}
       </div>
-      <figcaption className="px-1 pt-1.5 text-xs text-slate-600">{name && `${name} · `}{zetId?.startsWith('cz') ? `PID ${zetId.slice(2)}` : `ZET ${zetId}`}</figcaption>
+      <figcaption className="px-1 pt-1.5 text-xs text-slate-600">{name && `${name} · `}{zetId?.startsWith('cz') ? `PID ${zetId.slice(2)}` : zetId?.startsWith('ri') ? `Autotrolej ${zetId.slice(2)}` : `ZET ${zetId}`}</figcaption>
     </figure>;
   }
 

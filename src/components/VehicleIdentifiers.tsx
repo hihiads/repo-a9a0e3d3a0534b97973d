@@ -41,9 +41,9 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
   const id = vehicle.zetId || vehicle.garageNumber;
   const catalogModel = type === 'tram' && !isPrague ? vehicleTramModel(vehicle) : result?.model;
   const model = vehicle.model || catalogModel;
-  // Učitane fotografije: ZET po ZET ID-u, Prag po "cz" + evidencijski broj
+  // Učitane fotografije: ZET po ZET ID-u, Prag po "cz" + evidencijski broj, Rijeka po "ri" + garažni broj
   const depot = vehicle.depot || result?.depot;
-  const photoId = isRijeka ? undefined : isPrague ? (/^\d{1,8}$/.test(vehicle.garageNumber ?? '') ? `cz${vehicle.garageNumber}` : undefined)
+  const photoId = !isZagreb ? (/^\d{1,8}$/.test(vehicle.garageNumber ?? '') ? `${isPrague ? 'cz' : 'ri'}${vehicle.garageNumber}` : undefined)
     : vehicle.zetId && /^\d{1,8}$/.test(vehicle.zetId) ? vehicle.zetId : undefined;
   return (
     <>
@@ -79,7 +79,8 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
           <dd className="break-words">{safeHttpUrl(vehicle.modelSource) ? <a href={safeHttpUrl(vehicle.modelSource)} target="_blank" rel="noopener noreferrer" className="underline">{model}</a> : model}</dd>
         </div>}
       </dl>
-      {showPhotos && !isRijeka && (model || photoId) && <VehiclePhotos key={`${photoId ?? ''}:${model ?? ''}`} model={model ?? undefined} zetId={photoId} />}
+      {/* Fotografije modela prikazuju ZET-ove buseve, pa ih za Rijeku ne nudimo */}
+      {showPhotos && (model || photoId) && <VehiclePhotos key={`${photoId ?? ''}:${model ?? ''}`} model={isRijeka ? undefined : model ?? undefined} zetId={photoId} />}
     </>
   );
 }
