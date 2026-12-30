@@ -5,7 +5,7 @@ import { CityLayer } from '../../src/components/city3d/cityLayer';
 import type { Fleet } from '../../src/components/city3d/fleet';
 import { runCity } from '../../src/components/city3d/runCity';
 import { toTile } from '../../src/components/city3d/tile';
-import { TrainPainter, type Train } from '../../src/components/city3d/trainModels';
+import { trainPainter, type Train } from '../../src/components/city3d/trainModels';
 import { LEAN_MAP } from '../../src/components/glSetup';
 import { API_ROOT } from '../../src/services/platform';
 import { lightDevice } from '../../src/services/mapPower';
@@ -74,7 +74,7 @@ export default function TrainScene(props: TrainSceneProps) {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches, light = lightDevice();
     const layer = new CityLayer({
       tileUrl: tile => `${API_ROOT}/city3d/${tile}.bin`, light, animate: !reduced, onLost: () => latest.current.onFail(),
-      trains: { fleet, painter: new TrainPainter(), badge: vehicle => latest.current.badge(vehicle as Train) }
+      trains: { fleet, painter: trainPainter(), badge: vehicle => latest.current.badge(vehicle as Train) }
     });
     layer.setTime(new Date(), night);
     const { center, zoom } = view.current;

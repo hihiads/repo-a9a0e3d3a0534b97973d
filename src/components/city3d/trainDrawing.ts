@@ -1,4 +1,5 @@
-import { Builder, Piece, SHAPES, partOf, trainSpec, type Paint, type Part } from './trainModels.ts';
+import { Builder, Piece, type Paint } from './modelPainter.ts';
+import { SHAPES, partOf, trainSpec, type Part } from './trainModels.ts';
 
 // Bočni crtež vlaka iz istih vlastitih modela kao na 3D karti, pa ne trebamo tuđe slike vozila.
 

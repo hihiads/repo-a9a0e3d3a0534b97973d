@@ -1,14 +1,12 @@
 import type { FleetOptions } from './fleet';
 import type { Vehicle } from '../../types';
-import { TRAIN_FRAGMENT, TRAIN_VERTEX } from './trainShaders.ts';
+import { ModelPainter, Piece, type Builder, type Part as ModelPart, type Side } from './modelPainter.ts';
 
 // Vlastiti modeli HŽPP vlakova: geometrija i oplata crtaju se u kodu, bez preuzetih modela i slika.
 // Serije i sastav javlja HŽPP Live; mjere u metrima, x od čela prema kraju, z od tračnice.
 
-export type Paint = (from: number, to: number, low: number, high: number, color: string) => void;
-type Side = { paint: Paint; glass: Paint; shape: (points: [number, number][], color: string, glass?: boolean) => void; length: number };
 type Shape = 'nose' | 'middle' | 'power' | 'cab' | 'cabs' | 'coach' | 'electric' | 'hood' | 'shunter' | 'motor';
-export interface Part { shape: Shape; length: number; draw: (side: Side) => void }
+export interface Part extends ModelPart { shape: Shape }
 /** `flip`: upravljačnica mu je na stražnjem kraju */
 interface Model { parts: Part[]; gap: number; flip?: boolean; trainset?: boolean }
 
@@ -194,9 +192,6 @@ const modelOf = (car: string) => { const [series, look, kind] = car.split('/'); 
 const PARTS: Part[] = [...new Set([...Object.values(LOOKS), ...Object.values(UNKNOWN)].flatMap(model => model.parts))];
 export const partOf = (kind: number) => PARTS[Math.abs(kind) - 1];
 
-/** Svaka oplata ima svoj red u teksturi, pa ih uvijek stane točno koliko ih ima */
-const SKINS = [...new Set(PARTS.map(part => part.draw))];
-
 export type Train = Vehicle & { ahead: number; cars: string[]; category: string };
 
 /** Vlak -> dijelovi od čela prema kraju. Kind je redni broj dijela + 1, negativan kad je okrenut unatrag */
@@ -211,56 +206,6 @@ export function trainSpec(vehicle: Pick<Train, 'cars'> | Vehicle): ReturnType<No
 }
 
 // --- Geometrija ---------------------------------------------------------------------------------------------------
-
-/** Dio modela koji vrh nosi: 0 oplata, 1 podvozje, 2 oprema na krovu, 3 pantograf, 4 svjetlo na čelu, 5 na stražnjem kraju */
-export const Piece = { Skin: 0, Under: 1, Roof: 2, Pantograph: 3, FrontLamp: 4, RearLamp: 5 };
-const FLOATS = 4;
-
-export class Builder {
-  readonly out: number[] = [];
-  length: number;
-  constructor(length: number) { this.length = length; }
-  /** x od čela -> model gledan iz sredine, čelo naprijed */
-  private put(piece: number, ...points: number[][]) { for (const [x, y, z] of points) this.out.push(this.length / 2 - x, y, z, piece); }
-  quad(piece: number, a: number[], b: number[], c: number[], d: number[]) { this.put(piece, a, b, c, a, c, d); }
-  box(piece: number, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) {
-    const p = (x: number, y: number, z: number) => [x ? x1 : x0, y ? y1 : y0, z ? z1 : z0];
-    this.quad(piece, p(0, 0, 1), p(1, 0, 1), p(1, 1, 1), p(0, 1, 1));
-    this.quad(piece, p(0, 0, 0), p(1, 0, 0), p(1, 0, 1), p(0, 0, 1)); this.quad(piece, p(0, 1, 0), p(1, 1, 0), p(1, 1, 1), p(0, 1, 1));
-    this.quad(piece, p(0, 0, 0), p(0, 1, 0), p(0, 1, 1), p(0, 0, 1)); this.quad(piece, p(1, 0, 0), p(1, 1, 0), p(1, 1, 1), p(1, 0, 1));
-  }
-  /** Sanduk provučen kroz presjeke [x, pola širine, visina]; `round` zaobljuje krov */
-  loft(stations: [number, number, number][], bottom: number, round = 1) {
-    const profile = [[0.96, 0], [1, 0.16], [1, 0.66], [1 - 0.05 * round, 1 - 0.16 * round], [1 - 0.24 * round, 1 - 0.05 * round], [1 - 0.6 * round, 1]];
-    const outline = [...profile.map(([y, z]) => [-y, z]), ...[...profile].reverse()];
-    const ring = ([x, half, top]: [number, number, number]) => outline.map(([y, z]) => [x, y * half, bottom + z * (top - bottom)]);
-    const rings = stations.map(ring), last = outline.length - 1;
-    for (let r = 1; r < rings.length; r++) for (let i = 1; i <= last; i++) this.quad(Piece.Skin, rings[r - 1][i - 1], rings[r][i - 1], rings[r][i], rings[r - 1][i]);
-    for (const end of [rings[0], rings[rings.length - 1]]) for (let i = 1; i <= last / 2; i++) this.quad(Piece.Skin, end[i - 1], end[i], end[last - i], end[last - i + 1]);
-  }
-  bogie(at: number, axles = 2) {
-    const span = axles === 3 ? 1.85 : 2.5, first = at - span * (axles - 1) / 2;
-    for (const side of [-1, 1]) this.box(Piece.Under, first - 0.7, at + span * (axles - 1) / 2 + 0.7, side * 1.02 - 0.09, side * 1.02 + 0.09, 0.42, 0.86);
-    for (let i = 0; i < axles; i++) for (const side of [-1, 1]) this.wheel(first + i * span, side * 0.8);
-  }
-  private wheel(x: number, y: number) {
-    const at = (i: number) => [x + Math.cos(i * Math.PI / 4) * 0.46, y, 0.46 + Math.sin(i * Math.PI / 4) * 0.46];
-    for (let i = 0; i < 8; i++) this.put(Piece.Under, [x, y, 0.46], at(i), at(i + 1));
-  }
-  private beam([x0, z0]: number[], [x1, z1]: number[], wide: number) {
-    const t = 0.05;
-    this.quad(Piece.Pantograph, [x0, -wide, z0], [x1, -wide, z1], [x1, wide, z1], [x0, wide, z0]);
-    for (const y of [-wide, wide]) this.quad(Piece.Pantograph, [x0, y, z0 - t], [x1, y, z1 - t], [x1, y, z1 + t], [x0, y, z0 + t]);
-  }
-  pantograph(at: number, roof: number) {
-    this.box(Piece.Roof, at - 0.8, at + 0.8, -0.6, 0.6, roof, roof + 0.16);
-    this.beam([at + 0.6, roof + 0.18], [at - 0.75, roof + 0.85], 0.07); this.beam([at - 0.75, roof + 0.85], [at + 0.35, roof + 1.6], 0.05);
-    this.box(Piece.Pantograph, at + 0.2, at + 0.5, -0.8, 0.8, roof + 1.58, roof + 1.66);
-  }
-  lamps(piece: number, x: number, half: number, z: number, out = 0.06) {
-    for (const side of [-1, 1]) this.box(piece, x - out, x + out, side * half - 0.13, side * half + 0.13, z - 0.09, z + 0.09);
-  }
-}
 
 const flat = (length: number, half: number, top: number): [number, number, number][] => [[0, half, top], [length, half, top]];
 /** Čelo upravljačnice: ravno dolje, gore vjetrobran blago nagnut */
@@ -302,123 +247,5 @@ export const SHAPES: Record<Shape, (b: Builder, length: number) => void> = {
   }
 };
 
-// --- Crtanje ------------------------------------------------------------------------------------------------------
-
-const WIDTH = 640, ROW = 64, ROWS = SKINS.length, INSTANCE = 8;
-type Program = { program: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
-interface Mesh { vao: WebGLVertexArrayObject; buffer: WebGLBuffer; vertices: number; first: number; count: number }
-
-/** Crta vlakove umjesto tramvaja i buseva u CityLayeru; prima iste zapise koje piše Fleet */
-export class TrainPainter {
-  private gl!: WebGL2RenderingContext;
-  private shader!: Program;
-  private meshes = new Map<string, Mesh>();
-  private instances!: WebGLBuffer;
-  private skins!: WebGLTexture;
-  private painted = new Set<number>();
-  private canvas!: CanvasRenderingContext2D;
-  private data = new Float32Array(0);
-
-  attach(gl: WebGL2RenderingContext, link: (vertex: string, fragment: string) => Program) {
-    this.gl = gl;
-    this.shader = link(TRAIN_VERTEX, TRAIN_FRAGMENT.replace('SKIN_ROWS', `${ROWS}.0`));
-    this.instances = gl.createBuffer()!;
-    this.meshes.clear(); this.painted.clear();
-    const canvas = document.createElement('canvas');
-    canvas.width = WIDTH; canvas.height = ROW;
-    this.canvas = canvas.getContext('2d', { willReadFrequently: true })!;
-    this.skins = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, this.skins);
-    gl.texStorage2D(gl.TEXTURE_2D, 4, gl.RGBA8, WIDTH, ROW * ROWS);
-    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
-    const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4);
-  }
-
-  detach() {
-    const { gl } = this;
-    for (const { vao, buffer } of this.meshes.values()) { gl.deleteVertexArray(vao); gl.deleteBuffer(buffer); }
-    gl.deleteBuffer(this.instances); gl.deleteTexture(this.skins); gl.deleteProgram(this.shader.program);
-  }
-
-  private mesh(part: Part) {
-    // Dijelovi istog oblika i duljine dijele geometriju
-    const key = `${part.shape}${part.length}`;
-    let mesh = this.meshes.get(key);
-    if (!mesh) {
-      const { gl } = this, builder = new Builder(part.length);
-      SHAPES[part.shape](builder, part.length);
-      mesh = { vao: gl.createVertexArray()!, buffer: gl.createBuffer()!, vertices: builder.out.length / FLOATS, first: 0, count: 0 };
-      gl.bindVertexArray(mesh.vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(builder.out), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, FLOATS, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
-      for (const location of [1, 2]) { gl.enableVertexAttribArray(location); gl.vertexAttribDivisor(location, 1); }
-      gl.bindVertexArray(null);
-      this.meshes.set(key, mesh);
-    }
-    return mesh;
-  }
-
-  /** Oplata u svoj red teksture; staklo se prepoznaje po polovičnoj prozirnosti */
-  private skin(part: Part) {
-    const row = SKINS.indexOf(part.draw);
-    if (this.painted.has(row)) return row;
-    this.painted.add(row);
-    const { gl, canvas: g } = this, x = WIDTH / part.length, z = ROW / HEIGHT;
-    const fill = (color: string, clear: boolean) => { g.globalAlpha = 1; g.globalCompositeOperation = clear ? 'destination-out' : 'source-over'; g.fillStyle = clear ? '#000' : color; };
-    const area = (glass: boolean): Paint => (from, to, low, high, color) => {
-      const box = [from * x, ROW - high * z, (to - from) * x, (high - low) * z] as const;
-      if (glass) { fill(color, true); g.fillRect(...box); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.5; g.fillStyle = color; } else fill(color, false);
-      g.fillRect(...box);
-    };
-    g.clearRect(0, 0, WIDTH, ROW);
-    part.draw({
-      length: part.length, paint: area(false), glass: area(true),
-      shape: (points, color, glass = false) => {
-        const trace = () => { g.beginPath(); points.forEach(([px, pz], i) => i ? g.lineTo(px * x, ROW - pz * z) : g.moveTo(px * x, ROW - pz * z)); g.closePath(); g.fill(); };
-        if (glass) { fill(color, true); trace(); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.5; g.fillStyle = color; } else fill(color, false);
-        trace();
-      }
-    });
-    g.globalAlpha = 1;
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.skins);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row * ROW, WIDTH, ROW, gl.RGBA, gl.UNSIGNED_BYTE, g.getImageData(0, 0, WIDTH, ROW).data);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    return row;
-  }
-
-  /** Zapise iz Fleeta razvrsta po obliku, da se svaki oblik nacrta jednim pozivom */
-  prepare(sections: Float32Array, used: number) {
-    const { gl } = this, groups = new Map<Mesh, number[]>();
-    for (const mesh of this.meshes.values()) mesh.count = 0;
-    for (let i = 0; i < used; i += INSTANCE) {
-      const kind = sections[i + 6], part = PARTS[Math.abs(kind) - 1], turned = kind < 0, ends = sections[i + 7];
-      const mesh = this.mesh(part), list = groups.get(mesh) ?? [], way = turned ? -1 : 1;
-      // Svjetla: 1 bijelo na prednjem kraju vlaka, 2 crveno na stražnjem
-      const lead = ends & 1 ? 1 : 0, tail = ends & 2 ? 2 : 0;
-      list.push(sections[i], sections[i + 1], sections[i + 2] * way, sections[i + 3] * way, sections[i + 5], this.skin(part), part.length, turned ? tail + lead * 4 : lead + tail * 4);
-      groups.set(mesh, list);
-    }
-    if (this.data.length < used) this.data = new Float32Array(used * 2);
-    let first = 0;
-    for (const [mesh, list] of groups) { mesh.first = first; mesh.count = list.length / INSTANCE; this.data.set(list, first); first += list.length; }
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.instances); gl.bufferData(gl.ARRAY_BUFFER, this.data.subarray(0, first), gl.DYNAMIC_DRAW);
-  }
-
-  draw(matrix: Float32Array, scene: (at: Program['at']) => void) {
-    const { gl, shader } = this;
-    gl.useProgram(shader.program);
-    scene(shader.at);
-    gl.uniformMatrix4fv(shader.at.u_matrix, false, matrix);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.skins); gl.uniform1i(shader.at.u_skins, 0);
-    for (const mesh of this.meshes.values()) {
-      if (!mesh.count) continue;
-      gl.bindVertexArray(mesh.vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
-      gl.vertexAttribPointer(1, 4, gl.FLOAT, false, INSTANCE * 4, mesh.first * 4); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, INSTANCE * 4, mesh.first * 4 + 16);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.vertices, mesh.count);
-    }
-  }
-}
+/** Crta vlakove umjesto tramvaja i buseva u CityLayeru */
+export const trainPainter = () => new ModelPainter(PARTS, SHAPES, { row: 64, height: HEIGHT });

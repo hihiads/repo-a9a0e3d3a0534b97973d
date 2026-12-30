@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { buildMesh } from './tile.ts';
 import { Fleet, sectionsOf, toPlane } from './fleet.ts';
 import { sunPosition } from './sun.ts';
+import { Builder } from './modelPainter.ts';
+import { tramPainter, tramSpec } from './tramModels.ts';
 
 function pack(buildings, trees = []) {
   const delta = values => values.map((value, i) => (i ? value - values[i - 1] : value) & 0xffff);
@@ -79,4 +81,30 @@ test('the sun over Zagreb: high in the south at a June noon, below the horizon o
   assert.ok(Math.abs((noon.azimuth * 180) / Math.PI - 180) < 4);
   assert.ok(evening.altitude < -0.5);
   assert.ok(sunPosition(new Date('2026-06-21T05:00:00Z'), 45.81, 15.98).azimuth < Math.PI / 2 + 0.1);
+});
+
+test('every tram model has its own drawing, with doors only on the right-hand side of the whole tram', () => {
+  const ids = { 2200: '102234', 2300: '102301', 2400: '102405', 2100: '102110', GT6M: '101004', KT4: '10320', T4: '10482' }, seen = new Set();
+  const { parts, shapes } = tramPainter();
+  for (const [name, zetId] of Object.entries(ids)) {
+    const spec = tramSpec({ type: 'tram', zetId });
+    assert.equal(spec.kinds.length, spec.sections.length, name);
+    let doors = 0;
+    spec.kinds.forEach((kind, i) => {
+      const part = parts[Math.abs(kind) - 1];
+      assert.equal(part.length, spec.sections[i], name);
+      const builder = new Builder(part.length);
+      shapes[part.shape](builder, part.length);
+      assert.ok(builder.out.length && builder.out.every(Number.isFinite), name);
+      const count = left => { let marks = 0; const mark = () => { marks++; }; part.draw({ length: part.length, left, paint: mark, glass: mark, shape: mark }); return marks; };
+      const right = kind < 0, more = count(right) - count(!right);
+      assert.ok(more >= 0, `${name}: no doors on the left`);
+      doors += more;
+    });
+    assert.ok(doors > 0, `${name}: doors on the right`);
+    seen.add(spec.kinds.join());
+  }
+  assert.equal(seen.size, 7);
+  assert.deepEqual(tramSpec({ type: 'tram', zetId: null }).kinds, tramSpec({ type: 'tram', zetId: ids[2200] }).kinds, 'unknown tram');
+  assert.equal(tramSpec({ type: 'bus', zetId: '482' }).kinds, undefined);
 });

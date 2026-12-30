@@ -5,7 +5,8 @@ import { crowd, PERSON_FLOATS, personMesh } from './people';
 import { BADGE_FRAGMENT, BADGE_VERTEX, BUILDING_FRAGMENT, BUILDING_VERTEX, PERSON_FRAGMENT, PERSON_VERTEX, TREE_FRAGMENT, TREE_VERTEX, VEHICLE_FRAGMENT, VEHICLE_VERTEX } from './shaders';
 import { sunPosition } from './sun';
 import { CITY, TILE_METERS, TILE_ZOOM, toTile, type Mesh } from './tile';
-import type { TrainPainter } from './trainModels';
+import type { ModelPainter } from './modelPainter';
+import { tramPainter, tramSpec } from './tramModels';
 import { isPrague } from '../../services/network';
 
 const COLUMNS = 10, ROWS = 20, CELL_WIDTH = 96, CELL_HEIGHT = 48;
@@ -26,7 +27,7 @@ export interface CityOptions {
   animate: boolean;
   onLost: () => void;
   /** Karta vlakova: vlastito gibanje, modeli i oznake umjesto tramvaja i buseva */
-  trains?: { fleet: Fleet; painter: TrainPainter; badge: (vehicle: Vehicle) => { text: string; color: string } };
+  trains?: { fleet: Fleet; painter: ModelPainter; badge: (vehicle: Vehicle) => { text: string; color: string } };
 }
 
 /** a * b, stupčasto kao u WebGL-u; u dvostrukoj preciznosti jer su koordinate karte mnogo sitnije od metra */
@@ -122,13 +123,19 @@ export class CityLayer implements CustomLayerInterface {
   private atlasDirty = false;
   private vehicleVertices = 0;
   private sections = new Float32Array(MAX_SECTIONS * SECTION_FLOATS);
+  private trams: ModelPainter | null;
+  private tramSections = new Float32Array(MAX_SECTIONS * SECTION_FLOATS);
   private badges = new Float32Array(1000 * 6);
   private matrix = new Float64Array(16);
   private scratch = new Float32Array(16);
   private ride = [0, 0, 0, 0];
   private sun = { x: 0, y: 0.6, z: 0.8 };
 
-  constructor(private options: CityOptions) { this.fleet = options.trains?.fleet ?? new Fleet(); }
+  constructor(private options: CityOptions) {
+    // Praški tramvaji nemaju vlastite modele, pa ostaju na zajedničkoj karoseriji
+    this.trams = options.trains || isPrague ? null : tramPainter();
+    this.fleet = options.trains?.fleet ?? new Fleet(this.trams ? { spec: tramSpec } : {});
+  }
 
   onAdd(map: GlMap, context: WebGL2RenderingContext | WebGLRenderingContext) {
     this.map = map;
@@ -173,7 +180,7 @@ export class CityLayer implements CustomLayerInterface {
     this.badgeBuffer = buffer(this.badges.byteLength); attribute(1, 4, 6, 0, true); attribute(2, 2, 6, 4, true);
     gl.bindVertexArray(null);
 
-    this.options.trains?.painter.attach(gl, (vertex, fragment) => this.link(vertex, fragment));
+    (this.options.trains?.painter ?? this.trams)?.attach(gl, (vertex, fragment) => this.link(vertex, fragment));
 
     const canvas = document.createElement('canvas');
     canvas.width = COLUMNS * CELL_WIDTH; canvas.height = ROWS * CELL_HEIGHT;
@@ -190,7 +197,7 @@ export class CityLayer implements CustomLayerInterface {
     this.stopWorker();
     this.map.getCanvas().removeEventListener('webglcontextlost', this.options.onLost);
     this.release();
-    this.options.trains?.painter.detach();
+    (this.options.trains?.painter ?? this.trams)?.detach();
     for (const buffer of this.buffers) gl.deleteBuffer(buffer);
     this.buffers = [];
     gl.deleteVertexArray(this.vehicleVao); gl.deleteVertexArray(this.badgeVao); gl.deleteVertexArray(this.personVao); gl.deleteTexture(this.atlas);
@@ -385,17 +392,19 @@ export class CityLayer implements CustomLayerInterface {
     const fog = this.night ? [0.114, 0.153, 0.251] : [0.89, 0.93, 0.96];
 
     const { trains } = this.options, roof = trains ? 5.4 : 3.7;
-    let used = 0;
+    let used = 0, tramsUsed = 0;
     let badges = 0;
     for (const id of this.fleet.ids()) {
       const place = this.fleet.place(id, now, scale);
       if (!place || badges >= 1000) continue;
       const spot = this.project(place.x, place.y, 0);
       if (!spot || spot.x < -200 || spot.y < -200 || spot.x > canvas.clientWidth + 200 || spot.y > canvas.clientHeight + 200) continue;
-      used = this.fleet.write(id, now, scale, this.sections, used);
+      if (this.trams && place.vehicle.type === 'tram') tramsUsed = this.fleet.write(id, now, scale, this.tramSections, tramsUsed);
+      else used = this.fleet.write(id, now, scale, this.sections, used);
       const cell = this.cell(place.vehicle), size = (id === this.selectedId ? 1.3 : 1) * Math.min(1, Math.max(0.62, (map.getZoom() - 8) / 6));
       this.badges.set([place.x, place.y, roof * scale, size, cell % COLUMNS, Math.floor(cell / COLUMNS)], badges++ * 6);
     }
+    this.trams?.prepare(this.tramSections, tramsUsed);
     if (trains) trains.painter.prepare(this.sections, used);
     else { gl.bindBuffer(gl.ARRAY_BUFFER, this.sectionBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.sections, 0, used); }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.badgeBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.badges, 0, badges * 6);
@@ -453,6 +462,7 @@ export class CityLayer implements CustomLayerInterface {
       }
     };
     const drawVehicles = (shadow: boolean) => {
+      if (tramsUsed) this.trams?.draw(this.flatMatrix(), at => this.scene(at, shadow, cast, fog, reach));
       if (!used) return;
       if (trains) return trains.painter.draw(this.flatMatrix(), at => this.scene(at, shadow, cast, fog, reach));
       const { program, at } = this.vehicle;
