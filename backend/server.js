@@ -626,8 +626,8 @@ async function loadBeogradData() {
 }
 
 // Prag (PID): gradski tramvaji, autobusi i trolejbusi; vlakovi, metro i regionalne linije se ne učitavaju
-// Prag je uključen samo s PRAHA_ENABLED=true: na besplatnom Renderu (512 MB, 0,1 CPU) učitavanje traje ~8 min
-const prahaEnabled = process.env.PRAHA_ENABLED === 'true';
+// Prag je ugašen jer nije prioritet; za ponovno paljenje vrati process.env.PRAHA_ENABLED === 'true'
+const prahaEnabled = false;
 const prahaStaticUrl = process.env.PID_GTFS_URL || 'https://data.pid.cz/PID_GTFS.zip';
 const golemioOrigin = new URL(process.env.GOLEMIO_API_URL || 'https://api.golemio.cz').origin;
 const prahaRouteTypes = new Map([[0, 'tram'], [3, 'bus'], [11, 'trolleybus']]);
