@@ -41,6 +41,7 @@ import { createSiteClosedGate } from './middleware/siteClosed.js';
 import { cityHtml } from './services/cityPage.js';
 import { createProgressCheck, fromRijeka, rijekaEntities, tripIsCurrent } from './services/rijeka.js';
 import { rijekaBus } from './services/rijekaFleet.js';
+import { createTimetables, TIMETABLE_CITIES } from './services/timetableCities.js';
 import { createPlannedPositions } from './services/plannedPositions.js';
 import { createTravelTimes } from './services/travelTimes.js';
 import { drawShapes } from './services/routeShapes.js';
@@ -686,10 +687,15 @@ async function loadRijekaData() {
   }
 }
 
+const timetables = createTimetables(({ feed, line }) => oneFeedAtATime(async () => readStaticFeed(
+  await fetchFeed(feed, { allowedOrigin: new URL(feed).origin, maxBytes: archiveLimit, timeout: 60_000 }), undefined, false, line ? route => line(route) !== null : null, null, null, 8)));
+setInterval(() => timetables.release(), 5 * 60_000).unref();
+const noTimetable = { routes: [], stops: [], trips: [], stopTimesByStop: new Map(), stopTimeCount: 0, calendar: [], calendarDates: [] };
+
 // Vozni red i stanje učitavanja po mreži (gtfsData se pri osvježavanju zamjenjuje, pa se čita pri pozivu)
-const knownCity = cityId => ['zagreb', 'hzpp', 'beograd', 'rijeka', ...(prahaEnabled ? ['praha'] : [])].includes(cityId);
-const cityData = cityId => ({ hzpp: hzppData, beograd: beogradData, praha: prahaData, rijeka: rijekaData })[cityId] ?? gtfsData;
-const cityLoaded = cityId => ({ hzpp: hzppLoaded, beograd: beogradLoaded, praha: prahaLoaded, rijeka: rijekaLoaded })[cityId] ?? gtfsLoaded;
+const knownCity = cityId => timetables.has(cityId) || ['zagreb', 'hzpp', 'beograd', 'rijeka', ...(prahaEnabled ? ['praha'] : [])].includes(cityId);
+const cityData = cityId => timetables.has(cityId) ? timetables.get(cityId).data ?? noTimetable : ({ hzpp: hzppData, beograd: beogradData, praha: prahaData, rijeka: rijekaData })[cityId] ?? gtfsData;
+const cityLoaded = cityId => timetables.has(cityId) ? Boolean(timetables.get(cityId).data) : ({ hzpp: hzppLoaded, beograd: beogradLoaded, praha: prahaLoaded, rijeka: rijekaLoaded })[cityId] ?? gtfsLoaded;
 /** Vozila uživo za mrežu: ZET, Prag i Rijeka; ostale mreže nemaju podatke uživo. */
 // Prag i Rijeka dok im se vozni red još učitava nemaju vozila uživo, bez greške u logu za svaki zahtjev
 const cityRealtime = cityId => cityId === 'zagreb' ? fetchRealtimeVehicles() : cityId === 'praha' && prahaEnabled && prahaLoaded ? prahaRealtime.get()
@@ -925,12 +931,16 @@ async function fetchRealtimeVehicles() {
 
 // Položaji po voznom redu dok nema podataka uživo; računaju se najviše svakih 5 s za sve korisnike
 const travelTimes = createTravelTimes(process.env.MONGODB_URI ? () => dashboardCollection('zet_travel_times') : undefined);
-const planned = { zagreb: { compute: createPlannedPositions(travelTimes) }, praha: { compute: createPlannedPositions() }, rijeka: { compute: createPlannedPositions() } };
+const planned = { zagreb: { compute: createPlannedPositions(travelTimes) }, praha: { compute: createPlannedPositions() }, rijeka: { compute: createPlannedPositions() },
+  ...Object.fromEntries(TIMETABLE_CITIES.map(({ id }) => [id, { compute: createPlannedPositions() }])) };
 function plannedVehicles(cityId) {
   const data = cityData(cityId), state = planned[cityId], now = Date.now();
   if (!cityLoaded(cityId) || !(data.stopTimesByStop instanceof Map)) return [];
   if (state.trips !== data.trips || now - state.at >= 5000) {
-    Object.assign(state, { trips: data.trips, at: now, vehicles: state.compute(data, ...serviceClock(data, now), now) });
+    let vehicles = state.compute(data, ...serviceClock(data, now), now);
+    // Oznake vožnji različitih gradova mogu biti iste
+    if (timetables.has(cityId)) vehicles = vehicles.map(vehicle => ({ ...vehicle, id: `${cityId}-${vehicle.id}` }));
+    Object.assign(state, { trips: data.trips, at: now, vehicles });
   }
   return state.vehicles;
 }
@@ -1194,6 +1204,13 @@ app.get('/api/vehicle-history/fleet/:zetId', slowLimiter, asyncRoute(async (req,
   res.json(entry ? { registrationNumber: entry.registrationNumber ?? null, depot: entry.depot ?? null, model: entry.model ?? null } : empty);
 }));
 
+// Gradovi po voznom redu učitavaju se na prvi zahtjev; grad je dio adrese ili početak oznake vozila
+app.use('/api', (req, res, next) => {
+  const cityId = req.path.split('/').map(part => part.replace(/-plan-.*$/, '')).find(timetables.has);
+  if (!cityId) return next();
+  timetables.ready(cityId).then(() => next(), next);
+});
+
 app.get('/api/vehicles/:cityId', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
@@ -1202,7 +1219,7 @@ app.get('/api/vehicles/:cityId', (req, res, next) => {
 
   if (cityId === 'hzpp') return res.json({ status: 'unavailable', message: 'HŽPP objavljuje statički vozni red; live lokacije nisu dostupne.', vehicles: [], lastUpdate: Date.now(), source: 'HŽPP GTFS' });
   if (cityId === 'beograd') return res.json({ status: 'unavailable', message: 'Dostupan je službeni statički GTFS vozni red Beograda. Javni GTFS-Realtime feed vozila nije pronađen.', vehicles: [], lastUpdate: beogradLastUpdate?.getTime() ?? Date.now(), source: 'Beograd GTFS Static' });
-  if (!['zagreb', 'rijeka'].includes(cityId) && !(cityId === 'praha' && prahaEnabled)) {
+  if (!['zagreb', 'rijeka'].includes(cityId) && !timetables.has(cityId) && !(cityId === 'praha' && prahaEnabled)) {
     return res.json({
       status: 'unavailable',
       message: 'Podaci za ovaj grad nisu dostupni',
@@ -1221,7 +1238,7 @@ app.get('/api/vehicles/:cityId', (req, res, next) => {
   if (realtime === null) {
     return res.json({
       status: 'unavailable',
-      message: 'GTFS-Realtime feed nije dostupan',
+      message: timetables.has(cityId) ? 'Položaji su po voznom redu.' : 'GTFS-Realtime feed nije dostupan',
       vehicles: [],
       // Odvojeno od `vehicles`: starije aplikacije ne smiju ih prikazati kao vozila uživo
       predicted: plannedVehicles(cityId),
@@ -1357,7 +1374,7 @@ rateLimit({ ...reportLimit, limit: 6, keyGenerator: req => req.session.userId })
     return res.status(403).json({ error: 'Slanje dojava privremeno je ograničeno za ovaj račun.' });
   }
   // Dojave se prikazuju po broju linije korisnicima ZET-a, pa se vozila drugih gradova ne mogu prijaviti
-  if (/^(praha|rijeka)-/.test(report.vehicleId)) return res.status(404).json({ error: 'Prijava za ovo vozilo nije moguća.' });
+  if (/^(praha|rijeka)-|-plan-/.test(report.vehicleId)) return res.status(404).json({ error: 'Prijava za ovo vozilo nije moguća.' });
   const { realtime, vehicle: found } = await findLiveVehicle(report.vehicleId);
   if (!realtime) return res.status(503).json({ error: 'Podaci uživo trenutačno nisu dostupni.' });
   const vehicle = found?.tripId === report.tripId ? found : null;
@@ -1479,7 +1496,7 @@ app.get('/api/zagreb/news', (req, res) => {
 });
 
 app.get('/api/announcement', asyncRoute(async (req, res) => {
-  const audience = ['hzpp', 'praha', 'rijeka'].includes(req.query.audience) ? req.query.audience : 'zet';
+  const audience = ['hzpp', 'praha', 'rijeka', ...TIMETABLE_CITIES.map(({ id }) => id)].includes(req.query.audience) ? req.query.audience : 'zet';
   const options = await readDashboardSettings();
   const [announcement, vehicleNotices, bulletins] = await Promise.all([
     audience === 'zet' ? readAnnouncement() : null,
@@ -1572,7 +1589,9 @@ app.get('/api/cities', (req, res) => {
     status: 'active',
     hasRealtime: true,
     supportedTypes: ['bus']
-  }, ...(!prahaEnabled ? [] : [{
+  }, ...TIMETABLE_CITIES.map(({ id, name, operator, center, trams }) => ({
+    id, name, operator, center, zoom: 13, status: 'active', hasRealtime: false, supportedTypes: trams ? ['bus', 'tram'] : ['bus']
+  })), ...(!prahaEnabled ? [] : [{
     id: 'praha',
     name: 'Praha',
     operator: 'PID',
@@ -1792,6 +1811,10 @@ async function findLiveVehicle(vehicleId) {
       if (vehicle) return { realtime: { tripUpdatesByStop: new Map(), delayByTrip: new Map() }, data: cityData(cityId), vehicle };
     }
     return { realtime: {} };
+  }
+  const [, timetableCity] = /^([a-z]+)-plan-/.exec(vehicleId) ?? [];
+  if (timetables.has(timetableCity)) {
+    return { realtime: { tripUpdatesByStop: new Map(), delayByTrip: new Map() }, data: cityData(timetableCity), vehicle: plannedVehicles(timetableCity).find(item => item.id === vehicleId) };
   }
   const cityId = /^(praha|rijeka)-/.exec(vehicleId)?.[1] ?? 'zagreb';
   const realtime = await cityRealtime(cityId);
@@ -2081,7 +2104,7 @@ async function computeStopDepartures(cityId, stopId) {
       ? 'Polasci s oznakom Uživo koriste ZET-ove GTFS-Realtime podatke; Procjena uživo koristi lokaciju vozila.'
       : realtime
         ? 'ZET ne šalje predviđanje za svako stajalište; Procjena uživo koristi lokaciju vozila, ostalo je po rasporedu.'
-        : 'Prikazan je službeni vozni red.'
+        : timetables.has(cityId) ? 'Polasci su po voznom redu, bez podataka uživo.' : 'Prikazan je službeni vozni red.'
   } };
 }
 
@@ -2458,8 +2481,8 @@ app.get('/', (req, res) => {
   res.sendFile(indexPath);
 });
 // Dok Prag nije uključen, njegove stranice vode na Zagreb
-app.get(['/praha', '/praha/', '/praha/vehicle-history', '/rijeka', '/rijeka/', '/rijeka/vehicle-history'], (req, res) => {
-  const city = req.path.toLowerCase().startsWith('/rijeka') ? 'rijeka' : 'praha';
+app.get(['/praha', '/praha/', '/praha/vehicle-history', '/rijeka', '/rijeka/', '/rijeka/vehicle-history', ...TIMETABLE_CITIES.flatMap(({ id }) => [`/${id}`, `/${id}/`])], (req, res) => {
+  const city = req.path.toLowerCase().split('/')[1];
   if (city === 'praha' && !prahaEnabled) return res.redirect(302, '/');
   const indexPath = join(frontendDist, 'index.html');
   if (!existsSync(indexPath)) return res.status(503).send('Frontend nije izgrađen. Pokrenite npm run build.');

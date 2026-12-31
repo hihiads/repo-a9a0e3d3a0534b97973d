@@ -1,4 +1,4 @@
-import { isPrague, isZagreb } from '../../services/network.ts';
+import { isPrague, isZagreb, timetableCity } from '../../services/network.ts';
 import { toPlane } from './fleet.ts';
 import { CITY, type Place, type Town } from './tile.ts';
 
@@ -24,4 +24,4 @@ const LOOKS: Town['looks'] = !isZagreb ? [] : [
 ];
 
 /** Karta ga šalje radniku uz svaku pločicu, jer radnik po svojoj adresi ne zna koji je grad otvoren */
-export const TOWN: Town = { old: { ...toPlane(...CITY.center), radius: isPrague ? 2600 : isZagreb ? 1500 : 1100 }, hidden: HIDDEN, looks: LOOKS };
+export const TOWN: Town = { old: { ...toPlane(...CITY.center), radius: isPrague ? 2600 : isZagreb ? 1500 : timetableCity ? 700 : 1100 }, hidden: HIDDEN, looks: LOOKS };

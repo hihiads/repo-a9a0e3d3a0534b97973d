@@ -16,3 +16,11 @@ iz voznog reda, vrijednost zapis "encoded polyline" na 6 decimala. Kad ZET objav
 stanica i u log upiše da treba pokrenuti skriptu; skripta doda samo nove.
 
 Izvor ulica i tračnica: OpenFreeMap / © OpenStreetMap contributors, ODbL 1.0. Datoteka je dostupna pod istom licencom.
+
+# shapes/<grad>.json
+
+Trase gradova po voznom redu (`backend/services/timetableCities.js`), isti zapis uz slovo ispred: `T` je tramvaj po tračnicama, `B` autobus po ulicama.
+Osijek i Šibenik u voznom redu nemaju trasa, pa ih od stanice do stanice slaže `scripts/routes/buildStops.mjs`; ostale slaže
+`scripts/routes/build.mjs` s trećim argumentom (npr. `split`). Kad prijevoznik objavi nove trase ili redoslijed stanica, skriptu treba ponoviti.
+
+Izvor ulica i tračnica: OpenFreeMap / © OpenStreetMap contributors, ODbL 1.0. Datoteke su dostupne pod istom licencom.

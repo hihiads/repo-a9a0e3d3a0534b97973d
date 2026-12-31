@@ -1,5 +1,5 @@
 import './TransitLoadingAnimation.css';
-import { isPrague, isRijeka } from '../services/network';
+import { isPrague, isRijeka, network, timetableCity } from '../services/network';
 
 type TransitMode = 'train' | 'bus' | 'tram';
 
@@ -11,9 +11,9 @@ interface TransitLoadingAnimationProps {
 
 const STOPS = 5;
 const VEHICLE_IMAGE: Record<TransitMode, string> = {
-  // Rijeka nema tramvaja
-  tram: isRijeka ? '/vehicle-icons/autotrolej/man12.webp' : isPrague ? '/vehicle-icons/pid-tram.webp' : '/vehicle-icons/zet-tram.webp',
-  bus: isRijeka ? '/vehicle-icons/autotrolej/man12.webp' : isPrague ? '/vehicle-icons/pid-bus.webp' : '/vehicle-icons/zet-bus.webp',
+  // Rijeka i većina gradova nemaju tramvaja
+  tram: timetableCity ? `/vehicle-icons/city/${network}${timetableCity.trams ? '-tram' : ''}.webp` : isRijeka ? '/vehicle-icons/autotrolej/man12.webp' : isPrague ? '/vehicle-icons/pid-tram.webp' : '/vehicle-icons/zet-tram.webp',
+  bus: timetableCity ? `/vehicle-icons/city/${network}.webp` : isRijeka ? '/vehicle-icons/autotrolej/man12.webp' : isPrague ? '/vehicle-icons/pid-bus.webp' : '/vehicle-icons/zet-bus.webp',
   train: '/vehicle-icons/hzpp-train.webp',
 };
 

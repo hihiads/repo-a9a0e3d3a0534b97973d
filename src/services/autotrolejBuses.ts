@@ -1,4 +1,5 @@
 import type { Vehicle } from '../types';
+import { timetableCity } from './network.ts';
 
 /** Izgledi Autotrolejevih buseva: duljine dijelova u metrima od čela; ime je i ime sličice u /vehicle-icons/autotrolej/ */
 export const BUS_LOOKS = {
@@ -17,12 +18,16 @@ export const BUS_LOOKS = {
   urbanway12: { match: /Urbanway 12|Citelis/, sections: [12], gap: 0 },
   urbanway18: { match: /Urbanway 18/, sections: [10.6, 6.5], gap: 0.9 },
   mini: { match: /Navigo|Feniksbus/, sections: [8.3], gap: 0 },
-  karsan: { match: /Karsan/, sections: [10.75], gap: 0 }
+  karsan: { match: /Karsan/, sections: [10.75], gap: 0 },
+  // Gradovi po voznom redu: model vozila nije poznat, pa bus i tramvaj imaju neutralan izgled
+  cityBus: { match: /(?!)/, sections: [12], gap: 0 },
+  cityTram: { match: /(?!)/, sections: [14], gap: 0 }
 } satisfies Record<string, { match: RegExp; sections: number[]; gap: number }>;
 export type BusLook = keyof typeof BUS_LOOKS;
 
 /** Bus bez poznatog modela dobiva boju po seriji: 3xx je električna, 8xx plinska, ostalo dizel */
-export function busLook({ model, garageNumber }: Pick<Vehicle, 'model' | 'garageNumber'>): BusLook {
+export function busLook({ type, model, garageNumber }: Pick<Vehicle, 'model' | 'garageNumber'> & { type?: Vehicle['type'] }): BusLook {
+  if (timetableCity) return type === 'tram' ? 'cityTram' : 'cityBus';
   const known = (Object.keys(BUS_LOOKS) as BusLook[]).find(look => BUS_LOOKS[look].match.test(model ?? ''));
   const series = garageNumber?.length === 3 ? garageNumber[0] : '';
   return known ?? (series === '3' ? 'karsan' : series === '8' ? 'urbanway12' : series === '1' ? 'mini' : 'man12');

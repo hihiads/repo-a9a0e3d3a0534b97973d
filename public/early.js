@@ -7,9 +7,9 @@
   } catch (error) { /* tema se svejedno postavlja iz aplikacije */ }
 
   document.addEventListener('DOMContentLoaded', function () {
-    if (document.cookie.indexOf('transitly-language=en') === -1 || /^\/(praha|rijeka)(\/|$)/.test(location.pathname)) return;
+    if (document.cookie.indexOf('transitly-language=en') === -1) return;
     var label = document.querySelector('.transit-loader__label');
-    if (label) label.textContent = 'Loading ZET and Transitly data…';
+    if (label && label.textContent.indexOf('ZET') !== -1) label.textContent = 'Loading ZET and Transitly data…';
   });
 
   var meta = document.querySelector('meta[name="transitly-api"]');

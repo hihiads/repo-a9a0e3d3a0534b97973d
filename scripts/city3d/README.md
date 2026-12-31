@@ -9,8 +9,8 @@ python download.py && python roofs.py && python trees.py && python pack.py
 cp tiles/*.bin <repo>/backend/city3d/
 ```
 
-For Prague run `python download_praha.py` instead of `download.py`, and all other steps with `LAT=50.08`. For Rijeka run `python roofs_rijeka.py` (also needs `pyarrow`) instead of `download.py` and `roofs.py`,
-then `trees.py` and `pack.py`, all with `LAT=45.33`. Tile names of the cities
+For Prague run `python download_praha.py` instead of `download.py`, and all other steps with `LAT=50.08`. For every other city run `CITY=split python roofs_overture.py` (also needs `pyarrow`; names and latitudes are in its `CITIES`) instead of `download.py` and `roofs.py`,
+then `trees.py` and `pack.py`, all with that city's `LAT` (Rijeka 45.33). Tile names of the cities
 do not overlap, so all live in the same folder.
 
 Sources, all named on the map:

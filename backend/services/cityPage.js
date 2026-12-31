@@ -1,3 +1,5 @@
+import { TIMETABLE_CITIES } from './timetableCities.js';
+
 // index.html je napisan za Zagreb; /praha/ i /rijeka/ dobivaju isti dokument sa svojim naslovom, opisom i početnim zaslonom.
 const PRAGUE = {
   cs: {
@@ -31,7 +33,19 @@ const RIJEKA = {
 };
 const CITIES = {
   praha: { texts: PRAGUE, language: 'cs', icon: 'pid-tram' },
-  rijeka: { texts: RIJEKA, language: 'hr', icon: 'autotrolej/man12' }
+  rijeka: { texts: RIJEKA, language: 'hr', icon: 'autotrolej/man12' },
+  ...Object.fromEntries(TIMETABLE_CITIES.map(({ id, operator, trams, in: [where, name] }) => [id, { language: 'hr', icon: `city/${id}`, texts: {
+    hr: {
+      title: `Transitly – ${operator}: karta i vozni red u ${where}`,
+      description: `Transitly je besplatna karta javnog prijevoza u ${where} (${operator}): ${trams ? 'tramvaji i autobusi' : 'autobusi'} po voznom redu, linije, stanice i polasci.`,
+      loading: `Učitavam ${operator} i Transitly podatke…`, locale: 'hr_HR'
+    },
+    en: {
+      title: `Transitly – ${operator}: map and timetable for ${name}`,
+      description: `Transitly is a free public transport map of ${name} (${operator}): ${trams ? 'trams and buses' : 'buses'} by timetable, lines, stops and departures.`,
+      loading: `Loading ${operator} and Transitly data…`, locale: 'en_GB'
+    }
+  } }]))
 };
 
 export function cityHtml(html, city, cookie = '') {

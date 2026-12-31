@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react';
-import { network, openNetwork } from '../services/network';
+import { network, networkOptions, openNetwork } from '../services/network';
 import { t } from '../services/i18n';
 import { useAuth } from '../contexts/AuthContext';
 import DeleteAccountDialog from './DeleteAccountDialog';
@@ -10,7 +10,7 @@ import Presence from './Presence';
 export interface HeaderProps {
   vehicleCount: number;
   totalVehicles: number;
-  dataStatus: 'demo' | 'live' | 'unavailable' | 'offline';
+  dataStatus: 'demo' | 'live' | 'unavailable' | 'offline' | 'timetable';
   onAuthClick: () => void;
   loginEnabled: boolean;
   registrationEnabled: boolean;
@@ -52,6 +52,7 @@ export default function Header({
     ? { label: t("Uživo"), style: 'bg-emerald-400/15 text-emerald-200', dot: 'bg-emerald-400' }
     : dataStatus === 'demo'
       ? { label: t("Demo podaci"), style: 'bg-amber-300/15 text-amber-100', dot: 'bg-amber-300' }
+      : dataStatus === 'timetable' ? { label: t("Po voznom redu"), style: 'bg-sky-300/15 text-sky-100', dot: 'bg-sky-300' }
       : { label: dataStatus === 'offline' ? t("Nema veze") : t("Feed nedostupan"), style: 'bg-rose-300/15 text-rose-100', dot: 'bg-rose-300' };
 
   return (
@@ -69,9 +70,7 @@ export default function Header({
             <div className="flex items-center gap-2">
               <label className="sr-only" htmlFor="transit-provider">{t("Odaberi prijevoznika")}</label>
               <select id="transit-provider" aria-label={t("Odaberi prijevoznika")} defaultValue={network} onChange={event => openNetwork(event.target.value)} className="min-h-8 max-w-[6.75rem] rounded-lg border border-white/20 bg-[#19364a] px-2 text-xs font-bold text-white outline-none hover:bg-[#25475d] focus-visible:ring-2 focus-visible:ring-[#a9f0d1]">
-                <option className="text-slate-900" value="zet">ZET</option>
-                <option className="text-slate-900" value="rijeka">Autotrolej</option>
-                <option className="text-slate-900" value="hzpp">HŽPP</option>
+                {networkOptions.map(([value, label]) => <option key={value} className="text-slate-900" value={value}>{label}</option>)}
                 {pragueAvailable && <option className="text-slate-900" value="praha">PID</option>}
               </select>
               <span className={`hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex ${status.style}`}>

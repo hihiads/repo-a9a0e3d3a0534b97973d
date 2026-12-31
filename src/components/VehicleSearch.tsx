@@ -12,7 +12,7 @@ const SpeechRecognition = typeof window !== 'undefined'
   : undefined;
 import RareVehicleFollows from './RareVehicleFollows';
 import { t } from '../services/i18n';
-import { isZagreb } from '../services/network';
+import { isZagreb, timetableCity } from '../services/network';
 import { nearestStop, searchStops } from '../services/stopSearch';
 import type { Stop, Vehicle } from '../types';
 
@@ -76,7 +76,7 @@ export default function VehicleSearch({ vehicles, stops = [], origin, onSelect, 
     </ul>
   </>;
 
-  const label = !isZagreb ? (onStopSelect ? t("Linija, garažni broj ili stajalište") : t("Broj linije ili garažni broj"))
+  const label = timetableCity ? (onStopSelect ? t("Linija ili stajalište") : t("Broj linije")) : !isZagreb ? (onStopSelect ? t("Linija, garažni broj ili stajalište") : t("Broj linije ili garažni broj"))
     : onStopSelect ? t("Linija, ZET ID ili stajalište") : t("Broj linije ili ZET ID");
   return (
     <section id="vehicle-search" aria-label={t("Pretraži vozila i stajališta")} onKeyDown={event => {

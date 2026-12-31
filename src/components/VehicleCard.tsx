@@ -137,7 +137,7 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
     api.getVehicleRegistration(vehicle.id, controller.signal).then(result => setBusModel(result.model), () => {});
     return () => controller.abort();
   }, [vehicle.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const model = vehicle.model || (vehicle.type === 'tram' && !isPrague ? vehicleTramModel(vehicle) : busModel);
+  const model = vehicle.model || (vehicle.type === 'tram' && !isPrague && vehicle.source === 'realtime' ? vehicleTramModel(vehicle) : busModel);
 
   async function submitReport(event: FormEvent) {
     event.preventDefault();

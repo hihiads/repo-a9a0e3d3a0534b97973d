@@ -1,5 +1,5 @@
 import { t } from './services/i18n';
-import { isPrague, isRijeka, isZagreb, followLocation, networkCityId, networkHome } from './services/network';
+import { isPrague, isRijeka, isZagreb, followLocation, networkCityId, networkHome, timetableCity } from './services/network';
 import { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import MapView, { type MapPosition, type MapViewProps } from './components/MapView';
 import { loadBaseTiles } from './services/baseTiles';
@@ -583,7 +583,7 @@ function App() {
 
   if (loading || transitDataLoading) {
     return (
-      <div className="transit-loader-page"><TransitLoadingAnimation mode="tram" label={isPrague ? t("Učitavam PID i Transitly podatke…") : isRijeka ? t("Učitavam Autotrolej i Transitly podatke…") : t("Učitavam ZET i Transitly podatke…")} /></div>
+      <div className="transit-loader-page"><TransitLoadingAnimation mode="tram" label={isPrague ? t("Učitavam PID i Transitly podatke…") : isRijeka ? t("Učitavam Autotrolej i Transitly podatke…") : timetableCity ? t("Učitavam vozni red…") : t("Učitavam ZET i Transitly podatke…")} /></div>
     );
   }
 
@@ -715,7 +715,7 @@ function App() {
       {planning && <button type="button" className="transit-menu-row" onClick={() => { setShowMapMenu(false); setShowSchedule('menu'); }}>
         <CalendarDays size={19} aria-hidden="true" /><span>{t("Vozni red")}</span><ChevronRight size={17} aria-hidden="true" />
       </button>}
-      <a href={`${networkHome}vehicle-history`} className="transit-menu-row"><History size={19} aria-hidden="true" /><span>{t("Povijest vozila")}</span><ChevronRight size={17} aria-hidden="true" /></a>
+      {!timetableCity && <a href={`${networkHome}vehicle-history`} className="transit-menu-row"><History size={19} aria-hidden="true" /><span>{t("Povijest vozila")}</span><ChevronRight size={17} aria-hidden="true" /></a>}
       {user ? appearance.design === 'classic' && <button type="button" className="transit-menu-row" onClick={() => { setShowMapMenu(false); void logout(); }}>
         <LogOut size={19} aria-hidden="true" /><span>{t("Odjava")}</span>
       </button> : authReady && (authStatus.loginEnabled || authStatus.registrationEnabled) && <button type="button" className="transit-menu-row" onClick={() => { setShowMapMenu(false); setShowAuthModal(true); }}>
@@ -730,7 +730,7 @@ function App() {
     setPickingPlace(null);
     setShowPlanner(true);
   };
-  const historyAction = (
+  const historyAction = !timetableCity && (
     <a href={`${networkHome}vehicle-history`}><History size={18} aria-hidden="true" />{t("Povijest vozila")}</a>
   );
   const can3d = selectedCity.id === networkCityId;
@@ -882,7 +882,7 @@ function App() {
   </>;
 
   if (native) {
-    const statusDot = offline ? 'bg-rose-500' : dataStatus === 'live' ? 'bg-emerald-500' : dataStatus === 'demo' ? 'bg-amber-400' : 'bg-rose-500';
+    const statusDot = offline ? 'bg-rose-500' : dataStatus === 'live' ? 'bg-emerald-500' : dataStatus === 'demo' ? 'bg-amber-400' : timetableCity ? 'bg-sky-500' : 'bg-rose-500';
     return (
       <div className="native-app relative h-full w-full overflow-hidden bg-[#f3f7f6]">
         <SiteAnnouncement line={selectedVehicle?.line || selectedLine} />
@@ -896,7 +896,7 @@ function App() {
             <div className="pointer-events-auto flex items-center gap-2">
               <button type="button" onClick={() => setShowVehicleSearch(true)}
                 className="flex min-h-12 flex-1 items-center gap-3 rounded-2xl bg-white px-4 text-left text-sm text-slate-500 shadow-[0_8px_30px_rgba(22,45,58,0.18)]">
-                <SearchIcon size={18} aria-hidden="true" />{!isZagreb ? t("Linija, garažni broj ili stajalište") : t("Linija, ZET ID ili stajalište")}
+                <SearchIcon size={18} aria-hidden="true" />{timetableCity ? t("Linija ili stajalište") : !isZagreb ? t("Linija, garažni broj ili stajalište") : t("Linija, ZET ID ili stajalište")}
               </button>
               {planning && <button type="button" onClick={() => setShowPlanner(true)} aria-label={t("Kamo ideš?")} title={t("Kamo ideš?")}
                 className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary text-white shadow-[0_8px_30px_rgba(22,45,58,0.18)]"><Navigation size={20} aria-hidden="true" /></button>}
@@ -957,7 +957,7 @@ function App() {
       <SiteHeader
         vehicleCount={filteredVehicles.length}
         totalVehicles={vehicles.length}
-        dataStatus={offline ? 'offline' : dataStatus}
+        dataStatus={offline ? 'offline' : timetableCity && dataStatus === 'unavailable' && !maintenance ? 'timetable' : dataStatus}
         onAuthClick={() => setShowAuthModal(true)}
         loginEnabled={authStatus.loginEnabled}
         registrationEnabled={authStatus.registrationEnabled}

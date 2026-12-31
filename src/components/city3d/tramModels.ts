@@ -131,21 +131,21 @@ const gt6mFace: Part['face'] = front => {
   rows(front, 0.4, 0.46, '#155fae'); rows(front, 0.68, 0.72, '#155fae'); paint(1.12, 1.48, 0.94, 1.04, WHITE);
 };
 
-const TATRA = '#2389cd';
+const TATRA = { body: '#2389cd', roof: '#3a93cc', line: '#1a6aa3', door: '#2f95d8' };
 /** Tatre imaju visoki pod: prozori su manji i viši, a postolja se vide */
-const tatra = (doors: number[], windows: [number, number, number], bogies: number[], ends: [boolean, boolean], mirrored = false): Part['draw'] => side => {
+const tatra = (doors: number[], windows: [number, number, number], bogies: number[], ends: [boolean, boolean], mirrored = false, colors = TATRA): Part['draw'] => side => {
   const { paint, glass, length } = side, [from, to, count] = windows, pitch = (to - from) / count;
-  paint(0, length, 0, HEIGHT, TATRA); paint(0, length, 2.86, HEIGHT, '#3a93cc'); paint(0, length, 2.8, 2.85, '#1a6aa3'); paint(0, length, 1.38, 1.42, '#1a6aa3');
+  paint(0, length, 0, HEIGHT, colors.body); paint(0, length, 2.86, HEIGHT, colors.roof); paint(0, length, 2.8, 2.85, colors.line); paint(0, length, 1.38, 1.42, colors.line);
   for (let i = 0; i < count; i++) { const x = from + i * pitch; paint(x + 0.05, x + pitch - 0.05, 1.5, 2.66, BAND); glass(x + 0.1, x + pitch - 0.1, 1.55, 2.28, GLASS); glass(x + 0.1, x + pitch - 0.1, 2.34, 2.61, GLASS); }
   if (ends[0]) glass(0.4, 1.05, 1.52, 2.6, GLASS); if (ends[1]) glass(length - 1.05, length - 0.4, 1.52, 2.6, GLASS);
-  if (!!side.left === mirrored) for (const at of doors) door(side, at, '#2f95d8', 0.55, 2.68, 1.3);
+  if (!!side.left === mirrored) for (const at of doors) door(side, at, colors.door, 0.55, 2.68, 1.3);
   for (const at of bogies) paint(at - 1.45, at + 1.45, 0, 0.7, DARK);
 };
-const tatraFace = (lamp: number, sign: boolean): Part['face'] => front => {
+const tatraFace = (lamp: number, sign: boolean, colors = TATRA): Part['face'] => front => {
   const { paint, glass } = front;
-  rows(front, 0, HEIGHT, TATRA); paint(0.36, 2.24, 1.42, 2.86, BAND); glass(0.44, 2.16, 1.5, 2.8, GLASS);
+  rows(front, 0, HEIGHT, colors.body); paint(0.36, 2.24, 1.42, 2.86, BAND); glass(0.44, 2.16, 1.5, 2.8, GLASS);
   if (sign) { paint(0.5, 2.1, 2.46, 2.76, '#28331a'); paint(0.7, 1.9, 2.53, 2.7, '#9fd02c'); }
-  lights(front, 1.0, lamp, lamp + 0.2, 0.2); rows(front, 0.5, 0.58, '#1a6aa3'); paint(0.7, 1.9, 0.36, 0.5, BAND); paint(1.12, 1.48, 0.98, 1.08, WHITE);
+  lights(front, 1.0, lamp, lamp + 0.2, 0.2); rows(front, 0.5, 0.58, colors.line); paint(0.7, 1.9, 0.36, 0.5, BAND); paint(1.12, 1.48, 0.98, 1.08, WHITE);
 };
 
 // --- Oblici ------------------------------------------------------------------------------------------------------
@@ -236,3 +236,9 @@ export const tramSpec: NonNullable<FleetOptions['spec']> = vehicle => {
   return { ...spec, kinds: model.map(({ part, turned }) => (PARTS.indexOf(part) + 1) * (turned ? -1 : 1)) };
 };
 export const tramPainter = () => new ModelPainter(PARTS, SHAPES, { row: 96, height: HEIGHT, sides: true });
+
+/** Tramvaj grada bez podataka o modelima (Osijek): jednodijelna Tatra bijele oplate s trakom u boji grada */
+export const cityTram = (accent: string) => {
+  const colors = { body: WHITE, roof: '#d5dade', line: accent, door: accent };
+  return { shape: SHAPES.t4Power, part: part('cityTram-0', 14, tatra([1.95, 7, 12.1], [1.3, 12.7, 8], [3.4, 10.6], [true, true], false, colors), tatraFace(0.6, true, colors)) };
+};

@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import { Vehicle } from '../types';
 import { vehicleImagePose } from '../services/vehicleHeading';
-import { isPrague, isRijeka } from '../services/network';
+import { isPrague, isRijeka, network, timetableCity } from '../services/network';
 import { BUS_DRAWING, busLook, busMeters, type BusLook } from '../services/autotrolejBuses';
 
 // Ikone vozila: slika tramvaja/autobusa/trolejbusa mreže (ZET, PID ili Autotrolej) s brojem linije ispod.
@@ -11,14 +11,17 @@ type ImageType = 'tram' | 'bus' | 'trolleybus';
 type VehicleImage = { src: string; width: number; height: number };
 /** Piksela po metru: solo bus je na karti velik kao ZET-ov */
 const BUS_SCALE = 5;
-const autotrolejImage = (look: BusLook): VehicleImage => ({ src: `/vehicle-icons/autotrolej/${look}.webp`, width: busMeters(look) * BUS_SCALE, height: BUS_DRAWING.height * BUS_SCALE });
+const drawnImage = (look: BusLook, file = `autotrolej/${look}`): VehicleImage => ({ src: `/vehicle-icons/${file}.webp`, width: busMeters(look) * BUS_SCALE, height: BUS_DRAWING.height * BUS_SCALE });
 export const VEHICLE_IMAGES: Partial<Record<ImageType, VehicleImage>> = isPrague ? {
   tram: { src: '/vehicle-icons/pid-tram.webp', width: 82, height: 21 },
   bus: { src: '/vehicle-icons/pid-bus.webp', width: 60, height: 17 },
   // Visina uključuje oduzimače struje iznad krova
   trolleybus: { src: '/vehicle-icons/pid-trolleybus.webp', width: 60, height: 22 },
 } : isRijeka ? {
-  bus: autotrolejImage('man12'),
+  bus: drawnImage('man12'),
+} : timetableCity ? {
+  bus: drawnImage('cityBus', `city/${network}`),
+  ...(timetableCity.trams && { tram: drawnImage('cityTram', `city/${network}-tram`) }),
 } : {
   tram: { src: '/vehicle-icons/zet-tram.webp', width: 78, height: 24 },
   bus: { src: '/vehicle-icons/zet-bus.webp', width: 62, height: 16 },
@@ -60,7 +63,7 @@ export function vehicleIcon({ type, line, rare, model, garageNumber }: Pick<Vehi
   const cached = iconCache.get(key);
   if (cached) return cached;
 
-  const image = look ? autotrolejImage(look) : imageFor(type);
+  const image = look ? drawnImage(look) : imageFor(type);
   const { width, height } = image ?? { width: UNKNOWN_SIZE, height: UNKNOWN_SIZE };
   const body = image
     ? `<img class="vehicle-marker-img" src="${image.src}" alt="" draggable="false" />`

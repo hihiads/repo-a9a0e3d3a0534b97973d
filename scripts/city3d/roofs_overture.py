@@ -1,9 +1,16 @@
-"""Rijeka has no open 3D city model: Overture Maps footprints (OpenStreetMap and Microsoft, ODbL) -> the same roofs.pkl as roofs.py.
-Heights come from the number of floors where OpenStreetMap has it, otherwise from neighbours of a similar size. Run with LAT=45.33"""
-import re,io,sys,math,pickle,collections,concurrent.futures as cf,numpy as np,requests,shapely,mapbox_earcut as ec,pyarrow as pa,pyarrow.compute as pc,pyarrow.parquet as pq
+"""Croatian cities without an open 3D city model: Overture Maps footprints (OpenStreetMap and Microsoft, ODbL) -> the same roofs.pkl as roofs.py.
+Heights come from the number of floors where OpenStreetMap has it, otherwise from neighbours of a similar size. Run with CITY=<name> and the LAT of that city"""
+import os,re,io,sys,math,pickle,collections,concurrent.futures as cf,numpy as np,requests,shapely,mapbox_earcut as ec,pyarrow as pa,pyarrow.compute as pc,pyarrow.parquet as pq
 from scipy.spatial import cKDTree
 from roofs import project,finish,M
-RELEASE='2026-12-16.0'; WEST,EAST,SOUTH,NORTH=14.27,14.62,45.24,45.42; CENTER=(14.4422,45.3271)
+RELEASE='2026-12-16.0'
+
+# west, east, south, north | centre | LAT, the same as `latitude` in src/services/cities.ts
+CITIES={'rijeka':((14.27,14.62,45.24,45.42),(14.4422,45.3271),45.33),'split':((16.37,16.56,43.48,43.56),(16.4402,43.5081),43.51),'osijek':((18.58,18.78,45.52,45.585),(18.6800,45.5600),45.56),
+    'pula':((13.80,13.90,44.835,44.91),(13.8470,44.8690),44.87),'zadar':((15.19,15.29,44.08,44.16),(15.2241,44.1157),44.12),'dubrovnik':((18.05,18.14,42.625,42.685),(18.1105,42.6410),42.65),
+    'sibenik':((15.86,15.945,43.70,43.76),(15.8900,43.7350),43.73),'karlovac':((15.51,15.60,45.455,45.52),(15.5550,45.4910),45.49),'sisak':((16.33,16.42,45.43,45.51),(16.3730,45.4850),45.48)}
+(WEST,EAST,SOUTH,NORTH),CENTER,LAT=CITIES[os.environ['CITY']]
+assert float(os.environ.get('LAT',0))==LAT,f'run with LAT={LAT}'
 URL='https://overturemaps-us-west-2.s3.amazonaws.com/'; S=requests.Session(); S.mount('https://',requests.adapters.HTTPAdapter(pool_maxsize=64,max_retries=3))
 class Remote(io.RawIOBase):
     """A file on S3 that is read by ranges"""
