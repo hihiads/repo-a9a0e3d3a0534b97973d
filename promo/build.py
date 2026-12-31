@@ -1,4 +1,4 @@
-# python3 build.py <slug> : spec.json -> voices (ElevenLabs, or the free ones of glas.py; cached), data.json for the scene, mix.wav, and checks
+# python3 build.py <slug> : spec.json -> voices (the free ones of glas.py, or ElevenLabs with "tts":"11"; cached), data.json for the scene, mix.wav, and checks
 import sys, json, re, subprocess, base64, hashlib, os, time, urllib.request, urllib.error, wave
 import numpy as np
 from scipy.signal import lfilter
@@ -65,7 +65,7 @@ def words(cs):
     return o
 L=spec['lines']; got={}; MISS=[]
 for v in dict.fromkeys(l['voice'] for l in L):
-    idx=[i for i,l in enumerate(L) if l['voice']==v]; got.update(zip(idx,(speak_free if spec.get('tts')=='st' else speak)(v,[L[i]['say'] for i in idx])))
+    idx=[i for i,l in enumerate(L) if l['voice']==v]; got.update(zip(idx,(speak if spec.get('tts')=='11' else speak_free)(v,[L[i]['say'] for i in idx])))
 lines=[]; vo=np.zeros(N+SR*4); bad=len(MISS); print(*MISS,sep='\n')
 for i,l in enumerate(L):
     y,cs=got[i]; t=at(l['t']); room=(at(L[i+1]['t']) if i+1<len(L) else DUR-.25)-t-.04; k=1.0

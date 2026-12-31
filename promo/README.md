@@ -17,7 +17,7 @@ python3 govor.py <slug>                             # listens to the finished vi
 python3 publish.py post <slug>                      # next free slot, 12:30 or 18:30 Zagreb time
 ```
 
-ElevenLabs and Buffer keys are added by the environment's network proxy. There is no key to look for, print or ask for.
+The Buffer key (and the ElevenLabs one) is added by the environment's network proxy. There is no key to look for, print or ask for.
 `work/` is not committed. A daily run changes no other files, commits nothing and pushes nothing.
 
 ## Never
@@ -36,7 +36,7 @@ ElevenLabs and Buffer keys are added by the environment's network proxy. There i
 - Rijeka (Autotrolej buses, `transitly.eu/rijeka/`, live since 31 December 2026): positions are live from Autotrolej's open data, delays and arrivals are estimates. It has the timetable, stop departures and the 3D map, but no trip planning, news or bikes. Rijeka has no trams. There is no agreement with Autotrolej. The on-screen note adds `Podaci: Autotrolej, Transitous (CC BY 4.0)`. Only one to three buses run at night, so film by day. Most videos stay about Zagreb.
 - The 3D map (Zagreb and Rijeka) follows the real sun, so film it between 8:00 and 15:30 in winter for a day picture. Building heights are mostly estimated: never call it an exact model. Its note adds `Overture Maps, Microsoft (ODbL), Meta/WRI CHMv2`.
 - Whenever the map is visible, show the note `Karta: OpenFreeMap © OpenMapTiles © OpenStreetMap`.
-- Description ends with: independent project, not ZET's official app; the voice is AI (name the service: ElevenLabs, or Supertonic 3 with `"tts":"st"`); the date of the map footage.
+- Description ends with: independent project, not ZET's official app; the voice is AI (Supertonic 3); the date of the map footage.
 - Do not film at night and present it as day. Buttons and texts must be the app's own.
 
 ## What works
@@ -51,11 +51,11 @@ ElevenLabs and Buffer keys are added by the environment's network proxy. There i
 
 - Proofread every line and the description. Lines are called šestica, sedmica, jedanaestica; instrumental is **sedmicom**, never "sedmikom". Check cases and č/ć, ž, š, đ.
 - Write numbers, times and abbreviations as words in `say`; use `show` (same number of words) when the caption should differ. Avoid English words in `say`.
-- `c` is sent as `ts` on purpose, otherwise the voice says k. If build.py flags a c, reword the line.
+- If build.py flags a c, reword the line.
 - `govor.py` writes down what two speech models hear and compares it with `say`, letter by letter. The first run downloads 1.6 GB to `~/.cache/govor`. `build.py` records a voice again, three times at most, until every word is heard as written. If a word still fails, replace it with a simpler one; do not misspell `say` to please the check.
 - The check hears wrong sounds, not wrong stress, melody or a foreign accent. Prefer short, common words, and avoid long rows of consonants.
-- `"tts":"st"` in spec.json uses the free voices of `glas.py` instead of ElevenLabs: Supertonic 3 with a real Croatian language setting, on this machine, no key and no quota (first run downloads 400 MB). Same four names. Letters are timed by `govor.align()`. Weak spots: "Trg" alone at the end of a sentence, "tramvaj" now and then.
-- Voices: `narator` (deep man), `decko` (young man), `cura` (young woman), `baka` (older woman). Every character costs a credit and a repeated recording costs the same again, so proofread before the first build; unchanged lines are cached. The free ElevenLabs plan has 10,000 credits a month and no native Croatian voices.
+- Voices come from `glas.py`: Supertonic 3 with a real Croatian language setting, on this machine, no key, no quota, chosen by the owner on 31 December 2026 because ElevenLabs sounded foreign. The first run downloads 400 MB. Every line is recorded on its own, five takes at most, and `govor.align()` times the letters. Weak spots: "Trg" alone at the end of a sentence, "tramvaj" now and then; reword the line. `"tts":"11"` in spec.json switches back to ElevenLabs; use it only if the owner asks.
+- Voices: `narator` (deep man), `decko` (young man), `cura` (young woman), `baka` (older woman). Unchanged lines are cached. Only ElevenLabs costs credits (10,000 a month on the free plan, no native Croatian voices).
 
 ## spec.json
 

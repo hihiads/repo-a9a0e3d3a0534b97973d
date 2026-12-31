@@ -1,4 +1,4 @@
-# Free Croatian voices that run on this machine: Supertonic 3 (open weights, OpenRAIL-M, no key, no quota). build.py uses them when spec.json has "tts":"st".
+# Free Croatian voices that run on this machine: Supertonic 3 (open weights, OpenRAIL-M, no key, no quota). build.py uses them unless spec.json has "tts":"11" (ElevenLabs).
 # The licence wants the description to say that the voice is machine made.
 import os, wave, numpy as np, govor
 CAST=dict(narator=('M2',1.05),decko=('M1',1.08),cura=('F2',1.0),baka=('F5',.96))   # voice, speed
