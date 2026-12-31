@@ -52,11 +52,13 @@ import { isStepFree } from './services/lowFloor';
 import { emptyDraft, type PlanDraft } from './services/planner';
 
 // Na mobitelu kartica vozila prekriva donju polovicu karte: centar se spušta da vozilo ostane vidljivo iznad nje
-// (~1,7 m po pikselu na zoomu 16 u Zagrebu)
+// (~0,85 m po pikselu na zoomu 17 u Zagrebu; 3D karta ima vlastiti pomak)
 function vehicleFocus(vehicle: { lat: number; lon: number }): [number, number] {
-  const shift = window.innerWidth < 768 ? window.innerHeight * 0.22 * 1.7 / 111_320 : 0;
+  const shift = window.innerWidth < 768 ? window.innerHeight * 0.22 * 0.85 / 111_320 : 0;
   return [vehicle.lat - shift, vehicle.lon];
 }
+// Odabrano vozilo gledamo izbliza: u 3D-u se vidi model, a na 2D karti bi izbliza izašlo sa zaslona prije nove lokacije
+const VEHICLE_ZOOM = 20, FLAT_MAX_ZOOM = 17;
 
 // Noć u Zagrebu: od 23:00 do 4:30, kad većinom voze noćne linije
 function isZagrebNight(now = new Date()) {
@@ -502,8 +504,14 @@ function App() {
   // Podijeljena vožnja /?vozilo=ZET ID: kad stignu vozila uživo, odabire to vozilo i centrira kartu na njega
   const sharedVehicle = useRef(new URLSearchParams(window.location.search).get('vozilo'));
   const [shareNotice, setShareNotice] = useState('');
-  // Vozilo iz podijeljenog linka: karta ga prati dok korisnik sam ne pomakne kartu ili zatvori karticu
+  // Odabrano vozilo: karta ga prati dok korisnik sam ne pomakne kartu ili zatvori karticu
   const [followVehicleId, setFollowVehicleId] = useState<string | null>(null);
+  const showVehicle = (vehicle: Vehicle) => {
+    setMapCenter(vehicleFocus(vehicle));
+    setMapZoom(VEHICLE_ZOOM);
+    setSelectedVehicle(vehicle);
+    setFollowVehicleId(vehicle.id);
+  };
   useEffect(() => {
     if (!followVehicleId) return;
     const vehicle = selectedVehicle?.id === followVehicleId ? vehicles.find(item => item.id === followVehicleId) : undefined;
@@ -529,10 +537,7 @@ function App() {
     setSelectedType('all');
     setSelectedLine('');
     setSelectedStop(null);
-    setMapCenter(vehicleFocus(vehicle));
-    setMapZoom(16);
-    setSelectedVehicle(vehicle);
-    setFollowVehicleId(vehicle.id);
+    showVehicle(vehicle);
   }, [vehicles]);
 
   // Poveznica /?stop=ID (npr. iz obavijesti "vozilo stiže") otvara stanicu čim se stanice učitaju
@@ -638,9 +643,7 @@ function App() {
           setSelectedLine('');
           setSelectedStop(null);
           setProfileVehicle(null);
-          setMapCenter(vehicleFocus(vehicle));
-          setMapZoom(16);
-          setSelectedVehicle(vehicle);
+          showVehicle(vehicle);
         }} />);
   const openSettings = () => { setShowMapMenu(false); setShowSettings(true); };
   const lineChip = selectedLine && selectedLineStatus && selectedLineStatus.scheduled > 0 && <p role="status"
@@ -737,7 +740,8 @@ function App() {
     selectedStop,
     selectedVehicleId: selectedVehicle?.id ?? null,
     selectedShapeId: selectedVehicle?.shapeId,
-    onVehicleClick: setSelectedVehicle,
+    followVehicleId,
+    onVehicleClick: showVehicle,
     onStopClick: (stop) => { setNearestDistance(null); setSelectedStop(stop); },
     onUserMove: () => setFollowVehicleId(null),
     bikeStations: showBikes && selectedCity.id === 'zagreb' ? bikeStations : [],
@@ -748,7 +752,7 @@ function App() {
   };
   const map3d = show3d && can3d;
   const fail3d = () => { change3d(false); setNotice3d(!automatic3d); };
-  const mapArea = (selectedCity.status === 'active' ? map3d ? <MapFallback onFail={fail3d}><Suspense fallback={<div className="grid h-full place-items-center bg-[#eceae3]"><TransitLoadingAnimation mode="tram" label={t("Učitavam…")} /></div>}><CityMap {...mapProps} automatic={automatic3d} onFail={fail3d} /></Suspense></MapFallback> : <MapView {...mapProps} /> : <div className="flex h-full w-full items-center justify-center bg-gray-100"><div className="max-w-md p-8 text-center"><div className="mb-2 text-2xl font-bold text-gray-800">{selectedCity.name}</div><div className="mb-4 text-gray-600">{t("Podaci uživo trenutno nisu dostupni za ovaj grad.")}</div><div className="text-sm text-gray-500">{t("Uskoro ćemo dodati podršku za više gradova.")}</div></div></div>);
+  const mapArea = (selectedCity.status === 'active' ? map3d ? <MapFallback onFail={fail3d}><Suspense fallback={<div className="grid h-full place-items-center bg-[#eceae3]"><TransitLoadingAnimation mode="tram" label={t("Učitavam…")} /></div>}><CityMap {...mapProps} automatic={automatic3d} onFail={fail3d} /></Suspense></MapFallback> : <MapView {...mapProps} zoom={Math.min(mapZoom, FLAT_MAX_ZOOM)} /> : <div className="flex h-full w-full items-center justify-center bg-gray-100"><div className="max-w-md p-8 text-center"><div className="mb-2 text-2xl font-bold text-gray-800">{selectedCity.name}</div><div className="mb-4 text-gray-600">{t("Podaci uživo trenutno nisu dostupni za ovaj grad.")}</div><div className="text-sm text-gray-500">{t("Uskoro ćemo dodati podršku za više gradova.")}</div></div></div>);
   const overlays = (<>
       <Presence>{selectedVehicle && (
         <VehicleCard
@@ -830,10 +834,7 @@ function App() {
           if (!vehicle) return false;
           setShowPlanner(false);
           setSelectedStop(null);
-          setMapCenter(vehicleFocus(vehicle));
-          setMapZoom(16);
-          setSelectedVehicle(vehicle);
-          setFollowVehicleId(vehicle.id);
+          showVehicle(vehicle);
           return true;
         }} /></Suspense>}</Presence>
       {pickingPlace && <div role="status" className="anim-panel fixed inset-x-0 bottom-24 z-[1600] mx-auto flex w-[min(92vw,24rem)] items-center justify-between gap-3 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-lg">

@@ -38,7 +38,7 @@ function addOverlays(map: GlMap, layer: CityLayer, night: boolean) {
 }
 
 export default function CityMap(props: MapViewProps & { onFail: () => void; /** Korisnik nije sam birao 3D, pa ga smijemo vratiti na običnu kartu */ automatic: boolean }) {
-  const { vehicles, stops, shapes, center, zoom, selectedRouteIds, routeStops, darkMode = false, selectedStop, selectedVehicleId = null, selectedShapeId, userLocation, bikeStations, jams, position } = props;
+  const { vehicles, stops, shapes, center, zoom, selectedRouteIds, routeStops, darkMode = false, selectedStop, selectedVehicleId = null, followVehicleId = null, selectedShapeId, userLocation, bikeStations, jams, position } = props;
   const latest = useRef(props);
   latest.current = props;
   const container = useRef<HTMLDivElement>(null);
@@ -100,6 +100,11 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
     // Dugi pritisak na zaslonu osjetljivom na dodir (contextmenu ga ne javlja na iOS-u)
     let press = 0;
     const cancel = () => window.clearTimeout(press);
+    // Praćenje svaki kadar pomiče kartu i time prekida geste, pa staje dok je prst ili miš na karti
+    let held = false;
+    const hold = () => { held = true; }, letGo = (event: PointerEvent | TouchEvent) => { held = 'touches' in event && event.touches.length > 0; };
+    map.getCanvasContainer().addEventListener('pointerdown', hold);
+    for (const name of ['pointerup', 'touchend', 'touchcancel'] as const) window.addEventListener(name, letGo);
     map.on('touchstart', event => {
       cancel();
       if (event.points.length === 1) press = window.setTimeout(() => latest.current.onPickPoint?.(event.lngLat.lat, event.lngLat.lng), 650);
@@ -110,8 +115,11 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
     map.on('mousemove', event => { map.getCanvas().style.cursor = layer.pick(event.point.x, event.point.y) ? 'pointer' : ''; });
     map.on('moveend', () => { if (position) { const { lat, lng } = map.getCenter(); position.current = { center: [lat, lng], zoom: map.getZoom() + 1 }; } });
 
-    const stop = runCity(map, layer, { reduced, zoom: 18.1, riding: () => ride.current ? latest.current.selectedVehicleId ?? null : null, onSlow: () => { if (latest.current.automatic) latest.current.onFail(); } });
-    return () => { stop(); cancel(); map.remove(); };
+    const stop = runCity(map, layer, { reduced, zoom: 18.1, riding: () => ride.current ? latest.current.selectedVehicleId ?? null : null, following: () => held ? null : latest.current.followVehicleId ?? null, onSlow: () => { if (latest.current.automatic) latest.current.onFail(); } });
+    return () => {
+      stop(); cancel(); map.remove();
+      for (const name of ['pointerup', 'touchend', 'touchcancel'] as const) window.removeEventListener(name, letGo);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- karta se gradi jednom; podaci stižu kroz efekte ispod
   }, []);
 
@@ -190,15 +198,22 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, selectedStop, userLocation]);
 
+  // Kad kamera jednom dođe do praćenog vozila, dalje je glatko vodi petlja u runCity, a ne nova lokacija svakih 10 s
+  const tracked = useRef<string | null>(null);
+  useEffect(() => { if (!followVehicleId) tracked.current = null; }, [followVehicleId]);
+
   // Aplikacija centrira kartu (pretraga, moja lokacija, praćenje); prvi put smo već ondje, osim ako se cilj promijenio dok se karta učitavala
   useEffect(() => {
     if (!ready) return;
     const there = startCenter.current === center;
     startCenter.current = null;
-    if (there) return;
-    // Praćenje vozila na mobitelu šalje točku južno od njega (za 2D kartu); ovdje isto radi `padding`, pa ciljamo samo vozilo
-    const followed = vehicles.find(vehicle => vehicle.id === selectedVehicleId && vehicle.lon === center[1]);
-    if (!ride.current) ready.map.easeTo({ center: [center[1], followed?.lat ?? center[0]], zoom: Math.max(zoom - 1, 14), padding: cardPadding(ready.map), duration: 800 });
+    if (there || (followVehicleId && tracked.current === followVehicleId)) return;
+    tracked.current = followVehicleId;
+    // Praćenje vozila na mobitelu šalje točku južno od njega (za 2D kartu); ovdje isto radi `padding`, pa ciljamo samo vozilo,
+    // i to ondje gdje će biti nacrtano kad kamera stigne
+    const place = followVehicleId ? ready.layer.fleet.place(followVehicleId, performance.now() + 800) : null;
+    if (!ride.current) ready.map.easeTo({ center: place ? ready.layer.toLngLat(place.x, place.y) : [center[1], center[0]], zoom: Math.max(zoom - 1, 14), padding: cardPadding(ready.map), duration: 800,
+      ...(place && { pitch: Math.min(ready.map.getPitch(), 30) }) }); // strmiji pogled, da vozilo ne nestane iza zgrada
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready?.map, center, zoom]);
 

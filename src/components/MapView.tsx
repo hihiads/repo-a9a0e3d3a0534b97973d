@@ -31,6 +31,8 @@ export interface MapViewProps {
   vehicleIconStyle?: VehicleIconStyle;
   selectedStop?: Stop | null;
   selectedVehicleId?: string | null;
+  /** Vozilo koje karta prati dok je korisnik ne pomakne */
+  followVehicleId?: string | null;
   selectedShapeId?: string | null;
   userLocation?: [number, number];
   onVehicleClick: (vehicle: Vehicle) => void;
