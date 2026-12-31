@@ -1,4 +1,4 @@
-# python3 build.py <slug> : spec.json -> voices (ElevenLabs, cached), data.json for the scene, mix.wav, and checks
+# python3 build.py <slug> : spec.json -> voices (ElevenLabs, or the free ones of glas.py; cached), data.json for the scene, mix.wav, and checks
 import sys, json, re, subprocess, base64, hashlib, os, time, urllib.request, urllib.error, wave
 import numpy as np
 from scipy.signal import lfilter
@@ -40,6 +40,22 @@ def speak(voice,says):   # listen to every take and record again, three times at
         cs=al[k:k+len(t)]; prev=al[k-1][1] if i else 0; k+=len(t)+2; nxt=al[k][1] if k<len(al) else len(x)/SR
         a=int(max(prev,cs[0][1]-.12)*SR); b=int(min(nxt,cs[-1][2]+.45)*SR); q=np.flatnonzero(env[a:b]>thr); a,b=a+max(0,q[0]-int(.03*SR)),a+min(b-a,q[-1]+int(.08*SR)); y=x[a:b].copy(); n=int(.012*SR); y[:n]*=np.linspace(0,1,n); y[-n:]*=np.linspace(1,0,n); out.append((y,[[c,s0-a/SR,e0-a/SR] for c,s0,e0 in cs]))
     return out
+def speak_free(voice,says):   # the same with the free local voices of glas.py: every line on its own, five takes at most
+    import glas; out=[]
+    for t in says:
+        best=None
+        for n in range(1,6):
+            f=W+'vo/'+hashlib.sha1(f'st{glas.CAST[voice]}{t}{n}'.encode()).hexdigest()[:12]+'.wav'
+            if not os.path.exists(f): glas.record(voice,t,n,f)
+            s,wrong=govor.check(govor.load(f),t)
+            if best is None or s>best[0]: best=(s,f,wrong)
+            if not wrong: break
+        s,f,wrong=best; print(f'{voice}, „{t}”, snimka {n}: {s:.1%}',' '.join(f'{w}→{a}/{b}' for w,a,b,_ in wrong))
+        if wrong: MISS.append(f'IZGOVOR: {voice} ne izgovara čisto: '+', '.join(w for w,*_ in wrong)+'. Zamijeni te riječi drugima.')
+        cs=govor.align(govor.load(f),t); x=np.frombuffer(subprocess.check_output(['ffmpeg','-v','error','-i',f,'-f','f32le','-ac','1','-ar',str(SR),'-']),np.float32)
+        env=np.sqrt(np.convolve(x**2,np.ones(441)/441,'same')); q=np.flatnonzero(env>env.max()*.03); a,b=max(0,q[0]-int(.03*SR)),q[-1]+int(.08*SR); y=x[a:b].copy(); m=int(.012*SR); y[:m]*=np.linspace(0,1,m); y[-m:]*=np.linspace(1,0,m)
+        out.append((y,[[c,max(0,s0-a/SR),max(0,e0-a/SR)] for c,s0,e0 in cs]))
+    return out
 def words(cs):
     o=[]; cur=None
     for c,a,b in cs:
@@ -49,7 +65,7 @@ def words(cs):
     return o
 L=spec['lines']; got={}; MISS=[]
 for v in dict.fromkeys(l['voice'] for l in L):
-    idx=[i for i,l in enumerate(L) if l['voice']==v]; got.update(zip(idx,speak(v,[L[i]['say'] for i in idx])))
+    idx=[i for i,l in enumerate(L) if l['voice']==v]; got.update(zip(idx,(speak_free if spec.get('tts')=='st' else speak)(v,[L[i]['say'] for i in idx])))
 lines=[]; vo=np.zeros(N+SR*4); bad=len(MISS); print(*MISS,sep='\n')
 for i,l in enumerate(L):
     y,cs=got[i]; t=at(l['t']); room=(at(L[i+1]['t']) if i+1<len(L) else DUR-.25)-t-.04; k=1.0

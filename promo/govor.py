@@ -10,8 +10,8 @@ import numpy as np
 from scipy.special import erf
 MIN=.97; M=os.path.expanduser('~/.cache/govor/'); HF='https://huggingface.co/'
 def fetch(name,url,size):
-    os.makedirs(M,exist_ok=True); f=M+name
-    if not os.path.exists(f) or size and os.path.getsize(f)!=size: subprocess.run(['curl','-fsSL','--retry','3','-m','500','-o',f,HF+url],check=True)
+    f=M+name; os.makedirs(os.path.dirname(f),exist_ok=True)
+    if not os.path.exists(f) or size and os.path.getsize(f)!=size: subprocess.run(['curl','-fsSL','--retry','5','--retry-all-errors','-m','500','-o',f,HF+url],check=True)
     assert not size or os.path.getsize(f)==size,f'{name} nije cijeli preuzet'; return f
 _w=_b=None
 def weights():
@@ -48,6 +48,21 @@ def hearB(x):
         import onnxruntime as ort; R='csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12/resolve/main/'
         t=[l.rstrip('\n').rsplit(' ',1)[0] for l in open(fetch('b_tokens.txt',R+'tokens.txt',0),encoding='utf8')]; _b=ort.InferenceSession(fetch('b.onnx',R+'model.int8.onnx',365352120)),{i:c if i else '' for i,c in enumerate(t)},np.array([i>0 and c not in ' abcčćdđefghijklmnoprsštuvzž' for i,c in enumerate(t)])
     s,voc,foreign=_b; L=s.run(None,{'x':((x-x.mean())/np.sqrt(x.var()+1e-5)).astype(np.float32)[None]})[0][0].copy(); L[:,foreign]=-99; return letters(L,voc)
+def align(x,txt):   # when is every letter of txt spoken -> [[letter, start, end]] in seconds (best CTC path through the known text)
+    L=logprobs(x); T=len(L); blank=np.bincount(L.argmax(-1)).argmax(); ID={c:i for i,c in VOC.items() if i!=1 and c!='?'}; low=unicodedata.normalize('NFC',txt.lower()); pos=[i for i,c in enumerate(low) if c in ID]
+    S=np.full(2*len(pos)+1,blank); S[1::2]=[ID[low[i]] for i in pos]; n=len(S); assert T>=n//2; skip=np.zeros(n,bool); skip[3::2]=S[3::2]!=S[1:-2:2]
+    V=np.full(n,-1e9); V[:2]=L[0,S[:2]]; back=np.zeros((T,n),int)
+    for t in range(1,T):
+        c=np.stack([V,np.r_[-1e9,V[:-1]],np.where(skip,np.r_[-1e9,-1e9,V[:-2]],-1e9)]); back[t]=c.argmax(0); V=c.max(0)+L[t,S]
+    s=n-1 if V[-1]>V[-2] else n-2; at={}
+    for t in range(T-1,-1,-1):
+        if s%2: at.setdefault(s//2,[t,t])[0]=t
+        s-=back[t,s]
+    o=[]; k=0; end=0.
+    for i,c in enumerate(txt):
+        if k<len(pos) and pos[k]==i: a,b=at[k]; k+=1; o.append([c,a*.02,b*.02+.02]); end=b*.02+.02
+        else: o.append([c,end,end])
+    return o
 clean=lambda s:' '.join(re.sub(r'[^a-zčćžšđ ]',' ',unicodedata.normalize('NFC',s.lower())).split())
 def script(W): return ' '.join(l['say'] for l in json.load(open(W+'spec.json'))['lines'])
 def compare(want,heard):   # wrong letters in every word of the script, and what was heard instead; č and ć count as one sound

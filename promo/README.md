@@ -6,7 +6,7 @@ One run makes one new vertical video (1080×1920, 30 fps, 12–20 s) and schedul
 
 ```bash
 cd promo
-npm i --silent && pip install -q --break-system-packages scipy onnxruntime
+npm i --silent && pip install -q --break-system-packages scipy onnxruntime supertonic
 python3 publish.py status                          # what was already posted, and how many views each got
 mkdir -p work/<slug>                                # write work/<slug>/spec.json and scene.js, start from example/detektiv (Zagreb) or example/rijeka
 node capture.cjs <slug> <name> '[["goto","/"],["wait",20],["zoom",2],["roll",27],["vehicle","ramvaj linije 6,"],["roll",70],["text"]]'
@@ -36,7 +36,7 @@ ElevenLabs and Buffer keys are added by the environment's network proxy. There i
 - Rijeka (Autotrolej buses, `transitly.eu/rijeka/`, live since 31 December 2026): positions are live from Autotrolej's open data, delays and arrivals are estimates. It has the timetable, stop departures and the 3D map, but no trip planning, news or bikes. Rijeka has no trams. There is no agreement with Autotrolej. The on-screen note adds `Podaci: Autotrolej, Transitous (CC BY 4.0)`. Only one to three buses run at night, so film by day. Most videos stay about Zagreb.
 - The 3D map (Zagreb and Rijeka) follows the real sun, so film it between 8:00 and 15:30 in winter for a day picture. Building heights are mostly estimated: never call it an exact model. Its note adds `Overture Maps, Microsoft (ODbL), Meta/WRI CHMv2`.
 - Whenever the map is visible, show the note `Karta: OpenFreeMap © OpenMapTiles © OpenStreetMap`.
-- Description ends with: independent project, not ZET's official app; the voice is AI (ElevenLabs); the date of the map footage.
+- Description ends with: independent project, not ZET's official app; the voice is AI (name the service: ElevenLabs, or Supertonic 3 with `"tts":"st"`); the date of the map footage.
 - Do not film at night and present it as day. Buttons and texts must be the app's own.
 
 ## What works
@@ -54,6 +54,7 @@ ElevenLabs and Buffer keys are added by the environment's network proxy. There i
 - `c` is sent as `ts` on purpose, otherwise the voice says k. If build.py flags a c, reword the line.
 - `govor.py` writes down what two speech models hear and compares it with `say`, letter by letter. The first run downloads 1.6 GB to `~/.cache/govor`. `build.py` records a voice again, three times at most, until every word is heard as written. If a word still fails, replace it with a simpler one; do not misspell `say` to please the check.
 - The check hears wrong sounds, not wrong stress, melody or a foreign accent. Prefer short, common words, and avoid long rows of consonants.
+- `"tts":"st"` in spec.json uses the free voices of `glas.py` instead of ElevenLabs: Supertonic 3 with a real Croatian language setting, on this machine, no key and no quota (first run downloads 400 MB). Same four names. Letters are timed by `govor.align()`. Weak spots: "Trg" alone at the end of a sentence, "tramvaj" now and then.
 - Voices: `narator` (deep man), `decko` (young man), `cura` (young woman), `baka` (older woman). Every character costs a credit and a repeated recording costs the same again, so proofread before the first build; unchanged lines are cached. The free ElevenLabs plan has 10,000 credits a month and no native Croatian voices.
 
 ## spec.json
