@@ -1157,7 +1157,7 @@ async function fetchRealtimeVehiclesFromZet() {
       void loadGtfsData();
     }
     const vehiclesByTrip = new Map(vehicles.filter(vehicle => vehicle.tripId).map(vehicle => [String(vehicle.tripId), vehicle]));
-    return { vehicles, vehiclesByTrip, tripUpdatesByStop, cancelledTrips, delayByTrip, alerts, jams, staleVehiclesDropped: staleCount };
+    return { vehicles, vehiclesByTrip, tripUpdatesByStop, cancelledTrips, delayByTrip, alerts, jams, staleVehiclesDropped: staleCount, feedTime: feedTimestamp };
   } catch (error) {
     rtFeedStatus = 'unavailable';
     rtFeedError = error.message;
@@ -1239,6 +1239,8 @@ app.get('/api/vehicles/:cityId', (req, res, next) => {
     ...(realtime.jams?.length && { jams: realtime.jams }),
     staleVehiclesDropped: realtime.staleVehiclesDropped,
     lastUpdate: { praha: prahaRealtime, rijeka: rijekaRealtime }[cityId]?.state.time ?? realtimeCacheTime,
+    // Kad je ZET složio podatke; razlika do lastUpdate je put do nas
+    ...(realtime.feedTime && { feedTime: realtime.feedTime }),
     source: 'gtfs-realtime'
   });
 }));
