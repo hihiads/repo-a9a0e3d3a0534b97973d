@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createPlannedPositions } from './plannedPositions.js';
+import { createPlannedPositions, measure, stopArcs } from './plannedPositions.js';
 
 const stop = (id, lat, lon) => ({ stop_id: id, stop_lat: String(lat), stop_lon: String(lon) });
 function network(shape) {
@@ -101,4 +101,14 @@ test('the delay follows from the place on the shape, and is unknown while the ve
   assert.equal(delay(45.8, 15.9, 36100), null);
   assert.equal(delay(45.9, 15.91, 36040), null);
   assert.equal(delay(45.8, 15.91, 36040, 'x'), null);
+});
+
+test('a circular route keeps its stops in order although it starts and ends at the same place', () => {
+  const at = (x, y) => [45 + y / 110_540, 16 + x / (111_320 * Math.cos(45 * Math.PI / 180))];
+  // Kružna trasa 1 km x 1 km; polazna stanica je metar bliže kraju trase nego početku
+  const path = measure([at(0, 0), at(1000, 0), at(1000, 1000), at(0, 1000), at(0, 2)]);
+  const places = [[-3, 3], [500, 5], [1005, 500], [500, 1005], [-5, 500], [-3, 3]].map(([x, y]) => path.plane(...at(x, y)));
+  const arcs = stopArcs(path, places);
+  assert.ok(arcs[0] < 10 && Math.abs(arcs[1] - 500) < 2 && Math.abs(arcs[3] - 2500) < 2 && arcs[5] > 3990, String(arcs));
+  assert.equal(stopArcs(path, [[500, 0], [5000, 5000]]), null, 'a stop far from the route');
 });

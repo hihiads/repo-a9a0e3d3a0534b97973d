@@ -5,6 +5,7 @@ const DAY = 86_400;
 const SPAN = 45 * 60; // koliko sekundi prije i poslije uzimamo stanice; razmak dviju stanica je uvijek manji
 const REUSE = 10 * 60;
 const ON_ROUTE = 25; // GPS ZET-ovih vozila je unutar ~10 m od ceste; dalje od ovoga vozilo ne vozi tom trasom
+const SURE = 60; // stanica dalje od ovoga od trase znak je da je traženje redom zalutalo
 const ARRIVING = 45_000;
 const AT_STOP = 15; // metara od stanice
 const MAX_ADVANCE = 120; // starije GPS mjesto ne pomičemo dalje od dvije minute vožnje
@@ -44,6 +45,50 @@ export function nearest({ points, arcs }, [px, py], from, to) {
     if (!best || off < best.off) best = { arc, off };
   }
   return best;
+}
+
+/** Prijeđeni put do svake stanice, redom; null ako trasa ne prolazi kraj neke od njih */
+export function stopArcs(path, places, reach = 300) {
+  const end = path.arcs.at(-1), arcs = [];
+  let previous = null, sure = true;
+  for (const place of places) {
+    const start = arcs.at(-1) ?? 0;
+    // Trasa ista mjesta zna proći dvaput (petlja, okretište), pa iduću stanicu tražimo samo malo ispred prethodne
+    const near = previous ? nearest(path, place, start, start + 3 * Math.hypot(place[0] - previous[0], place[1] - previous[1]) + 500) : null;
+    const found = near && near.off <= 150 ? near : nearest(path, place, start, end);
+    if (!found || found.off > SURE) { sure = false; break; }
+    arcs.push(found.arc);
+    previous = place;
+  }
+  return sure ? arcs : fitStops(path, places, reach);
+}
+
+/** Kad traženje redom zaluta (kružna linija počinje i završava na istom mjestu): raspored svih stanica koji je ukupno najbliži trasi */
+function fitStops({ points, arcs }, places, reach) {
+  let layer = null;
+  for (const [px, py] of places) {
+    const spots = [];
+    let last = null, falling = true;
+    for (let i = 1; i < points.length; i++) {
+      const [ax, ay] = points[i - 1], dx = points[i][0] - ax, dy = points[i][1] - ay, square = dx * dx + dy * dy;
+      const part = square ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / square)) : 0;
+      const spot = { arc: arcs[i - 1] + part * (arcs[i] - arcs[i - 1]), off: Math.hypot(px - ax - dx * part, py - ay - dy * part) };
+      if (last && spot.off > last.off) { if (falling && last.off <= reach) spots.push(last); falling = false; } else if (last && spot.off < last.off) falling = true;
+      last = spot;
+    }
+    if (falling && last.off <= reach) spots.push(last);
+    // Metar dalje od stanice vrijedi koliko i 100 m duljeg puta
+    const next = spots.flatMap(spot => {
+      let best = layer ? null : { total: 0, chain: null };
+      for (const state of layer ?? []) if (state.arc <= spot.arc) { const total = state.total + (spot.arc - state.arc) / 100; if (!best || total < best.total) best = { total, chain: state }; }
+      return best ? [{ arc: spot.arc, total: best.total + spot.off, previous: best.chain }] : [];
+    });
+    if (!next.length) return null;
+    layer = next;
+  }
+  const result = [];
+  for (let state = layer.reduce((a, b) => b.total < a.total ? b : a); state; state = state.previous) result.unshift(state.arc);
+  return result;
 }
 
 export function pointAt({ points, arcs }, arc) {
@@ -94,18 +139,9 @@ export function createPlannedPositions(travel = createTravelTimes()) {
     run.arcs = null;
     if (!coordinates || coordinates.length < 2) return null;
     if (!kept.measured.has(id)) kept.measured.set(id, measure(coordinates));
-    const path = kept.measured.get(id), end = path.arcs.at(-1), arcs = [];
-    let previous = null;
-    for (const { stopIndex } of run.stops) {
-      const place = path.plane(Number(data.stops[stopIndex].stop_lat), Number(data.stops[stopIndex].stop_lon));
-      const start = arcs.at(-1) ?? 0;
-      // Trasa ista mjesta zna proći dvaput (petlja, okretište), pa iduću stanicu tražimo samo malo ispred prethodne
-      const near = previous ? nearest(path, place, start, start + 3 * Math.hypot(place[0] - previous[0], place[1] - previous[1]) + 500) : null;
-      const found = near && near.off <= 150 ? near : nearest(path, place, start, end);
-      if (!found || found.off > 300) return null;
-      arcs.push(found.arc);
-      previous = place;
-    }
+    const path = kept.measured.get(id);
+    const arcs = stopArcs(path, run.stops.map(({ stopIndex }) => path.plane(Number(data.stops[stopIndex].stop_lat), Number(data.stops[stopIndex].stop_lon))));
+    if (!arcs) return null;
     run.path = path;
     // Vrijeme u voznom redu je polazak: vozilo na stanicu stigne ranije i ondje stoji
     const stay = DWELL[Number(data.routesById.get(String(run.trip.route_id))?.route_type)] ?? 0;
