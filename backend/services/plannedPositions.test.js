@@ -42,19 +42,19 @@ test('yesterday’s trip after midnight, a route without a shape, and a loop tha
   assert.ok(vehicle.lon < 15.9201 && Math.abs(vehicle.lat - 45.8) < 1e-4);
 });
 
-test('a live vehicle is moved from its last GPS fix along the shape at the pace of the timetable', () => {
+test('a live vehicle is moved from its last GPS fix along the shape at a pace between the timetable and the usual one', () => {
   const data = network([[45.8, 15.9], [45.8, 15.92], [45.82, 15.92]]), positions = createPlannedPositions(), now = 1e12;
-  const at = (lat, lon, age, more) => ({ id: 'v', tripId: 'a', lat, lon, delaySeconds: 100, lastUpdate: now - age * 1000, ...more });
+  const at = (lat, lon, age, more) => ({ id: 'v', type: 'tram', tripId: 'a', lat, lon, delaySeconds: 100, lastUpdate: now - age * 1000, ...more });
   const move = (vehicle, seconds) => positions.advance(data, weekday, seconds, [vehicle], now, 10)[0];
-  // Na pola puta do druge stanice (80 s vožnje za 0.02°) prije 20 s: sada je na tri četvrtine, a za 10 s još 194 m dalje
+  // Vozni red traži 19 m/s, uobičajeno je 9,5, pa vozi 14,9 m/s: za 20 s prijeđe 299 m, a za idućih 10 s još 149
   const moved = move(at(45.8, 15.91, 20), 36160);
-  assert.ok(Math.abs(moved.lon - 15.915) < 1e-4 && moved.lat === 45.8 && moved.estimated);
-  assert.ok(Math.abs(moved.ahead - 194) < 3);
-  assert.ok(Math.abs(move(at(45.8, 15.91, 3), 36143).lon - 15.91075) < 1e-4, 'a fresh fix is barely moved');
-  // Na stanicu stigne za 40 s i ondje stoji 20 s, pa krene dalje
-  for (const age of [40, 48]) assert.ok(Math.abs(move(at(45.8, 15.91, age), 36140 + age).lon - 15.92) < 1e-4 && move(at(45.8, 15.91, age), 36140 + age).lat < 45.80001);
-  assert.equal(move(at(45.8, 15.91, 45), 36185).ahead, 0);
-  assert.ok(move(at(45.8, 15.91, 80), 36220).lat > 45.801);
+  assert.ok(Math.abs(moved.lon - 15.91385) < 1e-4 && moved.lat === 45.8 && moved.estimated);
+  assert.ok(Math.abs(moved.ahead - 149) < 3);
+  assert.ok(Math.abs(move(at(45.8, 15.91, 3), 36143).lon - 15.91058) < 1e-4, 'a fresh fix is barely moved');
+  // Na stanicu stigne za 52 s i ondje stoji 20 s, pa krene dalje
+  for (const age of [54, 66]) assert.ok(Math.abs(move(at(45.8, 15.91, age), 36140 + age).lon - 15.92) < 1e-4 && move(at(45.8, 15.91, age), 36140 + age).lat < 45.80001);
+  assert.equal(move(at(45.8, 15.91, 56), 36196).ahead, 0);
+  assert.ok(move(at(45.8, 15.91, 90), 36230).lat > 45.801);
   // Na početnoj stanici čeka polazak
   assert.deepEqual([move(at(45.8, 15.9, 40), 35990).lon, move(at(45.8, 15.9, 40), 35990).ahead], [15.9, 0]);
   // Izvan trase i na nepoznatoj vožnji ostaje gdje ga je GPS vidio
@@ -62,6 +62,23 @@ test('a live vehicle is moved from its last GPS fix along the shape at the pace 
   // Nikad dalje od dvije minute vožnje ni preko zadnje stanice
   assert.ok(move(at(45.8, 15.9, 500), 36500).lat < 45.8026);
   assert.ok(Math.abs(move(at(45.8199, 15.92, 60), 36360).lat - 45.82) < 1e-4);
+});
+
+test('a slow stretch measured on other vehicles slows the estimate there, and a vehicle seen standing at a stop leaves sooner', () => {
+  const data = network([[45.8, 15.9], [45.8, 15.92], [45.82, 15.92]]), now = 1e12;
+  const at = (id, lon, second) => ({ id, type: 'tram', tripId: 'a', lat: 45.8, lon, delaySeconds: 100, lastUpdate: now + second * 1000 });
+  const distance = positions => positions.advance(data, weekday, 36160, [at('v', 15.91, -20)], now, 9)[0].lon - 15.91;
+  const positions = createPlannedPositions(), before = distance(positions);
+  // Kolona: drugi tramvaj istim putem ide 2 m/s
+  for (let second = -600; second <= -30; second += 10) positions.learn(data, weekday, 36140 + second, [at('w', 15.905 + (second + 600) * 2 / 77_600, second)], now + second * 1000);
+  assert.ok(distance(positions) < before * 0.7, 'one slow vehicle already counts about as much as the calculated speed');
+
+  const standing = seconds => {
+    const other = createPlannedPositions();
+    for (let second = -seconds; second <= 0; second += 10) other.learn(data, weekday, 36200 + second, [at('v', 15.92, second)], now + second * 1000);
+    return other.advance(data, weekday, 36215, [at('v', 15.92, 0)], now + 15_000, 9)[0].lat;
+  };
+  assert.ok(standing(0) < 45.80001 && standing(20) > 45.8001);
 });
 
 test('arrivals follow from the last GPS fix, skip passed stops, and are empty when the vehicle waits or the fix is old', () => {

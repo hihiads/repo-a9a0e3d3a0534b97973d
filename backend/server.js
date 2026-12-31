@@ -954,7 +954,7 @@ setInterval(() => {
     const now = Date.now();
     if (realtime) planned.zagreb.compute.learn(gtfsData, ...serviceClock(gtfsData, now), realtime.vehicles, now);
   }).catch(error => console.error('[Vremena vožnje]', error.message));
-}, 20_000).unref();
+}, 10_000).unref();
 const syncTravelTimes = () => void travelTimes.sync().catch(error => console.error('[Vremena vožnje]', error.name));
 setTimeout(syncTravelTimes, 30_000).unref();
 setInterval(syncTravelTimes, 10 * 60_000).unref();

@@ -62,7 +62,7 @@ test('GPS fixes of a vehicle teach the time between stops, and the estimate then
     shapeResponse: { shapes: [{ id: 's', coordinates: [[45.8, 15.90], [45.8, 15.93]] }] }
   };
   const days = [new Set(['x']), new Set()], travel = createTravelTimes(), positions = createPlannedPositions(travel);
-  const vehicle = (seconds, lon) => ({ id: 'v', tripId: 't', lat: 45.8, lon, delaySeconds: 0, lastUpdate: monday + seconds * 1000 });
+  const vehicle = (seconds, lon) => ({ id: 'v', type: 'tram', tripId: 't', lat: 45.8, lon, delaySeconds: 0, lastUpdate: monday + seconds * 1000 });
   for (let second = 0; second <= 140; second += 10) {
     positions.learn(data, days, 37800 + second, [vehicle(second, 15.90 + second * 0.0002)], monday + second * 1000);
   }
