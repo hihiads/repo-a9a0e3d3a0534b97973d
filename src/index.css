@@ -310,25 +310,15 @@ html.ui-min .transit-design-card small,html.ui-min .transit-design-offer p { col
 html[data-theme='dark'] .transit-map-actions :is(a,button):not(.transit-map-action-primary) { background:#17212d;color:#edf4fb;border-color:#344252; }
 html.ui-min .transit-map-actions :is(a,button) { border:1px solid var(--ink);border-radius:0;background:var(--surface);color:var(--ink); }
 html.ui-min .transit-map-action-primary { background:var(--ink) !important;color:var(--paper) !important;border-color:var(--ink) !important; }
+.transit-header-action { display:flex; align-items:center; gap:6px; min-height:40px; padding:0 12px; border-radius:12px; background:#a9f0d1; color:#102638; font-size:12px; font-weight:700; white-space:nowrap; }
+html.ui-min .transit-header-action { border-radius:0; background:var(--ink); color:var(--paper); }
 .transit-web-locate { position:absolute; bottom:20px; right:12px; z-index:999; display:grid; gap:8px; }
 .transit-web-locate button { display:grid; place-items:center; width:44px;height:44px; border:1px solid #dce5e4; border-radius:12px; background:white; color:#183a4d; box-shadow:0 3px 12px #16332522; }
 html[data-theme='dark'] .transit-web-locate button { background:#17212d;color:#edf4fb;border-color:#344252; }
 html.ui-min .transit-web-locate button { background:var(--surface);color:var(--ink);border:1px solid var(--ink);border-radius:0;box-shadow:none; }
-.transit-compact-actions { display:none; }
 @media(max-width:767px) {
   .transit-settings { width:calc(100vw - 20px); max-height:calc(100dvh - 20px); border-radius:16px; }
   .transit-settings-heading { padding:14px 14px 10px; }.transit-settings-tabs { margin:0 14px; }.transit-settings-tabs button { font-size:12px; gap:5px; }.transit-settings-body { padding:16px 14px 20px; }
-  .transit-compact-actions { display:flex; justify-content:center; gap:14px; padding:5px 9px; border-bottom:1px solid #dce5e4; background:white; }
-  .transit-compact-actions :is(a,button) { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:38px; font-size:12px; font-weight:650; color:#102638; white-space:nowrap; }
-  html[data-theme='dark'] .transit-compact-actions { background:#17212d;border-color:#344252; }
-  html[data-theme='dark'] .transit-compact-actions :is(a,button) { color:#edf4fb; }
-  html.ui-min .transit-compact-actions { background:var(--paper);border-color:var(--ink); }
-  html.ui-min .transit-compact-actions :is(a,button) { color:var(--ink); }
-}
-
-@media(max-width:767px){
-  .transit-compact-actions .transit-map-action-primary{padding:0 12px;border-radius:8px;}
-  html.ui-min .transit-compact-actions .transit-map-action-primary{border-radius:0;}
 }
 
 /* Vozilo izvan svoje trase (moguć obilazak): narančasta oznaka linije */

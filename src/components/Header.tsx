@@ -19,6 +19,8 @@ export interface HeaderProps {
   menuOpen: boolean;
   onMenuToggle: () => void;
   menuContent: ReactNode;
+  /** Glavna radnja na mobitelu; prijava je ondje u izborniku */
+  mobileAction: ReactNode;
   pragueAvailable?: boolean;
   searchOpen: boolean;
   onSearchToggle: () => void;
@@ -36,6 +38,7 @@ export default function Header({
   menuOpen,
   onMenuToggle,
   menuContent,
+  mobileAction,
   pragueAvailable = false,
   searchOpen,
   onSearchToggle,
@@ -82,7 +85,7 @@ export default function Header({
             </button>
             <Presence>{menuOpen && <div id="site-menu" className="anim-drop absolute left-3 right-3 top-full z-[1200] mt-1 max-h-[min(75dvh,38rem)] overflow-y-auto rounded-2xl border border-white/70 bg-[#f3f7f6]/95 p-3 text-slate-800 shadow-2xl backdrop-blur sm:left-0 sm:right-auto sm:mt-2 sm:w-[21rem] sm:p-4">
               {menuContent}
-              {user && <button type="button" onClick={() => { onMenuToggle(); openDeleteDialog(); }} className="mt-2 min-h-10 rounded-lg px-2 text-sm font-semibold text-red-800 underline underline-offset-2 hover:bg-white sm:hidden">{t("Obriši račun")}</button>}
+              {user && <button type="button" onClick={() => { onMenuToggle(); openDeleteDialog(); }} className="mt-2 min-h-10 rounded-lg px-2 text-sm font-semibold text-red-800 underline underline-offset-2 hover:bg-white md:hidden">{t("Obriši račun")}</button>}
             </div>}</Presence>
           </div>
           <button type="button" aria-label={t("Pretraži vozila i stajališta")} aria-expanded={searchOpen} aria-controls="vehicle-search" onClick={onSearchToggle}
@@ -99,14 +102,15 @@ export default function Header({
           <div className="text-[10px] uppercase tracking-wider text-slate-300 sm:mt-0.5">{t("vozila")}</div>
         </div>
         <div className="col-start-2 row-start-1 flex shrink-0 items-center justify-end">
+          <div className="md:hidden">{mobileAction}</div>
           {user ? (
-            <div className="flex items-center gap-2">
+            <div className="hidden items-center gap-2 md:flex">
               <span className="hidden max-w-[160px] truncate text-xs text-slate-300 lg:inline">{user.email}</span>
-              <button onClick={openDeleteDialog} className="hidden rounded-xl border border-white/15 px-2.5 py-2 text-xs font-semibold underline underline-offset-2 transition hover:bg-white/10 sm:block">{t("Obriši račun")}</button>
+              <button onClick={openDeleteDialog} className="rounded-xl border border-white/15 px-2.5 py-2 text-xs font-semibold underline underline-offset-2 transition hover:bg-white/10">{t("Obriši račun")}</button>
               <button onClick={logout} className="rounded-xl border border-white/15 px-3 py-2 text-xs font-semibold transition hover:bg-white/10 sm:text-sm">{t("Odjava")}</button>
             </div>
           ) : authReady && (loginEnabled || registrationEnabled) ? (
-            <button onClick={onAuthClick} className="rounded-xl bg-[#a9f0d1] px-3 py-2 text-xs font-bold text-[#102638] shadow-sm transition hover:bg-[#c3f6df] sm:px-4 sm:text-sm">
+            <button onClick={onAuthClick} className="hidden md:block rounded-xl bg-[#a9f0d1] px-3 py-2 text-xs font-bold text-[#102638] shadow-sm transition hover:bg-[#c3f6df] sm:px-4 sm:text-sm">
               {loginEnabled ? t("Prijava") : t("Registracija")}
             </button>
           ) : null}

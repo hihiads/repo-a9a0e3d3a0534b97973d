@@ -35,7 +35,7 @@ import { getDevicePosition, quietLocation } from './services/deviceLocation';
 import { API_ROOT, isNativeApp } from './services/platform';
 import NativeTabBar, { type NativeTab } from './components/NativeTabBar';
 import DeleteAccountDialog from './components/DeleteAccountDialog';
-import { Bell, CalendarDays, ChevronRight, Navigation, Gem, History, LocateFixed, MapPin, Search as SearchIcon, Moon, Ticket } from 'lucide-react';
+import { Bell, CalendarDays, ChevronRight, Navigation, Gem, History, LocateFixed, LogIn, LogOut, MapPin, Search as SearchIcon, Moon, Ticket } from 'lucide-react';
 import { alertsAllowed, showAlert } from './services/alerts';
 import InstallAppPrompt from './components/InstallAppPrompt';
 import ZetDownPopup from './components/ZetDownPopup';
@@ -706,6 +706,24 @@ function App() {
       </button>
     </>
   );
+  // Na mobitelu je u zaglavlju samo glavna radnja, a ostalo (i račun) u izborniku; na širem zaslonu to stoji uz kartu
+  const mobileAction = <button type="button" onClick={() => { setShowMapMenu(false); if (planning) setShowPlanner(true); else setShowSchedule('menu'); }} className="transit-header-action">
+    {planning ? <Navigation size={16} aria-hidden="true" /> : <CalendarDays size={16} aria-hidden="true" />}{planning ? t("Kamo ideš?") : t("Vozni red")}
+  </button>;
+  const webMenu = <>
+    <div className="mb-1 grid gap-1 border-b border-slate-300/60 pb-1 md:hidden">
+      {planning && <button type="button" className="transit-menu-row" onClick={() => { setShowMapMenu(false); setShowSchedule('menu'); }}>
+        <CalendarDays size={19} aria-hidden="true" /><span>{t("Vozni red")}</span><ChevronRight size={17} aria-hidden="true" />
+      </button>}
+      <a href={`${networkHome}vehicle-history`} className="transit-menu-row"><History size={19} aria-hidden="true" /><span>{t("Povijest vozila")}</span><ChevronRight size={17} aria-hidden="true" /></a>
+      {user ? appearance.design === 'classic' && <button type="button" className="transit-menu-row" onClick={() => { setShowMapMenu(false); void logout(); }}>
+        <LogOut size={19} aria-hidden="true" /><span>{t("Odjava")}</span>
+      </button> : authReady && (authStatus.loginEnabled || authStatus.registrationEnabled) && <button type="button" className="transit-menu-row" onClick={() => { setShowMapMenu(false); setShowAuthModal(true); }}>
+        <LogIn size={19} aria-hidden="true" /><span>{authStatus.loginEnabled ? t("Prijava") : t("Registracija")}</span><ChevronRight size={17} aria-hidden="true" />
+      </button>}
+    </div>
+    {menuContent}
+  </>;
   // Točka odabrana na karti: dugim pritiskom postaje odredište, a iz planera polje koje se upravo bira
   const pickPoint = (lat: number, lon: number) => {
     setPlanDraft(draft => ({ ...draft, [pickingPlace ?? 'to']: { name: t("Točka na karti"), kind: 'point', lat, lon } }));
@@ -950,10 +968,10 @@ function App() {
         searchOpen={showVehicleSearch}
         onSearchToggle={() => { setShowVehicleSearch(!showVehicleSearch); setShowMapMenu(false); }}
         searchContent={searchContent}
-        menuContent={menuContent}
+        menuContent={webMenu}
+        mobileAction={mobileAction}
       />
 
-      <div className="transit-compact-actions">{scheduleAction}{historyAction}</div>
       {selectedCity.status === 'unavailable' && <p className="bg-amber-50 px-3 py-2 text-sm text-amber-900">{t("Podaci za") + " "}{selectedCity.name}{" " + t("još nisu dostupni.")}</p>}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row"
         onPointerDownCapture={event => reportActivity(event.nativeEvent)}

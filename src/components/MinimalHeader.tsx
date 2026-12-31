@@ -18,6 +18,7 @@ export default function MinimalHeader({
   menuOpen,
   onMenuToggle,
   menuContent,
+  mobileAction,
   pragueAvailable = false,
   searchOpen,
   onSearchToggle,
@@ -64,8 +65,9 @@ export default function MinimalHeader({
           <button type="button" aria-label={t("Izbornik")} aria-expanded={menuOpen} aria-controls="site-menu" onClick={onMenuToggle} className={button}>
             <span aria-hidden="true">≡</span><span className="hidden min-[380px]:inline">{t("Izbornik")}</span>
           </button>
+          <div className="md:hidden">{mobileAction}</div>
           {!user && authReady && (loginEnabled || registrationEnabled) && (
-            <button type="button" onClick={onAuthClick} className="min-h-10 bg-[color:var(--ink)] px-3 text-xs font-bold uppercase text-[color:var(--paper)] hover:bg-[color:var(--signal)] hover:text-black">
+            <button type="button" onClick={onAuthClick} className="hidden md:block min-h-10 bg-[color:var(--ink)] px-3 text-xs font-bold uppercase text-[color:var(--paper)] hover:bg-[color:var(--signal)] hover:text-black">
               {loginEnabled ? t("Prijava") : t("Registracija")}
             </button>
           )}
