@@ -82,14 +82,14 @@ while true; do
   # Asking every 10 s gets closer to the moment a file is made; once it was too early, stay about 2 s behind that moment
   now_us=${EPOCHREALTIME/[.,]/} pause=$step # the decimal sign depends on the language
   start=$((now_us / 1000))
-  if ! from_zet -m 20 --max-filesize 8388608 -o live "$zet/gtfs-rt-protobuf"; then
-    now="ZET ne odgovara" pause=$((fails++ ? 60000 : 15000)) step=10000
+  if ! from_zet -m 10 --max-filesize 8388608 -o live "$zet/gtfs-rt-protobuf"; then
+    now="ZET ne odgovara" pause=$((fails++ ? 60000 : 15000)) step=10000 # one request sometimes hangs
   elif cmp -s live last; then
-    fails=0 step=10850 pause=13000
+    step=10850 pause=13000
     # Not made yet: nothing to send. If ZET's file stands still, the server must see that too
     now=$state
-  elif ! has=$(gzip -c live | to_site -m 20 -H 'Content-Type: application/x-protobuf' -H 'Content-Encoding: gzip' --data-binary @- "$site/live"); then
-    now="Transitly ne prima podatke" pause=60000
+  elif ! has=$(gzip -c live | to_site -m 10 -H 'Content-Type: application/x-protobuf' -H 'Content-Encoding: gzip' --data-binary @- "$site/live"); then
+    now="Transitly ne prima podatke" pause=$((fails++ ? 60000 : 15000)) step=10000
   else
     now="Radi: polozaji se salju" fails=0
     cp live last
