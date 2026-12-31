@@ -47,7 +47,7 @@ systemctl mask $SLEEP
 
 cat > /usr/local/bin/transitly-zet <<'PROGRAM'
 #!/bin/bash
-# ZET's live positions to Transitly as soon as ZET makes a new file (every 11 s). Every 10 min: ZET's announcements. The timetable only when the server does not have the current one.
+# Every 10 s: ZET's live positions to Transitly. Every 10 min: ZET's announcements. The timetable only when the server does not have the current one.
 set -uo pipefail
 zet=https://www.zet.hr
 site=https://transitly.eu/api/zet-feed
@@ -75,24 +75,15 @@ news() {
   echo "Obavijesti: poslano RSS-ova $sent"
 }
 
-latest='' check=0 retry=0 state='' newsat=0 step=10000 fails=0
-: > last
+latest='' check=0 retry=0 state='' newsat=0
 while true; do
-  # ZET makes a file every 10.95 s and refuses quick repeated requests, so never ask again sooner than 10 s.
-  # Asking every 10 s gets closer to the moment a file is made; once it was too early, stay about 2 s behind that moment
-  now_us=${EPOCHREALTIME/[.,]/} pause=$step # the decimal sign depends on the language
-  start=$((now_us / 1000))
-  if ! from_zet -m 10 --max-filesize 8388608 -o live "$zet/gtfs-rt-protobuf"; then
-    now="ZET ne odgovara" pause=$((fails++ ? 60000 : 15000)) step=10000 # one request sometimes hangs
-  elif cmp -s live last; then
-    step=10850 pause=13000
-    # Not made yet: nothing to send. If ZET's file stands still, the server must see that too
-    now=$state
-  elif ! has=$(gzip -c live | to_site -m 10 -H 'Content-Type: application/x-protobuf' -H 'Content-Encoding: gzip' --data-binary @- "$site/live"); then
-    now="Transitly ne prima podatke" pause=$((fails++ ? 60000 : 15000)) step=10000
+  pause=10 start=$EPOCHSECONDS
+  if ! from_zet -m 20 --max-filesize 8388608 -o live "$zet/gtfs-rt-protobuf"; then
+    now="ZET ne odgovara" pause=60
+  elif ! has=$(gzip -c live | to_site -m 20 -H 'Content-Type: application/x-protobuf' -H 'Content-Encoding: gzip' --data-binary @- "$site/live"); then
+    now="Transitly ne prima podatke" pause=60
   else
-    now="Radi: polozaji se salju" fails=0
-    cp live last
+    now="Radi: polozaji se salju"
     if ((SECONDS >= check)); then
       latest=$(from_zet -m 20 -I "$zet/gtfs-scheduled/latest" | tr -d '\r' | sed -n 's/^etag: //Ip' | tail -1)
       check=$((SECONDS + 1800))
@@ -109,10 +100,8 @@ while true; do
   [ "$now" = "$state" ] || echo "$now"
   state=$now
   # The pause counts from the start of the round, so that a slow transfer does not stretch it
-  now_us=${EPOCHREALTIME/[.,]/}
-  rest=$((pause - now_us / 1000 + start))
-  rest=$((rest < 1000 ? 1000 : rest > pause ? pause : rest))
-  sleep "$((rest / 1000)).$(printf %03d $((rest % 1000)))"
+  rest=$((pause - EPOCHSECONDS + start))
+  sleep $((rest < 1 ? 1 : rest > pause ? pause : rest))
 done
 PROGRAM
 chmod 755 /usr/local/bin/transitly-zet

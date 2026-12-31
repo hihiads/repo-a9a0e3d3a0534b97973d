@@ -10,7 +10,8 @@ import { byteLimit } from './gtfsArchive.js';
 import { mergeZetNews, parseZetNews } from './zetNews.js';
 
 const digest = text => createHash('sha256').update(text).digest();
-const LIVE_MS = 60_000;
+// Zahtjev s laptopa ponekad zapne pa 80-90 s nema novih podataka; dotad vozila voze po procjeni
+const LIVE_MS = 120_000;
 export const scheduleUrl = 'https://www.zet.hr/gtfs-scheduled/latest';
 
 /**

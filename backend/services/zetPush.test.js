@@ -26,7 +26,9 @@ test('live positions need the key, are unpacked, and expire', async t => {
     assert.equal((await post('live', '')).status, 400);
     const sent = await post('live', gzipSync('feed'), { 'content-encoding': 'gzip' });
     assert.deepEqual([sent.status, await sent.text(), push.live().toString()], [200, '', 'feed']);
-    t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 61_000 });
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 95_000 });
+    assert.equal(push.live()?.toString(), 'feed', 'one stuck laptop request does not empty the map');
+    t.mock.timers.setTime(Date.now() + 30_000);
     assert.equal(push.live(), null);
   });
 });
