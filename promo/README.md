@@ -45,7 +45,7 @@ ElevenLabs and Buffer keys are added by the environment's network proxy. There i
 - 5–7 spoken lines of 2–6 words. Look at the views in `publish.py status` and do more of what did well.
 - Wide framing: whole bodies visible, never a face filling the screen. Something new in every video: place, prop, weather, costume, structure. Pigeons are the running gag.
 - Description: long (600–1200 characters), funny, in natural Croatian, with a question for the comments, and exactly 5 hashtags.
-- Already used: walking vs tram, friend "arriving", granny who knows, Zagreb pigeon, three trams at once, four types of passengers, ZET live, HŽPP live, night lines, asking for directions to the zoo, rare vehicle, quiz at the stop, race to Maksimir, "još pet minuta", detective, the visitor from Zagreb who waits for a tram in Rijeka while a seagull steals the burek.
+- Already used: walking vs tram, friend "arriving", granny who knows, Zagreb pigeon, three trams at once, four types of passengers, ZET live, HŽPP live, night lines, asking for directions to the zoo, rare vehicle, quiz at the stop, race to Maksimir, "još pet minuta", detective, the visitor from Zagreb who waits for a tram in Rijeka while a seagull steals the burek, granny riding a tram from her armchair, the stairs to Trsat, the late train and the coffee.
 
 ## Croatian and the voice
 
@@ -74,5 +74,7 @@ A scene builds its objects once and sets `window.setTime = async t => {...}`, wh
 - `runCam([{t,p,p2,l,f}],t)`, `label('')(t,from,to,x,y,rot,text)`, `dom('note',…)`, `flash`, `drawCaps(C,t,{top})`, `drawBrand(t,ev.brand)`, `render()`.
 - `buildRecPhone().userData.set(t,from,to,DATA.clips,{x,y,k,ry})` plays the filmed app; y −.235, k 1.02 shows the whole phone, y −.03, k 1.36 brings the vehicle card close.
 - 3D ride: `capture.cjs <slug> <name> '[["goto","/rijeka/","3d"],["click","Pretraži vozila i stajališta"],["fill","#vehicle-search input",0,"<garage number>"],["wait",5],["clickCss","#vehicle-search ul button"],["wait",30],["hide"],["wait",15],["press","Vozi se s njim"],["roll",90]]'` films only the map while the camera dives to the bus and follows it. `buildFull()(t,from,to,DATA.clips[i])` shows it over the whole picture (see example/rijeka). Without `hide` and with `["click","Vozi se s njim"]` the vehicle card stays, for the phone. Take a number that `/api/vehicles/<zagreb|rijeka>` shows moving. Allow two minutes per 100 frames.
+- Simulated traffic (only when the owner asks for it): a 4th argument `zet`, `autotrolej` or `hzpp` to `capture.cjs` fills the map with made-up vehicles from `sim.cjs` at a fixed daytime. Only our own browser sees them. Every shot with such a map must carry the label "SIMULIRANI PRIKAZ" (`label()`), and the description must say that the positions are made up. Filmed vehicles: tram 6 `102417`, bus 2 `742`, train `7777`.
+- Railway: `station({name,peron,hall})` (platform, canopy, clock; `hall:false` for a small stop) and `train({num,dest})` (red and white 6112, `placeZ`/`open` like a tram), plus `suitcase()` and `railCap(head)`.
 - Props: `confetti`, `fall` (snow, leaves), `seasons`, `snowHat`, `beard`, `nest`, `car` (also taxi), `snail`, `banner`, `burek`. Build new ones from `mesh`, `rbox`, `cyl`, `sph`, `ctex`.
 - TikTok covers the bottom 18 % and the right 12 % of the screen: keep text and faces out of there.
