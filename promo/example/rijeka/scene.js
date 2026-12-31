@@ -1,7 +1,7 @@
 // Zagrepčanin u Rijeci čeka tramvaj; nema tramvaja, ima Autotrolej i galeba koji krade burek
 import * as E from '/web/engine.js';import * as Q from '/web/props.js';
 const {seg,on,lerp,eo,eio,eb,cl,POSE,track,THREE,G,mesh,toon,flat,rbox,cyl,ctex,scene,PI}=E;
-const {lines:L,ev:K,clips:R}=E.DATA,C=E.buildCaps(L),H=.14,V={line:'32',dest:'RIJEKA',num:'742',stop:'JELAČIĆEV TRG',plates:['32']};
+const {lines:L,ev:K,clips:R}=E.DATA,C=E.buildCaps(L),H=.14,V={line:'2',dest:'SRDOČI',num:'761',stop:'FIUMARA A',plates:['1','2','7']};
 await E.buildStreet({sky:'day',tracks:false,rijeka:true,stopName:V.stop,plates:V.plates});
 const D=E.stick({hair:'tuft',shirt:0x2c83db,pack:0x1f4e8c,seed:4}),B=E.stick({hair:'bun',hairCol:0xdfe1ea,shirt:0x2a9d8f,skirt:0x264653,scarf:0xe8622a,scale:.93,seed:5,cane:1,face:{glasses:'#8a3b2e',wrinkle:1}}),P=E.pigeon({scale:.9,seed:2,tie:0x2c83db}),U=E.pigeon({scale:1.5,gull:true,seed:1}),U2=E.pigeon({scale:1.1,gull:true,seed:6});
 const bk=E.burek(D.userData.aR.e),beak=G();beak.position.set(0,-.36,.25);U.traverse(o=>o.castShadow=false);U.userData.hd.add(beak);const bk2=E.burek(beak);
