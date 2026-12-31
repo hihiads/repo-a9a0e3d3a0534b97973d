@@ -47,7 +47,7 @@ systemctl mask $SLEEP
 
 cat > /usr/local/bin/transitly-zet <<'PROGRAM'
 #!/bin/bash
-# Every 10 s: ZET's live positions to Transitly. Every 10 min: ZET's announcements. The timetable only when the server does not have the current one.
+# ZET's live positions to Transitly as soon as ZET makes a new file (every 11 s). Every 10 min: ZET's announcements. The timetable only when the server does not have the current one.
 set -uo pipefail
 zet=https://www.zet.hr
 site=https://transitly.eu/api/zet-feed
@@ -75,15 +75,21 @@ news() {
   echo "Obavijesti: poslano RSS-ova $sent"
 }
 
-latest='' check=0 retry=0 state='' newsat=0
+latest='' check=0 retry=0 state='' newsat=0 sent=-60
+: > last
 while true; do
-  pause=10 start=$EPOCHSECONDS
+  # The next file is due 11 s after this one: ask shortly before that, then every 2 s until it is there
+  pause=9 start=$EPOCHSECONDS
   if ! from_zet -m 20 --max-filesize 8388608 -o live "$zet/gtfs-rt-protobuf"; then
     now="ZET ne odgovara" pause=60
+  # The same file is sent again only so that the server knows this computer is alive
+  elif cmp -s live last && ((SECONDS - sent < 20)); then
+    pause=2
   elif ! has=$(gzip -c live | to_site -m 20 -H 'Content-Type: application/x-protobuf' -H 'Content-Encoding: gzip' --data-binary @- "$site/live"); then
     now="Transitly ne prima podatke" pause=60
   else
-    now="Radi: polozaji se salju"
+    now="Radi: polozaji se salju" sent=$SECONDS
+    cp live last
     if ((SECONDS >= check)); then
       latest=$(from_zet -m 20 -I "$zet/gtfs-scheduled/latest" | tr -d '\r' | sed -n 's/^etag: //Ip' | tail -1)
       check=$((SECONDS + 1800))
