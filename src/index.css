@@ -75,6 +75,13 @@ html[data-theme='dark'] .leaflet-control-zoom a { background:#17212d !important;
 html[data-theme='dark'] .leaflet-popup-content-wrapper, html[data-theme='dark'] .leaflet-popup-tip { background:#17212d; color:#e2e8f0; }
 html[data-theme='dark'] .leaflet-container a.leaflet-popup-close-button { color:#cbd5e1; }
 html[data-theme='dark'] .leaflet-container a.leaflet-popup-close-button:hover { color:#fff; }
+html[data-theme='dark'] .maplibregl-popup-content { background:#17212d; color:#e2e8f0; }
+html[data-theme='dark'] .maplibregl-popup-close-button:hover { background-color:#263545; }
+/* Strelica je trokut od obruba: boji se samo strana prema oblačiću */
+html[data-theme='dark'] .maplibregl-popup[class*='anchor-top'] .maplibregl-popup-tip { border-bottom-color:#17212d; }
+html[data-theme='dark'] .maplibregl-popup[class*='anchor-bottom'] .maplibregl-popup-tip { border-top-color:#17212d; }
+html[data-theme='dark'] .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color:#17212d; }
+html[data-theme='dark'] .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color:#17212d; }
 
 /* Placeholderi: Tailwindov zadani gray-400 ima kontrast samo 2,5:1 na bijeloj pozadini */
 input::placeholder, textarea::placeholder { color:#6b7280; opacity:1; }
