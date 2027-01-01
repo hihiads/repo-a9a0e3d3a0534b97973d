@@ -18,7 +18,8 @@ const clock = seconds => `${String(Math.floor(seconds / 3600) % 24).padStart(2, 
 const minutes = seconds => Math.floor(seconds / 60);
 
 export const validTripId = id => typeof id === 'string' && /^[\w.:-]{1,80}$/.test(id);
-export const recentDays = (now = Date.now()) => Array.from({ length: KEEP_DAYS }, (_, back) => dayOf(now - back * DAY_MS));
+// Oduzima se od datuma, a ne od trenutka: dan pomicanja sata ima 23 ili 25 sati
+export const recentDays = (now = Date.now()) => Array.from({ length: KEEP_DAYS }, (_, back) => new Date(Date.parse(dayOf(now)) - back * DAY_MS).toISOString().slice(0, 10));
 export const parseCode = text => {
   const code = String(text ?? '').toUpperCase().replace(/[\s-]/g, '');
   return code.length === 10 && [...code].every(char => ALPHABET.includes(char)) ? code : null;

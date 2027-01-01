@@ -53,3 +53,33 @@ test('costly pages pause only when the server is both slow and busy', () => serv
   assert.equal((await get('/plan')).status, 200);
   assert.equal(sent.length, 1);
 }));
+
+test('the last allowed request still passes', () => serve({ perMinute: 3 }, async ({ get }) => {
+  const answers = [];
+  for (let i = 0; i < 4; i++) answers.push((await get('/ip')).status);
+  assert.deepEqual(answers, [200, 200, 200, 429]);
+}));
+
+test('one IPv6 household counts as one visitor, another is separate', () => serve({ perMinute: 2 }, async ({ get }) => {
+  const ask = ip => get('/ip', { 'cf-connecting-ip': ip }).then(({ status }) => status);
+  assert.deepEqual([await ask('2a05:4f46::1'), await ask('2a05:4f46::2'), await ask('2a05:4f46::3'), await ask('2a05:4f47::1')], [200, 200, 429, 200]);
+}));
+
+test('a nonsense visitor address is ignored', () => serve({}, async ({ get }) => {
+  const answer = await get('/ip', { 'cf-connecting-ip': '<script>' });
+  assert.equal(answer.status, 200);
+  assert.match(await answer.text(), /127\.0\.0\.1/);
+}));
+
+test('a mail that cannot be sent does not stop the defence', () => serve({ perMinute: 1, notify: () => { throw new Error('mail'); } }, async ({ get }) => {
+  await get('/ip');
+  assert.equal((await get('/ip')).status, 429);
+  assert.equal((await get('/ip')).status, 429);
+}));
+
+test('a refused visitor is told when to return', () => serve({ perMinute: 1 }, async ({ get }) => {
+  await get('/ip');
+  const { headers } = await get('/ip');
+  assert.equal(headers.get('retry-after'), '600');
+  assert.equal(headers.get('cache-control'), 'no-store');
+}));
