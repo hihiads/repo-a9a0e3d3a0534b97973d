@@ -346,6 +346,36 @@ export function DashboardPlusGifts({ request }: { request: AdminRequest }) {
   </AdminSection>;
 }
 
+/** Moderatori zastoja i mjesta koja su sakrili s karte */
+export function DashboardJams({ request }: { request: AdminRequest }) {
+  const moderators = usePanel<{ email: string; emailVerified: boolean }[]>(request, '/dashboard/jam-moderators', []);
+  const places = usePanel<{ _id: string; lat: number; lon: number; lines: string[]; expiresAt: string | null }[]>(request, '/dashboard/jam-places', []);
+  const [email, setEmail] = useState('');
+  const save = (target: string, active: boolean) => moderators.act(async () => {
+    await request('/dashboard/jam-moderator', edit('PUT', { email: target, active }));
+    setEmail('');
+  });
+  return <AdminSection title="Zastoji tramvaja">
+    <form className="space-y-3" onSubmit={event => { event.preventDefault(); void save(email.trim(), true); }}>
+      <p className="text-sm text-slate-600">{t("Moderator na karti dodirne zastoj i sakrije ga ako to nije zastoj, npr. kolonu na ulazu u spremište. Treba račun s potvrđenim emailom.")}</p>
+      <label className="block text-sm">{t("Email korisničkog računa")}<input type="email" required maxLength={254} className={input} value={email} onChange={event => setEmail(event.target.value)} /></label>
+      <button className={primary} disabled={moderators.busy}>{t("Dodaj moderatora")}</button>
+    </form>
+    <ul className="divide-y divide-slate-200 text-sm">{moderators.data.map(row => <li key={row.email} className="flex flex-wrap items-center justify-between gap-2 py-2">
+      <span className="break-all">{row.email}{!row.emailVerified && ` · ${t("email nije potvrđen")}`}</span>
+      <button type="button" className={button} disabled={moderators.busy} onClick={() => void save(row.email, false)}>{t("Ukloni")}</button>
+    </li>)}</ul>
+    <Result message={moderators.message} />
+    <p className="text-sm font-semibold">{t("Skrivena mjesta")}</p>
+    {!places.busy && !places.data.length && <p className="text-sm">{t("Nijedno mjesto nije skriveno.")}</p>}
+    <ul className="divide-y divide-slate-200 text-sm">{places.data.map(place => <li key={place._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+      <span>{t("Linije: {0}", place.lines.join(', '))} · <a className="underline" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lon}#map=18/${place.lat}/${place.lon}`}>{t("Karta")}</a> · {place.expiresAt ? formatZagreb(place.expiresAt) : t("zauvijek")}</span>
+      <button type="button" className={button} disabled={places.busy} onClick={() => void places.act(() => request(`/dashboard/jam-places/${place._id}`, edit('DELETE')))}>{t("Vrati na kartu")}</button>
+    </li>)}</ul>
+    <Result message={places.message} />
+  </AdminSection>;
+}
+
 export function DashboardFeedback({ request }: { request: AdminRequest }) {
   const path = '/dashboard/feedback';
   const panel = usePanel<Feedback[]>(request, path, []);

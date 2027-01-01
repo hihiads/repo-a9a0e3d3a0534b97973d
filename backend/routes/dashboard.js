@@ -7,12 +7,18 @@ import { addBulletin, auditDashboard, cleanText, dashboardCollection, feedbackCo
   parseBulletin, readDashboardSettings, saveDashboardSettings } from '../services/dashboard.js';
 import { sendOpsAlert } from '../services/email.js';
 import { busFleetStatus, importBusFleet } from '../services/busRegistrations.js';
+import { listJamPlaces, showJamPlace } from '../services/jamPlaces.js';
 import { moderateVehicleNotice, readVehicleNotices } from '../services/vehicleReports.js';
 import { isZetTramId, zetTramIdFor } from '../services/zetTramIds.js';
 
 const router = express.Router();
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const zetId = /^\d{1,8}$/;
+// Registracija sprema Gmail adrese bez točaka i dodatka iza "+" (normalizeEmail), pa se traže oba oblika
+const accountEmails = email => {
+  const [local, domain] = email.split('@');
+  return [email, ['gmail.com', 'googlemail.com'].includes(domain) ? `${local.split('+')[0].replace(/\./g, '')}@gmail.com` : email];
+};
 const settingsKeys = ['hideLiveVehicles', 'pauseReports', 'statusMessage', 'siteClosed'];
 
 router.get('/controls', asyncRoute(async (req, res) => {
@@ -163,10 +169,7 @@ router.put('/plus-gift',
   body('active').isBoolean(),
   asyncRoute(async (req, res) => {
     if (!validationResult(req).isEmpty() || typeof req.body.active !== 'boolean') return res.sendStatus(400);
-    // Registracija sprema Gmail adrese bez točaka i dodatka iza "+" (normalizeEmail), pa se traže oba oblika
-    const [local, domain] = req.body.email.split('@');
-    const gmail = ['gmail.com', 'googlemail.com'].includes(domain) ? `${local.split('+')[0].replace(/\./g, '')}@gmail.com` : req.body.email;
-    const user = await User.findOne({ email: { $in: [req.body.email, gmail] } }).select('email emailVerified +premiumDesignPurchasedAt +premiumDesignPaymentId').lean();
+    const user = await User.findOne({ email: { $in: accountEmails(req.body.email) } }).select('email emailVerified +premiumDesignPurchasedAt +premiumDesignPaymentId').lean();
     if (!user) return res.status(404).json({ error: 'Račun nije pronađen.' });
     const gift = typeof user.premiumDesignPaymentId === 'string' && user.premiumDesignPaymentId.startsWith('gift:');
     if (req.body.active) {
@@ -180,6 +183,29 @@ router.put('/plus-gift',
     await auditDashboard(req.body.active ? 'plus.gift' : 'plus.ungift');
     res.json({ email: user.email, active: req.body.active, emailVerified: Boolean(user.emailVerified) });
   }));
+
+// Moderatori zastoja: na karti smiju sakriti kolonu tramvaja koja nije zastoj
+router.get('/jam-moderators', asyncRoute(async (req, res) => {
+  res.json(await User.find({ jamModerator: true }).select('email emailVerified -_id').sort('email').limit(100).lean());
+}));
+router.put('/jam-moderator',
+  body('email').isString().bail().trim().toLowerCase().isLength({ max: 254 }).isEmail(),
+  body('active').isBoolean(),
+  asyncRoute(async (req, res) => {
+    if (!validationResult(req).isEmpty() || typeof req.body.active !== 'boolean') return res.sendStatus(400);
+    const user = await User.findOneAndUpdate({ email: { $in: accountEmails(req.body.email) } },
+      req.body.active ? { $set: { jamModerator: true } } : { $unset: { jamModerator: '' } }).select('email emailVerified').lean();
+    if (!user) return res.status(404).json({ error: 'Račun nije pronađen.' });
+    await auditDashboard(req.body.active ? 'jam.moderator_add' : 'jam.moderator_remove');
+    res.json({ email: user.email, emailVerified: Boolean(user.emailVerified) });
+  }));
+router.get('/jam-places', asyncRoute(async (req, res) => res.json(await listJamPlaces())));
+router.delete('/jam-places/:id', asyncRoute(async (req, res) => {
+  if (!uuid.test(req.params.id)) return res.sendStatus(400);
+  if (!await showJamPlace(req.params.id)) return res.sendStatus(404);
+  await auditDashboard('jam.show');
+  res.sendStatus(204);
+}));
 
 router.get('/feedback', asyncRoute(async (req, res) => {
   const rows = await (await feedbackCollection()).find({ expiresAt: { $gt: new Date() } }, { projection: { photo: 0 } })

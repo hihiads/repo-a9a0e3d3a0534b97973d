@@ -49,6 +49,7 @@ const userSchema = new mongoose.Schema({
   rareVehicleFollows: { type: [rareVehicleFollowSchema], default: undefined, select: false },
   rareAlertDay: { type: new mongoose.Schema({ date: String, vehicles: [String] }, { _id: false }), select: false },
   vehicleReportsBlockedUntil: { type: Date, select: false },
+  jamModerator: { type: Boolean, default: undefined, select: false },
   premiumDesignPurchasedAt: { type: Date, default: null, select: false },
   premiumDesignCheckoutAttempt: { type: designCheckoutAttemptSchema, default: null, select: false },
   premiumDesignPaymentId: { type: String, default: null, select: false },

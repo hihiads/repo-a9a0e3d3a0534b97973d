@@ -47,6 +47,8 @@ export interface AuthUser {
   email: string;
   emailVerified: boolean;
   createdAt: string;
+  /** Smije s karte maknuti zastoj koji to nije */
+  jamModerator?: boolean;
 }
 
 export interface AuthResponse {

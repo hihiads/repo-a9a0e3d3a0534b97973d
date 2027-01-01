@@ -5,7 +5,7 @@ import { t } from '../../services/i18n';
 import { lightDevice } from '../../services/mapPower';
 import { API_ROOT } from '../../services/platform';
 import { HeadingTracker } from '../../services/vehicleHeading';
-import { jamLabel, jamTexts } from '../../services/tramJams';
+import { jamActions, jamLabel, jamTexts } from '../../services/tramJams';
 import type { BikeStation, Stop, TramJam } from '../../types';
 import { baseStyle, FONT_BOLD, LABELS_ABOVE } from '../baseStyle';
 import { LEAN_MAP } from '../glSetup';
@@ -87,7 +87,16 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
       const id = String(hit.properties.id);
       if (hit.layer.id.startsWith('jam')) {
         const jam = latest.current.jams?.find(item => item.id === id);
-        if (jam) new Popup({ offset: 10 }).setLngLat(event.lngLat).setDOMContent(infoCard(jamTexts(jam))).addTo(map);
+        if (jam) {
+          const card = infoCard(jamTexts(jam)), popup = new Popup({ offset: 10 }).setLngLat(event.lngLat).setDOMContent(card).addTo(map), hide = latest.current.onHideJam;
+          if (hide) for (const [text, always] of jamActions()) {
+            const button = document.createElement('button');
+            button.type = 'button'; button.textContent = text;
+            button.className = 'mt-2 block min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold';
+            button.onclick = () => { popup.remove(); hide(jam, always); };
+            card.append(button);
+          }
+        }
       } else if (hit.layer.id === 'stops') {
         const stop = [...latest.current.stops, ...latest.current.routeStops ?? []].find(item => item.id === id);
         if (stop) latest.current.onStopClick(stop);

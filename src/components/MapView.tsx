@@ -12,7 +12,7 @@ import { followFleet, setMotionPaused } from '../services/markerMotion';
 import { Fleet } from './city3d/fleet';
 import { VehicleIconStyle } from '../services/vehicleIconStyle';
 import BaseLayer from './BaseLayer';
-import { jamLabel, jamTexts } from '../services/tramJams';
+import { jamActions, jamLabel, jamTexts } from '../services/tramJams';
 
 /** Zadnji pogled na kartu (Leaflet zoom); prenosi se između 2D i 3D karte */
 export interface MapPosition { center: [number, number]; zoom: number }
@@ -43,6 +43,8 @@ export interface MapViewProps {
   bikeStations?: BikeStation[];
   /** Zastoji tramvaja */
   jams?: TramJam[];
+  /** Samo moderator zastoja */
+  onHideJam?: (jam: TramJam, always: boolean) => void;
   /** Dugi pritisak (ili desni klik) na kartu; uz `picking` i običan dodir */
   onPickPoint?: (lat: number, lon: number) => void;
   picking?: boolean;
@@ -163,13 +165,15 @@ function BikeMarkers({ stations }: { stations: BikeStation[] }) {
   </CircleMarker>)}</>;
 }
 
-function JamInfo({ jam }: { jam: TramJam }) {
+function JamInfo({ jam, onHide }: { jam: TramJam; onHide?: MapViewProps['onHideJam'] }) {
   const [title, lines, trams, minutes, note] = jamTexts(jam);
   return <div className="p-1">
     <div className="font-bold">{title}</div>
     <div className="text-sm font-semibold">{lines}</div>
     <div className="text-sm">{trams} · {minutes}</div>
     <div className="mt-1 text-[11px] text-slate-500">{note}</div>
+    {onHide && jamActions().map(([text, always]) => <button key={text} type="button" onClick={() => onHide(jam, always)}
+      className="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-900">{text}</button>)}
   </div>;
 }
 
@@ -300,6 +304,7 @@ export default function MapView({
   onUserMove,
   bikeStations = [],
   jams = [],
+  onHideJam,
   onPickPoint,
   picking = false,
   position,
@@ -379,7 +384,7 @@ export default function MapView({
       {jams.map(jam => (
         <Polyline key={`jam-${jam.id}`} positions={jam.path} pathOptions={{ color: '#dc2626', weight: 14, opacity: 0.55 }}>
           <Tooltip permanent interactive direction="top" className="jam-label">{jamLabel(jam)}</Tooltip>
-          <Popup><JamInfo jam={jam} /></Popup>
+          <Popup><JamInfo jam={jam} onHide={onHideJam} /></Popup>
         </Polyline>
       ))}
 

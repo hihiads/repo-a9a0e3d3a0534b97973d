@@ -53,6 +53,7 @@ import { createVehicleHistory, historyDates, readVehicleHistory, recordVehicleHi
 import { createPlusRecorder, validDay, validZetId } from './services/plusData.js';
 import { createOffRouteTracker } from './services/offRoute.js';
 import { createTramJams } from './services/tramJams.js';
+import { hideJam, visibleJams } from './services/jamPlaces.js';
 import { nightRouteIds } from './services/nightLines.js';
 import { bikeStations } from './services/bikeShare.js';
 import { createTrainDetails } from './services/trainDetails.js';
@@ -931,7 +932,7 @@ async function fetchRealtimeVehicles() {
 
 // Položaji po voznom redu dok nema podataka uživo; računaju se najviše svakih 5 s za sve korisnike
 const travelTimes = createTravelTimes(process.env.MONGODB_URI ? () => dashboardCollection('zet_travel_times') : undefined);
-const planned = { zagreb: { compute: createPlannedPositions(travelTimes) }, praha: { compute: createPlannedPositions() }, rijeka: { compute: createPlannedPositions() },
+const planned = { zagreb: { compute: createPlannedPositions(travelTimes, zetPush.learned) }, praha: { compute: createPlannedPositions() }, rijeka: { compute: createPlannedPositions() },
   ...Object.fromEntries(TIMETABLE_CITIES.map(({ id }) => [id, { compute: createPlannedPositions() }])) };
 function plannedVehicles(cityId) {
   const data = cityData(cityId), state = planned[cityId], now = Date.now();
@@ -1246,6 +1247,7 @@ app.get('/api/vehicles/:cityId', (req, res, next) => {
     });
   }
 
+  const jams = realtime.jams?.length ? await visibleJams(realtime.jams) : [];
   res.set({
     'Cache-Control': 'public, max-age=0, s-maxage=5',
     'Cloudflare-CDN-Cache-Control': 'public, max-age=5'
@@ -1253,7 +1255,7 @@ app.get('/api/vehicles/:cityId', (req, res, next) => {
     status: 'live',
     message: `Prikazano ${realtime.vehicles.length} vozila uživo`,
     vehicles: cityId === 'zagreb' ? currentPositions(realtime.vehicles) : realtime.vehicles,
-    ...(realtime.jams?.length && { jams: realtime.jams }),
+    ...(jams.length && { jams }),
     staleVehiclesDropped: realtime.staleVehiclesDropped,
     lastUpdate: { praha: prahaRealtime, rijeka: rijekaRealtime }[cityId]?.state.time ?? realtimeCacheTime,
     // Kad je ZET složio podatke; razlika do lastUpdate je put do nas
@@ -1385,6 +1387,19 @@ rateLimit({ ...reportLimit, limit: 6, keyGenerator: req => req.session.userId })
     return res.status(409).json({ error: 'Već ste prijavili ovu vožnju.' });
   }
   res.status(201).json({ message: 'Prijava je zaprimljena.' });
+}));
+
+// Moderator kojeg je odredio admin miče s karte zastoj koji to nije, npr. kolonu na ulazu u spremište
+app.post('/api/auth/hidden-jams', requireTrustedOrigin, rateLimit({ ...reportLimit, limit: 60 }), useAuthSession, requireAuth, asyncRoute(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const { id, always } = req.body ?? {};
+  if (typeof id !== 'string' || id.length > 100 || typeof always !== 'boolean') return res.sendStatus(400);
+  if (!await User.exists({ _id: req.session.userId, jamModerator: true, emailVerified: true })) return res.status(403).json({ error: 'Nemate pravo moderirati zastoje.' });
+  const jam = (await fetchRealtimeVehicles())?.jams?.find(item => item.id === id);
+  if (!jam) return res.status(404).json({ error: 'Zastoja više nema.' });
+  await hideJam(jam, always);
+  await auditDashboard(always ? 'jam.hide_always' : 'jam.hide', jam.lines.join(', '));
+  res.sendStatus(204);
 }));
 
 app.use('/api/auth', useAuthSession, attachUser, authRoutes);
@@ -2248,6 +2263,7 @@ adminRoutes.get('/system/status', asyncRoute(async (req, res) => {
     ...publicStatus(await readDashboardSettings()),
     vehicles: realtimeCache?.vehicles.length ?? 0,
     feedAlerts: realtimeCache?.alerts?.length ?? 0,
+    learned: zetPush.learned()?.report ?? null,
     hzppSearchError,
     rtFeedError,
     gtfsLoaded,

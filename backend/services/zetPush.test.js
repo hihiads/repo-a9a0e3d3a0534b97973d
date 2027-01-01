@@ -57,3 +57,13 @@ test('a timetable is stored, announced and reported back; a bad one leaves the o
     assert.equal(await (await post('live', 'feed')).text(), 'W/"a-1"');
   });
 });
+
+test('the learned table is kept, and a broken one does not replace it', async () => {
+  await serve({ key }, async (push, post) => {
+    const send = body => post('learned', gzipSync(JSON.stringify(body)), { 'content-type': 'application/json', 'content-encoding': 'gzip' });
+    assert.equal(push.learned(), null);
+    assert.equal((await send({ trust: 1, report: { day: '2027-01-04', before: 80, after: 70, samples: 9 }, roads: {} })).status, 204);
+    assert.equal((await send({ trust: 1 })).status, 400);
+    assert.equal(push.learned().report.after, 70);
+  });
+});
