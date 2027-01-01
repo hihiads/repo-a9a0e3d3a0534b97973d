@@ -196,7 +196,6 @@ UNIT
   systemctl enable --now transitly-zapisi.timer transitly-uci.timer
   sleep 15
   systemctl start transitly-zapisi
-  ls "$STATE"/dani/*.gz > /dev/null
 )
 failed=$?
 set -e

@@ -64,7 +64,7 @@ export function readFeed(bytes) {
 }
 
 function record() {
-  mkdirSync('dani', { recursive: true });
+  for (const name of ['dani', 'live']) mkdirSync(name, { recursive: true });
   const seen = new Map(), days = new Map(), done = [];
   for (const name of readdirSync('live').filter(name => /^\d+$/.test(name)).sort()) {
     try {
