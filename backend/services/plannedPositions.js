@@ -255,11 +255,15 @@ export function createPlannedPositions(travel = createTravelTimes(), learned = (
    * @param {object} data vozni red mreže
    * @param {Set<string>[]} days usluge koje voze danas i jučer (vožnje iza ponoći pripadaju jučerašnjem danu)
    * @param {number} seconds sekunde od ponoći
+   * @param live kašnjenja vožnji uživo { delayByTrip, cancelledTrips, at }: takvo je vozilo ondje gdje je po voznom redu bilo prije toliko sekundi
    */
-  function positions(data, days, seconds, now = Date.now()) {
-    prepare(data, days, seconds, now);
+  function positions(data, days, clock, now = Date.now(), live = null) {
+    prepare(data, days, clock, now);
     return kept.runs.flatMap(run => {
-      const { trip, stops, day } = run;
+      const { trip, stops, day } = run, tripId = String(trip.trip_id).trim();
+      // Oznaka vožnje ista je svaki dan: podatak uživo vrijedi za onu koja je sada bliže
+      const own = live && runOf(tripId, clock) === run, delay = own ? live.delayByTrip.get(tripId) ?? null : null, seconds = clock - (delay ?? 0);
+      if (own && live.cancelledTrips.has(tripId)) return [];
       if (seconds < stops[0].time || seconds >= stops.at(-1).time) return [];
       let index = 0;
       while (stops[index + 1].time <= seconds) index++;
@@ -277,9 +281,9 @@ export function createPlannedPositions(travel = createTravelTimes(), learned = (
       if (!Number.isFinite(place.lat) || !Number.isFinite(place.lon)) return [];
       const route = data.routesById.get(String(trip.route_id));
       return [{
-        id: `plan-${day}-${trip.trip_id}`, zetId: null, garageNumber: null, registrationNumber: null, source: 'gtfs',
+        id: `plan-${day}-${trip.trip_id}`, zetId: null, garageNumber: null, registrationNumber: null, source: delay === null ? 'gtfs' : 'realtime', ...(delay !== null && { estimated: true }),
         type: TYPES[Number(route?.route_type)] ?? 'unknown', line: String(route?.route_short_name ?? ''), direction: trip.trip_headsign || route?.route_long_name || '',
-        lat: Number(place.lat.toFixed(6)), lon: Number(place.lon.toFixed(6)), bearing, lastUpdate: now, delaySeconds: null,
+        lat: Number(place.lat.toFixed(6)), lon: Number(place.lon.toFixed(6)), bearing, lastUpdate: delay === null ? now : live.at, delaySeconds: delay,
         tripId: String(trip.trip_id), routeId: String(trip.route_id), shapeId: trip.shape_id ? String(trip.shape_id) : null,
         currentStopSequence: next.sequence, currentStatus: null
       }];

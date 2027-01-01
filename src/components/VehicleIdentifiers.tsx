@@ -3,7 +3,7 @@ import { api } from '../api';
 import { t } from '../services/i18n';
 import { safeHttpUrl } from '../services/safeUrl';
 import { vehicleTramModel } from '../services/zetTramModel';
-import { isPrague, isRijeka, isZagreb } from '../services/network';
+import { isPrague, isRijeka, isZagreb, timetableCity } from '../services/network';
 import type { Vehicle } from '../types';
 
 const VehiclePhotoGallery = lazy(() => import('./VehiclePhotoGallery'));
@@ -25,7 +25,7 @@ export default function VehicleIdentifiers({ vehicle, showPhotos = false }: { ve
   const [lookup, setLookup] = useState<{ id: string; plate: string | null; depot: string | null; model: string | null;
     operator?: string | null; airConditioned?: boolean | null; usbChargers?: boolean | null }>();
   // ZET: registracija i model autobusa (popis s autobusi.org); Prag: model, prijevoznik, klima i USB za svako vozilo (Golemio)
-  const canLookUp = source === 'realtime' && !isRijeka && (isPrague || type === 'bus');
+  const canLookUp = source === 'realtime' && !isRijeka && !timetableCity && (isPrague || type === 'bus');
 
   useEffect(() => {
     if (!canLookUp) return;

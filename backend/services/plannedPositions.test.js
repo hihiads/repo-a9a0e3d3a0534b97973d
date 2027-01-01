@@ -112,3 +112,13 @@ test('a circular route keeps its stops in order although it starts and ends at t
   assert.ok(arcs[0] < 10 && Math.abs(arcs[1] - 500) < 2 && Math.abs(arcs[3] - 2500) < 2 && arcs[5] > 3990, String(arcs));
   assert.equal(stopArcs(path, [[500, 0], [5000, 5000]]), null, 'a stop far from the route');
 });
+
+test('a live delay moves the vehicle back along its route, and a cancelled trip disappears', () => {
+  const data = network([[45.8, 15.9], [45.8, 15.92], [45.82, 15.92]]), positions = createPlannedPositions(), now = 1e12;
+  const at = (seconds, delay, cancelled = []) => positions(data, weekday, seconds, now, { delayByTrip: new Map(delay === null ? [] : [['a', delay]]), cancelledTrips: new Set(cancelled), at: now - 20_000 })[0];
+  const planned = positions(data, weekday, 36040, now)[0], late = at(36160, 120);
+  assert.deepEqual([late.lat, late.lon, late.source, late.delaySeconds, late.lastUpdate, late.estimated], [planned.lat, planned.lon, 'realtime', 120, now - 20_000, true]);
+  assert.equal(at(36160, null).source, 'gtfs', 'no live data for this trip');
+  assert.equal(at(36040, 120), undefined, 'still waiting for its late departure');
+  assert.equal(at(36040, 0, ['a']), undefined);
+});

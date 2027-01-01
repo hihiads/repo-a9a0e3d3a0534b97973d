@@ -14,7 +14,7 @@ import { API_ROOT, isNativeApp } from '../services/platform';
 import { api } from '../api';
 import { vehicleTramModel } from '../services/zetTramModel';
 import { vehicleTypeColor } from '../services/vehicleType';
-import { isPrague, isRijeka, isZagreb } from '../services/network';
+import { isPrague, isRijeka, isZagreb, timetableCity } from '../services/network';
 import { quietLocation } from '../services/deviceLocation';
 import { FileCheck, Flag, PlayCircle, Share2, Ticket } from 'lucide-react';
 import { useLineStats, type LineStats } from '../services/lineStats';
@@ -134,7 +134,7 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
   const [busModel, setBusModel] = useState<string | null>(null);
   useEffect(() => {
     setBusModel(null);
-    if (isRijeka || (vehicle.type !== 'bus' && !isPrague) || vehicle.model || vehicle.source !== 'realtime') return;
+    if (isRijeka || timetableCity || (vehicle.type !== 'bus' && !isPrague) || vehicle.model || vehicle.source !== 'realtime') return;
     const controller = new AbortController();
     api.getVehicleRegistration(vehicle.id, controller.signal).then(result => setBusModel(result.model), () => {});
     return () => controller.abort();
@@ -274,7 +274,7 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
           </form>}
           {message && <p role="status" className="text-sm text-slate-700">{message}</p>}
           {vehicle.source === 'gtfs' ? <p role="status" className={notice}>{t("Predviđeni položaj po voznom redu, a ne uživo. Vozilo može kasniti ili ne voziti.")}</p>
-            : <p className="text-[11px] text-slate-500">{vehicle.estimated ? t("Položaj procijenjen od zadnjeg GPS-a") : getSourceLabel(vehicle.source)} · {relativeUpdateTime(vehicle.lastUpdate)}</p>}
+            : <p className="text-[11px] text-slate-500">{vehicle.estimated ? timetableCity ? t("Položaj izračunat iz kašnjenja uživo, nije GPS") : t("Položaj procijenjen od zadnjeg GPS-a") : getSourceLabel(vehicle.source)} · {relativeUpdateTime(vehicle.lastUpdate)}</p>}
         </div>
       </div>
     </div>

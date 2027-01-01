@@ -1,10 +1,12 @@
-// Hrvatski gradovi s javnim voznim redom, ali bez otvorenih podataka uživo: vozila se prikazuju gdje su po voznom redu.
+// Hrvatski gradovi s javnim voznim redom. Gradovi s `live` imaju i kašnjenja vožnji uživo (GTFS-RT TripUpdates), pa su vozila pomaknuta za njih;
+// GPS položaje nitko od njih ne objavljuje.
 // Vozne redove objavljuju prijevoznici i nacionalna točka promet-info.hr, a slaže ih Transitous (https://transitous.org).
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { decode, shapeKey, withoutSpikes } from './routeShapes.js';
 
 const feed = name => `https://api.transitous.org/gtfs/hr_${name}.gtfs.zip`;
+const baguette = name => `https://rt.gtfs.baguette.pirnet.si/gtfs-rt/${name}/trip_updates.pb`, misc = name => `https://rt-misc.ojpp-http.pirnet.si/${name}/trip-updates.pb`;
 
 // U osječkom voznom redu stoje interni brojevi, pa se javna linija prepoznaje po nazivu (https://web.gpp-osijek.com/polasci-2/); redoslijed je bitan
 const OSIJEK_LINES = [
@@ -20,16 +22,20 @@ const osijekLine = route => OSIJEK_LINES.find(([match]) => match.test(route.rout
  * `places` ispravlja stanice kojima je u izvoru upisano zamjensko mjesto.
  */
 export const TIMETABLE_CITIES = [
-  { id: 'split', name: 'Split', operator: 'Promet Split', center: [43.5081, 16.4402], feed: feed('split'), in: ['Splitu', 'Split'] },
+  { id: 'split', name: 'Split', operator: 'Promet Split', center: [43.5081, 16.4402], feed: feed('split'), live: baguette('prometSplit'), in: ['Splitu', 'Split'] },
   { id: 'osijek', name: 'Osijek', operator: 'GPP Osijek', center: [45.5560, 18.6900], feed: feed('osijekgpp'), in: ['Osijeku', 'Osijek'], trams: true, line: osijekLine,
     places: { 'HR:GPP:Quay:35:': [45.566883, 18.617413] } },
-  { id: 'zadar', name: 'Zadar', operator: 'Liburnija', center: [44.1157, 15.2300], feed: feed('zadar'), in: ['Zadru', 'Zadar'] },
-  { id: 'pula', name: 'Pula', operator: 'Pulapromet', center: [44.8690, 13.8470], feed: feed('pulapromet'), in: ['Puli', 'Pula'], line: route => route.route_short_name.replace(/-[a-z]$/, '') },
+  { id: 'zadar', name: 'Zadar', operator: 'Liburnija', center: [44.1157, 15.2300], feed: feed('zadar'), live: baguette('liburnijaZadar'), in: ['Zadru', 'Zadar'] },
+  { id: 'pula', name: 'Pula', operator: 'Pulapromet', center: [44.8690, 13.8470], feed: feed('pulapromet'), live: misc('pulapromet'), in: ['Puli', 'Pula'], line: route => route.route_short_name.replace(/-[a-z]$/, '') },
   { id: 'dubrovnik', name: 'Dubrovnik', operator: 'Libertas Dubrovnik', center: [42.6507, 18.0930], feed: feed('dubrovnik-libertas'), in: ['Dubrovniku', 'Dubrovnik'] },
-  { id: 'sibenik', name: 'Šibenik', operator: 'Gradski parking Šibenik', center: [43.7350, 15.8950], feed: feed('gradski-parking'), in: ['Šibeniku', 'Šibenik'] },
+  { id: 'sibenik', name: 'Šibenik', operator: 'Gradski parking Šibenik', center: [43.7350, 15.8950], feed: feed('gradski-parking'), live: misc('sibenik'), in: ['Šibeniku', 'Šibenik'] },
   { id: 'karlovac', name: 'Karlovac', operator: 'Autotransport Karlovac', center: [45.4910, 15.5550], feed: feed('karlovac'), in: ['Karlovcu', 'Karlovac'] },
-  { id: 'sisak', name: 'Sisak', operator: 'Auto promet Sisak', center: [45.4850, 16.3730], feed: feed('sisak'), in: ['Sisku', 'Sisak'], line: route => route.route_short_name || route.route_long_name.slice(0, 1) }
+  { id: 'sisak', name: 'Sisak', operator: 'Auto promet Sisak', center: [45.4850, 16.3730], feed: feed('sisak'), live: baguette('apSisak'), in: ['Sisku', 'Sisak'], line: route => route.route_short_name || route.route_long_name.slice(0, 1) }
 ];
+/** Gradovi u probi: samo oni s podacima uživo i samo na probnoj adresi */
+export const TRIAL_HOST = 'proba.transitly.eu';
+export const TRIAL_CITIES = TIMETABLE_CITIES.filter(({ live }) => live);
+
 /** Mora se primijeniti prije stopsKey, i na serveru i u scripts/routes/buildStops.mjs */
 export function placeStops(stops, { places = {} }) {
   for (const stop of stops) if (places[stop.stop_id]) [stop.stop_lat, stop.stop_lon] = places[stop.stop_id];
@@ -57,11 +63,17 @@ const plane = point => [point[1] * 79_500, point[0] * 110_540, point];
 const commonest = counts => [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
 const count = (counts, key) => counts.set(key, (counts.get(key) ?? 0) + 1);
 
+const WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
 /**
  * Sređuje učitani vozni red: jedna linija po broju (izvori je zapisuju posebno za svaki smjer i varijantu), smjer vožnje i kad ga izvor nema,
  * te trase složene na ulice i tračnice (backend/data/shapes/, scripts/routes).
  */
 export function tidyTimetable(data, city, shapeFile = new URL(`../data/shapes/${city.id}.json`, import.meta.url)) {
+  // Zadarski izvor subotnjim uslugama ne označi dan, iako im je oznaka upravo taj datum
+  for (const service of data.calendar ?? []) {
+    if (service.start_date === service.end_date && String(service.service_id).replaceAll('-', '') === service.start_date) for (const day of WEEK) service[day] = '1';
+  }
   let ownShapes = {};
   try { ownShapes = JSON.parse(readFileSync(shapeFile, 'utf8')); } catch (error) { console.error(`[${city.name}] trase:`, error.message); }
   const drawn = new Map(), lines = new Map();

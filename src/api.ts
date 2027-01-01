@@ -45,7 +45,7 @@ export const api = {
     const res = cityId === 'zagreb' ? await fetchEarly('vehicles', `${API_ROOT}/vehicles/${cityId}`) : await fetch(`${API_ROOT}/vehicles/${cityId}`);
     if (!res.ok) throw new Error(t("Nije moguće učitati vozila"));
     const answer: VehicleResponse = await res.json();
-    return answer.predicted?.length ? { ...answer, vehicles: answer.predicted } : answer;
+    return answer.predicted?.length ? { ...answer, vehicles: [...answer.vehicles, ...answer.predicted] } : answer;
   },
 
   async getStops(cityId: string): Promise<StopsResponse> {

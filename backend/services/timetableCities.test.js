@@ -71,3 +71,10 @@ test('every city has a page with its own title and says nothing about live data 
     assert.doesNotMatch(page, /ZET|uživo/, id);
   }
 });
+
+test('a one-day service named by its date runs that day even when the source marks no weekday', () => {
+  const day = (service_id, end_date) => ({ service_id, start_date: '20270102', end_date, saturday: '0' });
+  const data = { ...feed(), calendar: [day('2027-01-02', '20270102'), day('x', '20270102'), day('2027-01-02', '20270109')] };
+  tidyTimetable(data, TIMETABLE_CITIES.find(({ id }) => id === 'zadar'));
+  assert.deepEqual(data.calendar.map(({ saturday }) => saturday), ['1', '0', '0']);
+});
