@@ -52,6 +52,7 @@ import { alertRareVehicleFollowers } from './services/rareVehicleAlerts.js';
 import { createVehicleHistory, historyDates, readVehicleHistory, recordVehicleHistory } from './services/vehicleHistory.js';
 import { createPlusRecorder, validDay, validZetId } from './services/plusData.js';
 import { createOffRouteTracker } from './services/offRoute.js';
+import { createShield } from './middleware/shield.js';
 import { createTramJams } from './services/tramJams.js';
 import { hideJam, visibleJams } from './services/jamPlaces.js';
 import { nightRouteIds } from './services/nightLines.js';
@@ -69,7 +70,7 @@ import { attachUser, requireAuth } from './middleware/auth.js';
 import { activateAuthentication, getAuthenticationSessionMiddleware } from './services/authRuntime.js';
 import { getRuntimeSettings, isAuthenticationEnabled, loadRuntimeSettings, missingAuthenticationEnvironment } from './config/runtimeSettings.js';
 import { getAllowedOrigins, isNativeAppOrigin, requireTrustedOrigin } from './config/origins.js';
-import { createTrustProxy } from './config/trustProxy.js';
+import { createTrustProxy, visitorFromTunnel } from './config/trustProxy.js';
 import { createPlanner, validPlanRequest } from './services/planService.js';
 import { normalizeName, searchPlaces } from './services/places.js';
 import { renderBusinessPage, renderScreen, screenOptions } from './services/screenPage.js';
@@ -102,6 +103,14 @@ if (!isDev) {
   // Render je izravno ispred aplikacije, a ispred njega Cloudflare (njegove adrese se preskaču; TRUST_CLOUDFLARE=false to isključuje)
   app.set('trust proxy', createTrustProxy(proxyHops, { cloudflare: process.env.TRUST_CLOUDFLARE !== 'false' }));
 }
+
+// Izvan Rendera promet dolazi samo kroz Cloudflare Tunnel na istom računalu
+const listenHost = process.env.LISTEN_HOST || (isDev || process.env.RENDER ? '0.0.0.0' : '127.0.0.1');
+if (listenHost === '127.0.0.1') app.use(visitorFromTunnel);
+// Vlastita obrana ako Cloudflare navalu propusti
+const shield = createShield({ notify: text => sendOpsAlert('Transitly: obrana od navale', text) });
+app.use(shield.guard);
+app.use(['/api/plan', '/api/places', '/api/vehicle-history', '/api/plus', '/hzpp-api', '/stanice', '/linije', '/stanica', '/linija', '/tocnost', '/tocnost.csv', '/sitemap-zet.xml', '/en'], shield.spare);
 
 const cspDirectives = {
   defaultSrc: ["'self'"],
@@ -1998,7 +2007,7 @@ const departuresCache = new Map();
 function recentDepartures(cityId, stopId) {
   if (!knownCity(cityId) || !cityData(cityId).stopsById?.has(stopId)) return computeStopDepartures(cityId, stopId);
   const key = `${cityId}:${stopId}`, kept = departuresCache.get(key);
-  if (kept && Date.now() - kept.at < 5000) return kept.result;
+  if (kept && Date.now() - kept.at < (shield.overloaded() ? 60_000 : 5000)) return kept.result;
   const entry = { at: Date.now(), result: computeStopDepartures(cityId, stopId) };
   entry.result.then(result => { if (result.error) departuresCache.delete(key); }, () => departuresCache.delete(key));
   departuresCache.delete(key); departuresCache.set(key, entry);
@@ -2264,6 +2273,7 @@ adminRoutes.get('/system/status', asyncRoute(async (req, res) => {
     vehicles: realtimeCache?.vehicles.length ?? 0,
     feedAlerts: realtimeCache?.alerts?.length ?? 0,
     learned: zetPush.learned()?.report ?? null,
+    shield: shield.status(),
     hzppSearchError,
     rtFeedError,
     gtfsLoaded,
@@ -2521,9 +2531,7 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Interna greška servera' });
 });
 
-// Izvan Rendera promet dolazi samo kroz Cloudflare Tunnel na istom računalu
-const listenHost = process.env.LISTEN_HOST || (isDev || process.env.RENDER ? '0.0.0.0' : '127.0.0.1');
-app.listen(PORT, listenHost, () => {
+const server = app.listen(PORT, listenHost, () => {
   startAnnouncementWorker();
   console.log('');
   console.log('═══════════════════════════════════════════════════════════');
@@ -2540,3 +2548,5 @@ app.listen(PORT, listenHost, () => {
   console.log('═══════════════════════════════════════════════════════════');
   console.log('');
 });
+// Duže od 90 s koliko cloudflared čuva vezu, inače je ponekad iskoristi baš dok je server zatvara (posjetitelj vidi 502)
+server.keepAliveTimeout = 95_000;

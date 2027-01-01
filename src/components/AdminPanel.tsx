@@ -27,6 +27,7 @@ interface SystemStatus extends TransitStatus {
   gtfsLoadError?: string | null;
   hzppSearchError?: string | null;
   rtFeedError?: string | null;
+  shield?: { requestsLastMinute: number; blocked: number; overloaded: boolean };
   learned?: { day: string; before: number; after: number } | null;
 }
 
@@ -210,6 +211,7 @@ export default function AdminPanel() {
             <h2 className="font-semibold">{t("Stanje podataka")}</h2>
             {system?.services ? <TransitStatusList status={system} /> : <p className="my-3 text-sm text-slate-600">{t("Stanje usluga trenutačno nije dostupno.")}</p>}
             {system && <p className="text-sm text-slate-600">{t("Broj vozila u zadnjem uspješnom dohvaćanju: {0}", system.vehicles ?? 0)}</p>}
+            {system?.shield && <p className={`text-sm ${system.shield.overloaded ? 'font-semibold text-red-700' : 'text-slate-600'}`}>{t("Obrana od navale: {0} zahtjeva u zadnjoj minuti, blokiranih adresa {1}", system.shield.requestsLastMinute, system.shield.blocked)}{system.shield.overloaded && ` · ${t("server ne stiže, skupe stranice su privremeno ugašene")}`}</p>}
             {system?.learned && <p className="text-sm text-slate-600">{t("Učenje vožnje ({0}): pogreška položaja {1} m bez učenja, {2} m s učenjem", system.learned.day, system.learned.before, system.learned.after)}</p>}
             {system?.rtFeedError && <p className="break-all text-sm text-amber-900">ZET GPS · {system.rtFeedError}</p>}
             {system?.gtfsLoadError && <p className="break-all text-sm text-amber-900">ZET · {system.gtfsLoadError}</p>}

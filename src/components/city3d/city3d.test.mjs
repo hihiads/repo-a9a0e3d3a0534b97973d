@@ -31,13 +31,15 @@ function pack(buildings, trees = []) {
 test('a roof gets walls down to the ground only along its outer edges', () => {
   const square = { v: [[-20, 0, 90], [100, 0, 90], [100, 100, 90], [-20, 100, 90]], t: [[0, 1, 2], [0, 2, 3]] };
   const hut = { v: [[300, 300, 30], [340, 300, 30], [300, 350, 30]], t: [[2, 1, 0]] };
-  const { vertices, indices, levels, trees } = buildMesh(pack([square, hut], [[10, 20, 60]]));
+  const { vertices, indices, cells, trees } = buildMesh(pack([square, hut], [[10, 20, 60]]));
   assert.deepEqual([...trees], [4, 8, 12]);
   // 2 roof + 4 * 2 wall triangles, then 1 roof + 3 * 2 wall triangles
   assert.equal(indices.length, (10 + 7) * 3);
   assert.equal(vertices.length / 4, 4 + 8 + 3 + 6);
   assert.deepEqual([...vertices.slice(0, 3)], [-20, 0, 90]);
-  assert.deepEqual(levels, [30, 30, 51]);
+  // Both stand in the first of 16 fields, the larger one first
+  assert.deepEqual(cells[0], { first: 0, levels: [30, 30, 51] });
+  assert.ok(cells.length === 16 && cells.slice(1).every(({ first, levels }) => first === 51 && !levels[2]));
   const heights = new Set();
   for (let i = 4 * 4; i < 12 * 4; i += 4) heights.add(vertices[i + 2]);
   assert.deepEqual([...heights].sort(), [0, 90]);
@@ -137,7 +139,9 @@ test('a building replaced by a landmark is left out and the others keep their sh
   const buffer = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length), place = { x: (17837 - ORIGIN_TILE.x) * TILE_METERS, y: (11676 - ORIGIN_TILE.y) * TILE_METERS }, town = hidden => ({ old: { x: 0, y: 0, radius: 1500 }, hidden, looks: [] }), whole = buildMesh(buffer, place.x, place.y, town([])), first = whole.vertices;
   const less = buildMesh(buffer, place.x, place.y, town([{ x: place.x + first[0] / 10, y: place.y + first[1] / 10, radius: 60 }]));
   assert.ok(less.indices.length < whole.indices.length && less.indices.length > 0);
-  assert.ok(less.levels[2] === less.indices.length && less.indices.every(index => index < less.vertices.length / 4));
+  assert.equal(less.cells.reduce((sum, { levels }) => sum + levels[2], 0), less.indices.length);
+  assert.ok(whole.cells.filter(({ levels }) => levels[2]).length > 8 && whole.cells.every(({ first, levels: [a, b, c] }, i) => a <= b && b <= c && (whole.cells[i + 1]?.first ?? whole.indices.length) === first + c));
+  assert.ok(less.indices.every(index => index < less.vertices.length / 4));
   assert.equal(buildMesh(buffer, place.x, place.y, town([{ x: 1e6, y: 1e6, radius: 5 }])).indices.length, whole.indices.length);
 });
 

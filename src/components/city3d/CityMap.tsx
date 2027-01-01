@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { drawnWithLine } from '../../services/routePath';
 import { AttributionControl, GeoJSONSource, Map as GlMap, NavigationControl, Popup, type MapMouseEvent } from 'maplibre-gl';
 import { t } from '../../services/i18n';
-import { lightDevice } from '../../services/mapPower';
+import { lightDevice, weakDevice } from '../../services/mapPower';
 import { API_ROOT } from '../../services/platform';
 import { HeadingTracker } from '../../services/vehicleHeading';
 import { jamActions, jamLabel, jamTexts } from '../../services/tramJams';
@@ -17,6 +17,16 @@ import { CITY } from './tile';
 type Feature = { type: 'Feature'; geometry: { type: 'Point'; coordinates: number[] } | { type: 'LineString'; coordinates: number[][] }; properties: Record<string, string | number | boolean> };
 const collection = (features: Feature[]) => ({ type: 'FeatureCollection' as const, features });
 const point = (lat: number, lon: number, properties: Feature['properties'] = {}): Feature => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties });
+
+const QUALITY_KEY = 'transit-3d-quality';
+/** Mobitel koji je nedavno zastajkivao odmah kreće s jednostavnijim crtanjem; nakon dva tjedna pokuša opet sa svime */
+function startQuality() {
+  try {
+    const [quality, at] = (localStorage.getItem(QUALITY_KEY) ?? '').split(':').map(Number);
+    if (quality >= 0 && quality < 2 && Date.now() - at < 14 * 86_400_000) return quality;
+  } catch { /* bez pohrane */ }
+  return weakDevice() ? 1 : 2;
+}
 
 const SOURCES = ['route', 'jams', 'stops', 'bikes', 'marks'] as const;
 
@@ -54,17 +64,18 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const light = lightDevice();
+    const light = lightDevice(), quality = startQuality();
     const start = position?.current ?? { center, zoom };
     startCenter.current = center;
     let map: GlMap;
     const layer = new CityLayer({ tileUrl: tile => `${API_ROOT}/city3d/${tile}.bin`, light, animate: !reduced, onLost: () => latest.current.onFail() });
+    layer.quality = quality;
     const dark = layer.setTime(new Date(), latest.current.darkMode ?? false);
     try {
       map = new GlMap({
         container: container.current!, style: baseStyle(dark ? 'night' : 'day', { solid: true }), ...LEAN_MAP, center: [start.center[1], start.center[0]], zoom: Math.max(start.zoom - 1, 14.8), pitch: 58, bearing: -18,
         minZoom: 9.5, maxZoom: 19.5, maxPitch: 78, maxBounds: CITY.bounds, attributionControl: false,
-        pixelRatio: Math.min(window.devicePixelRatio || 1, light ? 1.5 : 2), canvasContextAttributes: { antialias: !light, powerPreference: 'high-performance' },
+        pixelRatio: Math.min(window.devicePixelRatio || 1, !quality ? 1 : light ? 1.5 : 2), canvasContextAttributes: { antialias: !light, powerPreference: 'high-performance' },
         locale: { 'NavigationControl.ZoomIn': t("Povećaj kartu"), 'NavigationControl.ZoomOut': t("Smanji kartu"), 'NavigationControl.ResetBearing': t("Okreni kartu prema sjeveru"), 'Map.Title': t("3D karta javnog prijevoza") }
       });
     } catch {
@@ -124,7 +135,7 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
     map.on('mousemove', event => { map.getCanvas().style.cursor = layer.pick(event.point.x, event.point.y) ? 'pointer' : ''; });
     map.on('moveend', () => { if (position) { const { lat, lng } = map.getCenter(); position.current = { center: [lat, lng], zoom: map.getZoom() + 1 }; } });
 
-    const stop = runCity(map, layer, { reduced, zoom: 18.1, riding: () => ride.current ? latest.current.selectedVehicleId ?? null : null, following: () => held ? null : latest.current.followVehicleId ?? null, onSlow: () => { if (latest.current.automatic) latest.current.onFail(); } });
+    const stop = runCity(map, layer, { reduced, zoom: 18.1, riding: () => ride.current ? latest.current.selectedVehicleId ?? null : null, following: () => held ? null : latest.current.followVehicleId ?? null, onQuality: value => { try { localStorage.setItem(QUALITY_KEY, `${value}:${Date.now()}`); } catch { /* vrijedi za ovaj posjet */ } }, onSlow: () => { if (latest.current.automatic) latest.current.onFail(); } });
     return () => {
       stop(); cancel(); map.remove();
       for (const name of ['pointerup', 'touchend', 'touchcancel'] as const) window.removeEventListener(name, letGo);

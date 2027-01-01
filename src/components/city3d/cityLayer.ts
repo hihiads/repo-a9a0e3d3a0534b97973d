@@ -4,7 +4,7 @@ import { Fleet, fromPlane, ORIGIN_TILE, toPlane, type Point } from './fleet';
 import { crowd, PERSON_FLOATS, personMesh } from './people';
 import { BADGE_FRAGMENT, BADGE_VERTEX, BUILDING_FRAGMENT, BUILDING_VERTEX, PERSON_FRAGMENT, PERSON_VERTEX, TREE_FRAGMENT, TREE_VERTEX, VEHICLE_FRAGMENT, VEHICLE_VERTEX } from './shaders';
 import { sunPosition } from './sun';
-import { CITY, TILE_METERS, TILE_ZOOM, toTile, type Mesh } from './tile';
+import { CELLS, CITY, TILE_METERS, TILE_ZOOM, toTile, type Mesh } from './tile';
 import type { ModelPainter } from './modelPainter';
 import { tramPainter, tramSpec } from './tramModels';
 import { LandmarkPainter } from './landmarkPainter';
@@ -24,7 +24,7 @@ const GROW_MS = 700;
 /** Ljudi se vide tek izbliza; raspored se slaže ponovno kad se pogled dovoljno odmakne */
 const MIN_PEOPLE_ZOOM = 16, PEOPLE_RADIUS = 380, PEOPLE_STEP = 120, MAX_PEOPLE = 420;
 
-interface TileState { x: number; y: number; vao: WebGLVertexArrayObject | null; buffers: WebGLBuffer[]; levels: Mesh['levels']; treeVao: WebGLVertexArrayObject | null; trees: number; shown: number; used: number; loading: boolean }
+interface TileState { x: number; y: number; vao: WebGLVertexArrayObject | null; buffers: WebGLBuffer[]; cells: Mesh['cells']; treeVao: WebGLVertexArrayObject | null; trees: number; shown: number; used: number; loading: boolean }
 type Program = { program: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
 
 export interface CityOptions {
@@ -279,7 +279,7 @@ export class CityLayer implements CustomLayerInterface {
     gl.bindBuffer(gl.ARRAY_BUFFER, trees); gl.bufferData(gl.ARRAY_BUFFER, mesh.trees as BufferSource, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(1, 1);
     gl.bindVertexArray(null);
-    tile.buffers = [vertices, indices, trees]; tile.levels = mesh.levels; tile.shown = performance.now();
+    tile.buffers = [vertices, indices, trees]; tile.cells = mesh.cells; tile.shown = performance.now();
     this.map.triggerRepaint();
   }
 
@@ -309,11 +309,12 @@ export class CityLayer implements CustomLayerInterface {
     return [lon, lat];
   }
 
-  private inView(x: number, y: number) {
+  /** Kvadrat sa stranicom `size` pločice i `pad` metara ruba (zgrada može viriti iz svojeg polja) */
+  private inView(x: number, y: number, size = 1, pad = 0) {
     const m = this.matrix;
     let left = 0, right = 0, up = 0, down = 0, behind = 0;
     for (const [dx, dy, z] of [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 60], [1, 0, 60], [0, 1, 60], [1, 1, 60]]) {
-      const px = (x - ORIGIN_TILE.x + dx) * TILE_METERS, py = (y - ORIGIN_TILE.y + dy) * TILE_METERS;
+      const px = (x - ORIGIN_TILE.x + dx * size) * TILE_METERS + (dx * 2 - 1) * pad, py = (y - ORIGIN_TILE.y + dy * size) * TILE_METERS + (dy * 2 - 1) * pad;
       const w = m[3] * px + m[7] * py + m[11] * z + m[15], cx = m[0] * px + m[4] * py + m[8] * z + m[12], cy = m[1] * px + m[5] * py + m[9] * z + m[13];
       if (w <= 0) behind++;
       if (cx < -w) left++; if (cx > w) right++; if (cy < -w) down++; if (cy > w) up++;
@@ -338,7 +339,7 @@ export class CityLayer implements CustomLayerInterface {
       if (tile) { tile.used = now; continue; }
       if (loading >= 6) continue;
       loading++;
-      this.tiles.set(key, { x, y, vao: null, buffers: [], levels: [0, 0, 0], treeVao: null, trees: 0, shown: 0, used: now, loading: true });
+      this.tiles.set(key, { x, y, vao: null, buffers: [], cells: [], treeVao: null, trees: 0, shown: 0, used: now, loading: true });
       this.request(key);
     }
     // Uz vidljive čuvamo samo nekoliko susjednih; ostale vraća predmemorija preglednika
@@ -457,6 +458,8 @@ export class CityLayer implements CustomLayerInterface {
 
     let growing = false;
     const middle = map.getCenter(), eye = toTile(middle.lat, middle.lng);
+    // Do koje udaljenosti (u pločicama) crtamo i najmanje zgrade
+    const near = this.quality < 1 ? 0.35 : this.options.light ? 0.55 : map.getZoom() > 15 ? 1.3 : 0.9;
     const drawBuildings = (shadow: boolean) => {
       const { program, at } = this.building;
       gl.useProgram(program);
@@ -470,8 +473,14 @@ export class CityLayer implements CustomLayerInterface {
         gl.uniformMatrix4fv(at.u_matrix, false, this.tileMatrix(tile));
         gl.uniform2f(at.u_eye, Math.round((eye.x - tile.x) * TILE_METERS), Math.round((eye.y - tile.y) * TILE_METERS));
         gl.bindVertexArray(tile.vao);
-        const near = this.quality < 1 ? 0.5 : map.getZoom() > 15 ? 1.3 : 0.8, level = far < near ? 2 : far < near + 0.9 ? 1 : 0;
-        gl.drawElements(gl.TRIANGLES, tile.levels[Math.max(0, level - (this.options.light && level > 0 && far > 0.9 ? 1 : 0))], gl.UNSIGNED_INT, 0);
+        for (let index = 0; index < tile.cells.length; index++) {
+          const { first, levels } = tile.cells[index], x = tile.x + (index % CELLS) / CELLS, y = tile.y + Math.floor(index / CELLS) / CELLS;
+          const away = Math.hypot(x + 0.5 / CELLS - eye.x, y + 0.5 / CELLS - eye.y);
+          const count = levels[away < near ? 2 : away < near * 2 ? 1 : 0];
+          // Sjena pada u kadar i s polja odmah izvan njega
+          if (!count || shadow && away > near * 1.5 || !this.inView(x, y, 1 / CELLS, shadow ? 150 : 60)) continue;
+          gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
+        }
       }
     };
     const drawLandmarks = (shadow: boolean) => {

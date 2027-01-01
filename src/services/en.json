@@ -1254,5 +1254,7 @@
   "Nijedno mjesto nije skriveno.": "No places are hidden.",
   "zauvijek": "forever",
   "Vrati na kartu": "Show on the map again",
-  "Učenje vožnje ({0}): pogreška položaja {1} m bez učenja, {2} m s učenjem": "Learned driving ({0}): position error {1} m without, {2} m with learning"
+  "Učenje vožnje ({0}): pogreška položaja {1} m bez učenja, {2} m s učenjem": "Learned driving ({0}): position error {1} m without, {2} m with learning",
+  "Obrana od navale: {0} zahtjeva u zadnjoj minuti, blokiranih adresa {1}": "Flood defence: {0} requests in the last minute, {1} blocked addresses",
+  "server ne stiže, skupe stranice su privremeno ugašene": "the server cannot keep up, costly pages are paused"
 }
