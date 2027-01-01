@@ -27,6 +27,16 @@ export function isCloudflareAddress(address) {
 }
 
 /**
+ * Iza Cloudflare Tunnela (aplikacija sluša samo na ovom računalu) posjetitelja točno imenuje CF-Connecting-IP. X-Forwarded-For
+ * ondje nije dovoljan: tko dolazi kroz WARP i sam ima Cloudflareovu adresu, pa bi se preskočila i vrijedilo bi ono što je sam upisao.
+ */
+export function visitorFromTunnel(req, res, next) {
+  const address = req.headers['cf-connecting-ip'], local = /^(?:::ffff:)?127\.|^::1$/.test(req.socket.remoteAddress ?? '');
+  if (local && isIP(address ?? '')) req.headers['x-forwarded-for'] = address;
+  next();
+}
+
+/**
  * Funkcija za Express `trust proxy`. `hops` je broj proxyja koji su izravno ispred aplikacije (Render = 1).
  * Uz njih se preskaču samo Cloudflareove adrese, a prva adresa izvan toga je klijent.
  */

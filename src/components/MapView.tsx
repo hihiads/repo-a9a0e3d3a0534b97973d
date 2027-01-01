@@ -245,8 +245,8 @@ function StopMarkers({ stops, onStopClick }: { stops: Stop[]; onStopClick: (stop
  */
 // Iznad ove količine markera u (proširenom) vidnom polju prikaz je "gust": vozila su točkice bez sjene i oznake linije.
 // Dva praga (histereza) sprječavaju treperenje kad broj vozila oscilira oko granice.
-const DENSE_ENTER = 200;
-const DENSE_EXIT = 150;
+const DENSE_ENTER = 100;
+const DENSE_EXIT = 80;
 
 function VehicleMarkers({ vehicles, fleet, selectedId, onClick }: {
   vehicles: Vehicle[];

@@ -16,8 +16,8 @@ export interface Mesh {
   /** x, y, z u decimetrima i oznaka (bit 15 krov, bit 14 visoka zgrada, bit 13 stara gradska kuća, ostalo sjeme boje ili STYLE + vlastito pročelje) */
   vertices: Int16Array;
   indices: Uint32Array;
-  /** Koliko indeksa nacrtati za 1/8, 1/3 i sve zgrade (od najveće prema najmanjoj) */
-  levels: [number, number, number];
+  /** Pločica po poljima, da se crtaju samo ona u kadru. U svakom polju: prvi indeks i koliko ih nacrtati za 1/8, 1/3 i sve zgrade pločice (od najveće prema najmanjoj) */
+  cells: { first: number; levels: [number, number, number] }[];
   /** x, y i visina stabla u metrima; nasumičnog redoslijeda, pa je i prvi dio popisa ravnomjerno raspoređen */
   trees: Float32Array;
 }
@@ -26,6 +26,9 @@ export function toTile(lat: number, lon: number) {
   const n = 2 ** TILE_ZOOM;
   return { x: ((lon + 180) / 360) * n, y: ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n };
 }
+
+/** Polja po stranici pločice (oko 210 m) */
+export const CELLS = 4;
 
 const STYLE = 0x1fdf, SEEDS = 0x1f00;
 export interface Place { x: number; y: number; radius: number }
@@ -55,11 +58,10 @@ export function buildMesh(buffer: ArrayBuffer, originX = 0, originY = 0, { old: 
   // Najgori slučaj: svaki brid krova je rubni i svaki vrh dobije zid (gornji i donji vrh)
   const vertices = new Int16Array((vertexCount + triangleCount * 6) * 4);
   const indices = new Uint32Array(triangleCount * 3 + triangleCount * 3 * 6);
-  const levels: [number, number, number] = [0, 0, 0];
   let v = 0, i = 0, vertex = 0, triangle = 0;
   const wallAt = new Map<number, number>();
   const edges = new Map<number, number>();
-  const mark = (b: number) => { if (b + 1 === Math.ceil(buildings / 8)) levels[0] = i; if (b + 1 === Math.ceil(buildings / 3)) levels[1] = i; };
+  const placed: { cell: number; level: number; from: number; to: number }[] = [];
 
   for (let b = 0; b < buildings; b++) {
     const count = perVertex[b], start = v / 4;
@@ -71,13 +73,14 @@ export function buildMesh(buffer: ArrayBuffer, originX = 0, originY = 0, { old: 
       vertices[v++] = x; vertices[v++] = y; vertices[v++] = z; v++;
     }
     const px = originX + (left + right) / 20, py = originY + (up + down) / 20, near = (place: Place) => Math.hypot(place.x - px, place.y - py) < place.radius;
-    if (hidden.length && hidden.some(near)) { v = start * 4; triangle += perTriangle[b]; mark(b); continue; }
+    if (hidden.length && hidden.some(near)) { v = start * 4; triangle += perTriangle[b]; continue; }
     const number = ((vertices[start * 4] * 31 + vertices[start * 4 + 1] * 17) & 0x3fff) % SEEDS, look = looks.find(near);
     // Kuća pred brojem: iz sjemena, pa ista kuća uvijek izgleda isto
     const old = top < 320 && (number % 100) / 100 < 1.75 - Math.hypot(px - core.x, py - core.y) / core.radius;
     const seed = (look && top > 200 ? STYLE + look.style : number) | (old ? 0x2000 : 0) | (top > 300 ? 0x4000 : 0);
     for (let k = 0; k < count; k++) vertices[(start + k) * 4 + 3] = seed | 0x8000;
 
+    const from = i;
     edges.clear(); wallAt.clear();
     let a = 0;
     for (let k = 0; k < perTriangle[b]; k++, triangle++) {
@@ -107,8 +110,20 @@ export function buildMesh(buffer: ArrayBuffer, originX = 0, originY = 0, { old: 
       indices[i++] = m; indices[i++] = m + 1; indices[i++] = n;
       indices[i++] = n; indices[i++] = m + 1; indices[i++] = n + 1;
     }
-    mark(b);
+    const column = (middle: number) => Math.max(0, Math.min(CELLS - 1, Math.floor((middle / 20 / TILE_METERS) * CELLS)));
+    placed.push({ cell: column(up + down) * CELLS + column(left + right), level: b < buildings / 8 ? 0 : b < buildings / 3 ? 1 : 2, from, to: i });
   }
-  levels[2] = i;
-  return { vertices: vertices.slice(0, v), indices: indices.slice(0, i), levels, trees };
+  const sorted = new Uint32Array(i);
+  let at = 0;
+  const cells = Array.from({ length: CELLS * CELLS }, (_, cell) => {
+    const first = at, levels: [number, number, number] = [0, 0, 0];
+    // Zgrade su već od najveće prema najmanjoj
+    for (const building of placed) if (building.cell === cell) {
+      sorted.set(indices.subarray(building.from, building.to), at);
+      at += building.to - building.from;
+      for (let level = building.level; level < 3; level++) levels[level] = at - first;
+    }
+    return { first, levels };
+  });
+  return { vertices: vertices.slice(0, v), indices: sorted, cells, trees };
 }

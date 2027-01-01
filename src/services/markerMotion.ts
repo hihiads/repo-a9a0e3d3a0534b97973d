@@ -35,7 +35,7 @@ function tick(now: number) {
   // Provjera prije crtanja: nakon zadnjeg pomaka svi još jednom stanu točno na cilj
   const moving = fleet.moving(now);
   // S puno vozila rjeđe osvježavamo poziciju da se ne guši slabiji procesor
-  if (!moving || now - lastFrame >= (followers.size > 200 ? 66 : 40)) {
+  if (!moving || now - lastFrame >= (followers.size > 100 ? 66 : 40)) {
     lastFrame = now;
     for (const [id, follower] of followers) put(id, follower, now);
   }
