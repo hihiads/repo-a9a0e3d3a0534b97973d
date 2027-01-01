@@ -53,6 +53,7 @@ import { createVehicleHistory, historyDates, readVehicleHistory, recordVehicleHi
 import { createPlusRecorder, validDay, validZetId } from './services/plusData.js';
 import { createOffRouteTracker } from './services/offRoute.js';
 import { createShield } from './middleware/shield.js';
+import { createDelayCertificates, parseCode, recentDays, renderCertificate, validTripId } from './services/delayCertificates.js';
 import { createTramJams } from './services/tramJams.js';
 import { hideJam, visibleJams } from './services/jamPlaces.js';
 import { nightRouteIds } from './services/nightLines.js';
@@ -989,6 +990,7 @@ async function recordCityHistory(cityId) {
 for (const cityId of Object.keys(cityHistory)) setInterval(() => void recordCityHistory(cityId).catch(error => console.error(`[${cityId} history]`, error.name)), 60_000).unref();
 
 const plusData = createPlusRecorder();
+const delayCertificates = createDelayCertificates();
 const markOffRoute = createOffRouteTracker();
 const findTramJams = createTramJams();
 let monitoringVehicles = false;
@@ -1001,6 +1003,7 @@ async function monitorVehicles() {
     if (!realtime) return;
     await recordVehicleHistory(realtime.vehicles).catch(error => console.error('[Vehicle history]', error.name));
     await plusData.record(realtime.vehicles).catch(error => console.error('[Plus data]', error.name));
+    await delayCertificates.record(realtime.vehicles).catch(error => console.error('[Potvrde]', error.name));
     if (!getRuntimeSettings().loginEnabled) return;
     const catalog = await dashboardCollection('dashboard_rare_vehicles');
     const currentEntries = await catalog.find({ rare: true }, { projection: { type: 1, model: 1 }, maxTimeMS: 2000 }).toArray();
@@ -1302,6 +1305,25 @@ const plusAccess = [useAuthSession, (req, res, next) => plusFree() ? next() : re
 
 app.get('/api/plus/punctuality', ...plusAccess, asyncRoute(async (req, res) => {
   res.json(await plusData.readPunctuality());
+}));
+
+// Potvrda o kašnjenju: popis vožnji koje su kasnile i izdavanje koda (stranica /potvrda/:kod)
+app.get('/api/zagreb/delays', slowLimiter, asyncRoute(async (req, res) => {
+  const { line, day } = req.query;
+  if (typeof line !== 'string' || !/^[A-Za-z0-9-]{1,16}$/.test(line) || !recentDays().includes(day)) return res.sendStatus(400);
+  if (!process.env.MONGODB_URI) return res.status(503).json({ error: 'Potvrde trenutačno nisu dostupne.' });
+  res.set('Cache-Control', 'no-store').json({ trips: await delayCertificates.list(line, day) });
+}));
+app.post('/api/zagreb/delay-certificates', requireTrustedOrigin, rateLimit({ ...reportLimit, limit: 30 }), asyncRoute(async (req, res) => {
+  const { day, tripId } = req.body ?? {};
+  if (day !== undefined && !recentDays().includes(day) || !validTripId(tripId)) return res.sendStatus(400);
+  if (!process.env.MONGODB_URI) return res.status(503).json({ error: 'Potvrde trenutačno nisu dostupne.' });
+  const certificate = await delayCertificates.issue(day, tripId, id => {
+    const stops = tripStopsFor(gtfsData, id), seconds = tripScheduleSeconds(gtfsData, id, stops);
+    return stops.flatMap(stop => seconds.has(stop.sequence) ? [{ name: gtfsData.stopsById.get(stop.id)?.stop_name ?? '', seconds: seconds.get(stop.sequence) }] : []);
+  });
+  if (!certificate) return res.status(404).json({ error: 'Za ovu vožnju još nije zabilježeno kašnjenje od barem 5 minuta. Pokušaj ponovno za minutu.' });
+  res.set('Cache-Control', 'no-store').status(201).json(certificate);
 }));
 
 // Bajs (javni bicikli Zagreb): stanice i slobodni bicikli, osvježeno najviše jednom u minuti
@@ -2359,7 +2381,15 @@ function seoUnavailable(res) {
 }
 const seoCache = (res, seconds) => res.set('Cache-Control', `public, max-age=${seconds}, s-maxage=${seconds}`);
 
-app.use(['/stanice', '/linije', '/stanica', '/linija', '/zaslon', '/za-firme', '/tocnost', '/tocnost.csv', '/sitemap-zet.xml', '/en'], pageLimiter);
+app.use(['/stanice', '/linije', '/stanica', '/linija', '/zaslon', '/za-firme', '/tocnost', '/tocnost.csv', '/sitemap-zet.xml', '/en', '/potvrda'], pageLimiter);
+app.get(['/potvrda', '/potvrda/:code'], asyncRoute(async (req, res) => {
+  res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+  const given = req.params.code ?? req.query.kod, code = parseCode(given);
+  if (!req.params.code && code) return res.redirect(302, `/potvrda/${code}`);
+  if (given === undefined) return res.send(renderCertificate());
+  const certificate = code && process.env.MONGODB_URI ? await delayCertificates.read(code) : null;
+  res.status(certificate ? 200 : 404).send(renderCertificate(certificate));
+}));
 app.get('/stanice', (req, res) => {
   const seo = seoIndex();
   if (!seo) return seoUnavailable(res);

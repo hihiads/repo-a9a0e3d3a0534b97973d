@@ -16,7 +16,7 @@ import { vehicleTramModel } from '../services/zetTramModel';
 import { vehicleTypeColor } from '../services/vehicleType';
 import { isPrague, isRijeka, isZagreb } from '../services/network';
 import { quietLocation } from '../services/deviceLocation';
-import { Flag, PlayCircle, Share2, Ticket } from 'lucide-react';
+import { FileCheck, Flag, PlayCircle, Share2, Ticket } from 'lucide-react';
 import { useLineStats, type LineStats } from '../services/lineStats';
 import { useLineStatus } from '../services/lineStatus';
 import { addRide, readRides } from '../services/myRides';
@@ -79,11 +79,13 @@ interface VehicleCardProps {
   onToggleFavoriteLine?: () => void;
   /** Transitly Plus: otvara reprodukciju današnje vožnje ovog vozila */
   onReplay?: () => void;
+  /** Potvrda o kašnjenju ove vožnje */
+  onCertificate?: () => void;
   /** Zadnja poznata lokacija korisnika (ako ju je već tražio), za ponudu "Čini se da si u ovom vozilu" */
   userLocation?: [number, number];
 }
 
-export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequireLogin, isFavoriteLine = false, onToggleFavoriteLine, onReplay, userLocation }: VehicleCardProps) {
+export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequireLogin, isFavoriteLine = false, onToggleFavoriteLine, onReplay, onCertificate, userLocation }: VehicleCardProps) {
   const { user } = useAuth();
   const [showReport, setShowReport] = useState(false);
   const [reason, setReason] = useState<'breakdown' | 'delay'>('breakdown');
@@ -250,6 +252,9 @@ export default function VehicleCard({ vehicle, onClose, onViewProfile, onRequire
             </button>}
             {onReplay && vehicle.zetId && <button type="button" onClick={onReplay} className={smallAction}>
               <PlayCircle size={16} aria-hidden="true" />{t("Reprodukcija vožnje")}
+            </button>}
+            {onCertificate && vehicle.source === 'realtime' && vehicle.tripId && (vehicle.delaySeconds ?? 0) >= 300 && <button type="button" onClick={onCertificate} className={smallAction}>
+              <FileCheck size={16} aria-hidden="true" />{t("Potvrda o kašnjenju")}
             </button>}
             {canReport && !showReport && <button type="button" onClick={() => user ? setShowReport(true) : onRequireLogin?.()} className={smallAction}>
               <Flag size={16} aria-hidden="true" />{user ? t("Prijavi problem") : t("Prijavi se za dojavu")}

@@ -19,6 +19,7 @@ const VehicleProfileModal = lazy(() => import('./components/VehicleProfileModal'
 const SchedulePanel = lazy(() => import('./components/SchedulePanel'));
 const AuthModal = lazy(() => import('./components/Auth/AuthModal'));
 const PlusPanel = lazy(() => import('./components/PlusPanel'));
+const DelayCertificatePanel = lazy(() => import('./components/DelayCertificatePanel'));
 const MyRidesPanel = lazy(() => import('./components/MyRidesPanel'));
 const CityMap = lazy(async () => { const [module] = await Promise.all([import('./components/city3d/CityMap'), loadBaseTiles()]); return module; });
 const PlannerPanel = lazy(() => import('./components/PlannerPanel'));
@@ -35,7 +36,7 @@ import { getDevicePosition, quietLocation } from './services/deviceLocation';
 import { API_ROOT, isNativeApp } from './services/platform';
 import NativeTabBar, { type NativeTab } from './components/NativeTabBar';
 import DeleteAccountDialog from './components/DeleteAccountDialog';
-import { Bell, CalendarDays, ChevronRight, Navigation, Gem, History, LocateFixed, LogIn, LogOut, MapPin, Search as SearchIcon, Moon, Ticket } from 'lucide-react';
+import { Bell, CalendarDays, ChevronRight, FileCheck, Navigation, Gem, History, LocateFixed, LogIn, LogOut, MapPin, Search as SearchIcon, Moon, Ticket } from 'lucide-react';
 import { alertsAllowed, showAlert } from './services/alerts';
 import InstallAppPrompt from './components/InstallAppPrompt';
 import ZetDownPopup from './components/ZetDownPopup';
@@ -90,6 +91,7 @@ function App() {
   const [showSettings, setShowSettings] = useState(() => new URLSearchParams(location.search).has('design-purchase'));
   const appearance = useSiteDesign();
   const [showNotifications, setShowNotifications] = useState(false);
+  const [certificate, setCertificate] = useState<{ tripId?: string; line?: string } | null>(null);
   const [showRides, setShowRides] = useState(false);
   // Transitly Plus panel; zetId otvara reprodukciju tog vozila
   const [plus, setPlus] = useState<{ zetId: string } | null>(null);
@@ -666,6 +668,9 @@ function App() {
       {isZagreb && <button type="button" className="transit-menu-row" onClick={() => { setShowMapMenu(false); setShowRides(true); }}>
         <Ticket size={19} aria-hidden="true" /><span>{t("Moje vožnje")}</span><ChevronRight size={17} aria-hidden="true" />
       </button>}
+      {isZagreb && <button type="button" className="transit-menu-row" onClick={() => { setShowMapMenu(false); setCertificate({}); }}>
+        <FileCheck size={19} aria-hidden="true" /><span>{t("Potvrda o kašnjenju")}</span><ChevronRight size={17} aria-hidden="true" />
+      </button>}
       <MenuHelp />
     </nav>
   );
@@ -786,6 +791,7 @@ function App() {
           isFavoriteLine={favorites.lines.includes(selectedVehicle.line)}
           onToggleFavoriteLine={() => toggleFavoriteLine(selectedVehicle.line)}
           onClose={() => setSelectedVehicle(null)}
+          onCertificate={isZagreb ? () => { setCertificate({ tripId: selectedVehicle.tripId ?? undefined, line: selectedVehicle.line }); setSelectedVehicle(null); } : undefined}
           onReplay={appearance.unlocked && selectedCity.id === 'zagreb' ? () => { setPlus({ zetId: selectedVehicle.zetId ?? '' }); setSelectedVehicle(null); } : undefined}
           onViewProfile={() => {
             setProfileVehicle(selectedVehicle);
@@ -868,6 +874,7 @@ function App() {
         onThemeToggle={() => setDarkMode(enabled => !enabled)} appearance={appearance} mapSettings={mapSettings}
         onRequireLogin={authReady && (authStatus.loginEnabled || authStatus.registrationEnabled) ? () => { setShowSettings(false); setShowAuthModal(true); } : undefined} />}</Presence>
       <Presence>{showNotifications && <NotificationsPanel onClose={() => setShowNotifications(false)} />}</Presence>
+      <Presence>{certificate && <Suspense fallback={null}><DelayCertificatePanel {...certificate} onClose={() => setCertificate(null)} /></Suspense>}</Presence>
       <Presence>{showRides && <Suspense fallback={null}><MyRidesPanel onClose={() => setShowRides(false)} /></Suspense>}</Presence>
       <Presence>{plus && <Suspense fallback={null}><PlusPanel key={plus.zetId} onClose={() => setPlus(null)} unlocked={appearance.unlocked} free={appearance.free} cityId={selectedCity.id}
         favoriteStops={favorites.stops} initialZetId={plus.zetId} minimal={appearance.design === 'minimal'}
