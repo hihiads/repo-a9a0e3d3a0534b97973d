@@ -1253,5 +1253,18 @@
   "Vrati na kartu": "Show on the map again",
   "Učenje vožnje ({0}): pogreška položaja {1} m bez učenja, {2} m s učenjem": "Learned driving ({0}): position error {1} m without, {2} m with learning",
   "Obrana od navale: {0} zahtjeva u zadnjoj minuti, blokiranih adresa {1}": "Flood defence: {0} requests in the last minute, {1} blocked addresses",
-  "server ne stiže, skupe stranice su privremeno ugašene": "the server cannot keep up, costly pages are paused"
+  "server ne stiže, skupe stranice su privremeno ugašene": "the server cannot keep up, costly pages are paused",
+  "Potvrda o kašnjenju": "Delay certificate",
+  "Potvrda je spremna: kašnjenje {0} min": "Certificate ready: {0} min delay",
+  "Pošalji link školi ili poslodavcu. Na njemu sami mogu provjeriti vožnju i kašnjenje. Vrijedi 120 dana.": "Send the link to your school or employer. There they can check the trip and the delay themselves. Valid for 120 days.",
+  "Otvori potvrdu": "Open certificate",
+  "Zakasnio si zbog ZET-a? Nađi svoju vožnju i dobit ćeš potvrdu s kodom koju škola ili poslodavac mogu provjeriti. Bilježimo kašnjenja od 5 minuta i više, a čuvamo ih tri dana.": "Late because of ZET? Find your trip and get a certificate with a code that your school or employer can check. We record delays of 5 minutes or more and keep them for three days.",
+  "Oko koliko sati": "Around what time",
+  "Prekjučer": "Day before yesterday",
+  "Nađi vožnju": "Find trip",
+  "Oko tog vremena nijedna vožnja linije {0} nije kasnila 5 minuta ili više.": "Around that time no trip on route {0} was 5 or more minutes late.",
+  "najviše oko {0}": "peak around {0}",
+  "Nema veze sa serverom. Pokušaj ponovno.": "No connection to the server. Try again.",
+  "Potvrde trenutačno nisu dostupne.": "Certificates are currently unavailable.",
+  "Za ovu vožnju još nije zabilježeno kašnjenje od barem 5 minuta. Pokušaj ponovno za minutu.": "No delay of at least 5 minutes has been recorded for this trip yet. Try again in a minute."
 }

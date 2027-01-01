@@ -15,3 +15,6 @@ svg.hours{display:block;width:100%;min-width:480px;max-width:560px;height:auto}s
 .setup{display:grid;gap:12px;margin:20px 0}@media(min-width:700px){.setup{grid-template-columns:1fr 1fr}}
 .setup label{display:grid;gap:4px;font-weight:600;font-size:14px}.setup input,.setup select,textarea{width:100%;box-sizing:border-box;min-height:44px;padding:8px 10px;border:1px solid #111;border-radius:0;background:#fff;color:#111;font-family:inherit;font-size:16px}
 textarea{font-family:ui-monospace,Menlo,monospace;font-size:13px}iframe{display:block;width:100%;height:480px;border:1px solid #111}
+
+.certificate{background:#fff;border:2px solid #111;padding:16px;margin:20px 0}.code{font:700 28px ui-monospace,Menlo,monospace;letter-spacing:.08em;margin:0}button.cta{border:0;font-size:16px;cursor:pointer}
+@media print{body{background:#fff}header a+a,footer{display:none}.certificate{border:0;padding:0}td,th{padding:3px 8px}}
