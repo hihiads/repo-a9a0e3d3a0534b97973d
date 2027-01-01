@@ -537,7 +537,7 @@ router.delete('/me', requireAuth, deleteAccountLimiter, heavyLimiter, async (req
 
 router.get('/me', requireLogin, requireAuth, async (req, res) => {
   try {
-    const user = await User.findById(req.session.userId).select('-passwordHash -emailVerificationToken -passwordResetToken');
+    const user = await User.findById(req.session.userId).select('-passwordHash -emailVerificationToken -passwordResetToken +jamModerator');
 
     if (!user) {
       return res.status(404).json({ error: 'Korisnik nije pronađen' });
@@ -548,6 +548,7 @@ router.get('/me', requireLogin, requireAuth, async (req, res) => {
         id: user._id,
         email: user.email,
         emailVerified: user.emailVerified,
+        ...(user.jamModerator && { jamModerator: true }),
         createdAt: user.createdAt
       }
     });

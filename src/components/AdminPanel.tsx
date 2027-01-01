@@ -3,7 +3,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import AdminAnnouncement from './AdminAnnouncement';
 import AdminOverview from './AdminOverview';
 import AdminVehiclePhoto from './AdminVehiclePhoto';
-import { AdminSection, DashboardBulletins, DashboardBusFleet, DashboardControls, DashboardFeedback, DashboardPlusGifts, DashboardRareVehicleAdd, DashboardOutages, DashboardRareVehicles, DashboardReports, DashboardSecurity } from './AdminDashboard';
+import { AdminSection, DashboardBulletins, DashboardBusFleet, DashboardControls, DashboardFeedback, DashboardJams, DashboardPlusGifts, DashboardRareVehicleAdd, DashboardOutages, DashboardRareVehicles, DashboardReports, DashboardSecurity } from './AdminDashboard';
 import { TransitStatusList, type TransitStatus } from './TransitHelp';
 
 interface Settings {
@@ -27,6 +27,7 @@ interface SystemStatus extends TransitStatus {
   gtfsLoadError?: string | null;
   hzppSearchError?: string | null;
   rtFeedError?: string | null;
+  learned?: { day: string; before: number; after: number } | null;
 }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
@@ -202,13 +203,14 @@ export default function AdminPanel() {
             <DashboardBusFleet request={request} />
             <AdminSection title="Postojeća naslovna najava"><AdminAnnouncement request={request} /></AdminSection>
           </>}
-          {tab === 'reports' && <><DashboardReports request={request} /><DashboardFeedback request={request} /><DashboardPlusGifts request={request} /></>}
+          {tab === 'reports' && <><DashboardReports request={request} /><DashboardJams request={request} /><DashboardFeedback request={request} /><DashboardPlusGifts request={request} /></>}
           {tab === 'overview' && <>
           <AdminOverview request={request} />
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 className="font-semibold">{t("Stanje podataka")}</h2>
             {system?.services ? <TransitStatusList status={system} /> : <p className="my-3 text-sm text-slate-600">{t("Stanje usluga trenutačno nije dostupno.")}</p>}
             {system && <p className="text-sm text-slate-600">{t("Broj vozila u zadnjem uspješnom dohvaćanju: {0}", system.vehicles ?? 0)}</p>}
+            {system?.learned && <p className="text-sm text-slate-600">{t("Učenje vožnje ({0}): pogreška položaja {1} m bez učenja, {2} m s učenjem", system.learned.day, system.learned.before, system.learned.after)}</p>}
             {system?.rtFeedError && <p className="break-all text-sm text-amber-900">ZET GPS · {system.rtFeedError}</p>}
             {system?.gtfsLoadError && <p className="break-all text-sm text-amber-900">ZET · {system.gtfsLoadError}</p>}
             {system?.hzppSearchError && <p className="text-sm text-amber-900">HŽPP · {system.hzppSearchError}</p>}

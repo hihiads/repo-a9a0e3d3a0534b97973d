@@ -1,4 +1,5 @@
 // Predviđeni položaji: gdje bi vozila sada trebala biti po voznom redu. Služe dok izvor ne šalje podatke uživo.
+import { classOf, learnedRoad, ROAD_BIN } from './learnedRoads.js';
 import { bucketOf, createTravelTimes } from './travelTimes.js';
 
 const DAY = 86_400;
@@ -17,7 +18,6 @@ const DRIVE = {
   tram: { dwell: 20, inside: 20, least: 10, timetable: 0.55, usual: 9.5, top: 18, momentum: 0.15 },
   bus: { dwell: 12, inside: 8, least: 8, timetable: 0.45, usual: 10, top: 16, momentum: 0.4 }
 };
-const ROAD_BIN = 40; // metara
 const ROAD_PRIOR = 20; // izračunata brzina vrijedi kao 20 s vožnje drugih vozila tim dijelom ulice
 const ROAD_MEMORY = 240; // nakon ovoliko sekundi starija vožnja vrijedi upola, da se vidi sadašnji promet
 // shortcut: iznad ovoga se novi parovi stanica ne pamte (ZET ih ima oko 4000), povećati ako mreža naraste
@@ -61,7 +61,8 @@ function between(xs, ys, x) {
   return ys.at(-1);
 }
 
-export function createPlannedPositions(travel = createTravelTimes()) {
+/** `learned` vraća tablicu iz learnedRoads.js ili null */
+export function createPlannedPositions(travel = createTravelTimes(), learned = () => null) {
   let kept = null;
   const seenVehicles = new Map();
   const roads = new Map(); // "od>do" -> [sekunde, metri] za svakih ROAD_BIN metara, iz vožnji svih vozila
@@ -129,6 +130,7 @@ export function createPlannedPositions(travel = createTravelTimes()) {
     if (kept?.trips !== data.trips || days.some((day, index) => day !== kept.days[index]) || seconds < kept.at || seconds > kept.at + REUSE) {
       kept = collect(data, days, seconds);
       kept.bucket = bucketOf(now);
+      kept.kind = classOf(now);
     }
   }
 
@@ -188,21 +190,27 @@ export function createPlannedPositions(travel = createTravelTimes()) {
     const { arcs, pace } = run, rules = DRIVE[type] ?? DRIVE.bus, speed = last?.speed ?? null;
     let i = 1, at = arc;
     while (i < run.stops.length - 1 && arcs[i * 2] <= arc + AT_STOP) i++;
-    const atStop = [i - 1, i].some(index => Math.abs(arcs[index * 2] - arc) < AT_STOP);
-    if (atStop && !waiting) time -= Math.max(rules.least, rules.dwell - (last?.still ?? 0));
+    const table = learned(), known = index => learnedRoad(table, run.roads[index], kept.kind);
+    const dwell = road => road?.dwell ? rules.dwell + (road.dwell - rules.dwell) * road.trust : rules.dwell;
+    const atStop = [i - 1, i].find(index => Math.abs(arcs[index * 2] - arc) < AT_STOP);
+    if (atStop !== undefined && !waiting) {
+      const stay = dwell(known(atStop));
+      time -= Math.max(Math.min(rules.least, stay), stay - (last?.still ?? 0));
+    }
     for (; time > 0 && i < run.stops.length; i++) {
-      const start = arcs[i * 2 - 2], end = arcs[i * 2], road = roads.get(run.roads[i]);
+      const start = arcs[i * 2 - 2], end = arcs[i * 2], road = roads.get(run.roads[i]), usually = known(i);
       const planned = (end - start) / Math.max(8, pace[i * 2] - pace[i * 2 - 2] - rules.inside);
       const usual = Math.max(2, Math.min(rules.top, rules.timetable * planned + (1 - rules.timetable) * rules.usual));
       while (time > 0 && at < end - 1) {
         const bin = Math.max(0, Math.floor((at - start) / ROAD_BIN)), step = Math.min(end, start + (bin + 1) * ROAD_BIN) - at;
-        let pass = road?.[bin * 2] ? (ROAD_PRIOR * usual + road[bin * 2 + 1]) / (ROAD_PRIOR + road[bin * 2]) : usual;
+        const taught = usually?.pass(bin), expected = taught ? usual + (taught - usual) * usually.trust : usual;
+        let pass = road?.[bin * 2] ? (ROAD_PRIOR * expected + road[bin * 2 + 1]) / (ROAD_PRIOR + road[bin * 2]) : expected;
         if (speed > 2 && at - arc < 150) pass += (speed - pass) * rules.momentum;
         pass = Math.max(1, pass);
         at += Math.min(step, pass * time) || 1;
         time -= step / pass;
       }
-      time -= rules.dwell;
+      time -= dwell(usually);
     }
     return Math.max(arc, Math.min(at, arcs.at(-1)));
   }
@@ -293,8 +301,8 @@ export function createPlannedPositions(travel = createTravelTimes()) {
     return Math.round(due - Math.max(from, Math.min(to, due)));
   };
 
-  /** Iz novih GPS mjesta izmjeri koliko je vozilo vozilo od stanice do stanice (od polaska do polaska) */
-  positions.learn = function learn(data, days, seconds, vehicles, now) {
+  /** Iz novih GPS mjesta izmjeri koliko je vozilo vozilo od stanice do stanice (od polaska do polaska); `trace` dobiva svako mjesto na trasi */
+  positions.learn = function learn(data, days, seconds, vehicles, now, trace) {
     prepare(data, days, seconds, now);
     for (const [id, { at }] of seenVehicles) if (now - at > 10 * 60_000) seenVehicles.delete(id);
     for (const { id, tripId, lat, lon, lastUpdate, delaySeconds } of vehicles) {
@@ -304,6 +312,7 @@ export function createPlannedPositions(travel = createTravelTimes()) {
       const run = runOf(tripId, seconds), arcs = run && along(run, data);
       const spot = arcs?.length > 1 && locate(run, { lat, lon }, seen - (delaySeconds ?? 0));
       if (!spot) { seenVehicles.delete(id); continue; }
+      trace?.(id, run, spot.arc, lastUpdate);
       const state = { tripId, arc: spot.arc, at: lastUpdate, left: null, speed: null, still: 0 };
       const gap = (lastUpdate - last?.at) / 1000;
       if (last?.tripId === tripId && gap <= FIX_GAP && spot.arc >= last.arc) {

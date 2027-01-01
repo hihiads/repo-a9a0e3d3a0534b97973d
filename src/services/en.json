@@ -1238,5 +1238,18 @@
   "Stanica Autotroleja": "Autotrolej stop",
   "Autotrolejevi autobusi zabilježeni od 00:00 do 23:59.": "Autotrolej buses recorded from 00:00 to 23:59.",
   "Dolasci s oznakom Uživo procijenjeni su iz položaja autobusa.": "Arrivals marked Live are estimated from the bus positions.",
-  "U dijelu za Rijeku prikazuje autobuse Autotroleja. Položaji vozila su otvoreni podaci KD Autotrolej (CC BY 4.0), a vozni red objavljuje Transitous prema Autotrolejevim podacima (CC BY 4.0). Kašnjenja i dolaske Transitly procjenjuje iz položaja autobusa. Transitly nije povezan s Autotrolejem.": "The Rijeka section shows Autotrolej buses. Vehicle positions are open data by KD Autotrolej (CC BY 4.0), and the timetable is published by Transitous from Autotrolej data (CC BY 4.0). Transitly estimates delays and arrivals from the bus positions. Transitly is not affiliated with Autotrolej."
+  "U dijelu za Rijeku prikazuje autobuse Autotroleja. Položaji vozila su otvoreni podaci KD Autotrolej (CC BY 4.0), a vozni red objavljuje Transitous prema Autotrolejevim podacima (CC BY 4.0). Kašnjenja i dolaske Transitly procjenjuje iz položaja autobusa. Transitly nije povezan s Autotrolejem.": "The Rijeka section shows Autotrolej buses. Vehicle positions are open data by KD Autotrolej (CC BY 4.0), and the timetable is published by Transitous from Autotrolej data (CC BY 4.0). Transitly estimates delays and arrivals from the bus positions. Transitly is not affiliated with Autotrolej.",
+  "Nije zastoj (sakrij 2 h)": "Not a jam (hide for 2 h)",
+  "Ovdje uvijek stoje (spremište)": "They always stand here (depot)",
+  "Kolona na ovom mjestu više se nikad neće prikazati kao zastoj. Nastaviti?": "Queues at this place will never be shown as a jam again. Continue?",
+  "Zastoj nije sakriven. Pokušaj ponovno.": "The jam was not hidden. Try again.",
+  "Zastoji tramvaja": "Tram jams",
+  "Moderator na karti dodirne zastoj i sakrije ga ako to nije zastoj, npr. kolonu na ulazu u spremište. Treba račun s potvrđenim emailom.": "A moderator taps a jam on the map and hides it if it is not one, for example a queue at a depot entrance. Needs an account with a confirmed email.",
+  "Dodaj moderatora": "Add moderator",
+  "email nije potvrđen": "email not confirmed",
+  "Skrivena mjesta": "Hidden places",
+  "Nijedno mjesto nije skriveno.": "No places are hidden.",
+  "zauvijek": "forever",
+  "Vrati na kartu": "Show on the map again",
+  "Učenje vožnje ({0}): pogreška položaja {1} m bez učenja, {2} m s učenjem": "Learned driving ({0}): position error {1} m without, {2} m with learning"
 }

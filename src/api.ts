@@ -90,6 +90,11 @@ export const api = {
     return res.json();
   },
 
+  async hideJam(id: string, always: boolean): Promise<void> {
+    const res = await fetch(`${API_ROOT}/auth/hidden-jams`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, always }) });
+    if (!res.ok) throw new Error(t("Zastoj nije sakriven. Pokušaj ponovno."));
+  },
+
   async getVehicleHistory(date: string, signal: AbortSignal): Promise<VehicleHistoryDay> {
     const params = new URLSearchParams({ ...(date && { date }), ...(!isZagreb && { city: networkCityId }) }).toString();
     const query = params ? `?${params}` : '';

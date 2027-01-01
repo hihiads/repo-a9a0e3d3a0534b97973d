@@ -1,6 +1,9 @@
 import type { TramJam } from '../types';
 import { t } from './i18n';
 
+/** Gumbi moderatora: [tekst, zauvijek] */
+export const jamActions = () => [[t("Nije zastoj (sakrij 2 h)"), false], [t("Ovdje uvijek stoje (spremište)"), true]] as const;
+
 export const jamLabel = (jam: TramJam) => t("Zastoj · {0} min", jam.minutes);
 
 /** Što se zna o zastoju; isti tekst na 2D i 3D karti */

@@ -742,6 +742,10 @@ function App() {
     </>
   );
   const SiteHeader = appearance.design === 'minimal' ? MinimalHeader : Header;
+  const hideJam = (jam: TramJam, always: boolean) => {
+    if (always && !window.confirm(t("Kolona na ovom mjestu više se nikad neće prikazati kao zastoj. Nastaviti?"))) return;
+    api.hideJam(jam.id, always).then(() => setJams(current => current.filter(item => item.id !== jam.id))).catch(error => window.alert(error.message));
+  };
   const mapProps: MapViewProps = {
     vehicles: filteredVehicles,
     stops: showStops ? stops : [],
@@ -764,6 +768,7 @@ function App() {
     onUserMove: () => setFollowVehicleId(null),
     bikeStations: showBikes && selectedCity.id === 'zagreb' ? bikeStations : [],
     jams,
+    onHideJam: user?.jamModerator ? hideJam : undefined,
     onPickPoint: planning ? pickPoint : undefined,
     picking: pickingPlace !== null,
     position: mapPosition,

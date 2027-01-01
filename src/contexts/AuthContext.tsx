@@ -7,6 +7,7 @@ interface AuthUser {
   id: string;
   email: string;
   emailVerified: boolean;
+  jamModerator?: boolean;
 }
 
 interface AuthContextType {
