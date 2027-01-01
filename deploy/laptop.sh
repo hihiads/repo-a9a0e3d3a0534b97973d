@@ -8,7 +8,7 @@ set -euo pipefail
 KEY=/etc/transitly-zet.key
 DNS=/etc/systemd/resolved.conf.d/cloudflare.conf
 STATE=/var/lib/transitly-zet
-CODE=8f997409ae8c45ab6f369013d6746df993e373e3 # the commit that laptop-learn.mjs and the server's own position code are taken from
+CODE=c1764bb8af648f81f7a77e93536c0bb9b1802052 # the commit that laptop-learn.mjs and the server's own position code are taken from
 NODE=v22.24.0 NODE_SHA=d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2
 SLEEP="sleep.target suspend.target hibernate.target hybrid-sleep.target"
 
