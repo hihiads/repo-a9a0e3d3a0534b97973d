@@ -9,6 +9,7 @@ import { Sculptor } from './sculptor.ts';
 import { planStreet } from './street.ts';
 import { ORIGIN_TILE } from './fleet.ts';
 import { Fleet, sectionsOf, toPlane } from './fleet.ts';
+import { frameMs } from './runCity.ts';
 import { sunPosition } from './sun.ts';
 import { Builder } from './modelPainter.ts';
 import { tramPainter, tramSpec } from './tramModels.ts';
@@ -155,3 +156,10 @@ test('street lamps stay off the tracks and out of buildings', () => {
     for (let k = i + 3; k < lamps.length; k += 3) assert.ok(Math.hypot(lamps[i] - lamps[k], lamps[i + 1] - lamps[k + 1]) >= 13, 'lamps on top of each other');
   }
 });
+
+test('up close the 3D map keeps 30 frames a second', () => assert.ok([17, 18, 19.5].every(zoom => frameMs(zoom) === 1000 / 30)));
+test('from afar the 3D map draws less often, but never below 10 frames a second', () => {
+  const zooms = [9.5, 12, 14, 15, 16, 17, 19.5].map(frameMs);
+  assert.ok(zooms.every((ms, i) => ms <= 100 && ms <= (zooms[i - 1] ?? 100)) && zooms[0] === 100);
+});
+test('a repaint pause is always a usable number', () => assert.ok([0, 9.5, 19.5, 25].every(zoom => Number.isFinite(frameMs(zoom)) && frameMs(zoom) > 0)));

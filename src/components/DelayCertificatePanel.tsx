@@ -8,7 +8,8 @@ import type { Vehicle } from '../types';
 interface LateTrip { tripId: string; type: Vehicle['type']; zetId: string | null; direction: string; from: number; to: number; at: number; minutes: number }
 
 const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Zagreb', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const zagrebDay = (back: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Zagreb', dateStyle: 'short' }).format(Date.now() - back * 86_400_000);
+// Oduzima se od datuma, a ne od trenutka: dan pomicanja sata ima 23 ili 25 sati
+const zagrebDay = (back: number) => new Date(Date.parse(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Zagreb', dateStyle: 'short' }).format(Date.now())) - back * 86_400_000).toISOString().slice(0, 10);
 const minuteOf = (text: string) => { const [hour, minute] = text.split(':').map(Number); return hour * 60 + minute; };
 const field = 'mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base';
 /** Vožnja je mogla biti tvoja ako je kasnila do ovoliko minuta prije ili poslije upisanog vremena */

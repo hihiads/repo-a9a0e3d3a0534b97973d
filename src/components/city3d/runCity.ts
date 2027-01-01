@@ -1,6 +1,6 @@
 import type { Map as GlMap } from 'maplibre-gl';
 import type { CityLayer } from './cityLayer';
-import { toPlane } from './fleet';
+import { toPlane } from './fleet.ts';
 
 /** Kretanje vozila od pola piksela se ne vidi, pa udaljenu kartu crtamo rjeđe: 30 slika u sekundi izbliza, 10 iz daljine */
 export const frameMs = (zoom: number) => Math.min(100, Math.max(1000 / 30, 2200 / 2 ** (zoom - 10)));
