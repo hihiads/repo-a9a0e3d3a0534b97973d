@@ -87,6 +87,7 @@ describe('dizajni', { skip, concurrency: 4 }, () => {
     const context = await browser.newContext({ viewport, locale: 'hr-HR', timezoneId: 'Europe/Zagreb', serviceWorkers: 'block' });
     try {
       await context.addInitScript(([look, mode, flat]) => {
+        if (location.protocol === 'about:') return; // prazna stranica nema pohranu
         localStorage.setItem('transitly-design:guest', look);
         localStorage.setItem('transitly-theme', mode);
         localStorage.setItem('transit-map-3d', flat);
@@ -119,7 +120,7 @@ describe('dizajni', { skip, concurrency: 4 }, () => {
   for (const look of LOOKS) {
     const name = look.join(' ');
     for (const [size, viewport] of [['mobitel', PHONE], ['računalo', DESKTOP]]) {
-      test(`${name}, ${size}: natrag na karti Rijeke zatvara prozore pa vraća na ZET`, () => visit(look, '/', async page => {
+      test(`${name}, ${size}: natrag na karti Rijeke zatvara prozore i nikad ne vodi na ZET`, () => visit(look, '/', async page => {
         await page.selectOption('#transit-provider', 'rijeka');
         await at(page, '/rijeka/');
         await provider(page, 'rijeka');
@@ -129,20 +130,18 @@ describe('dizajni', { skip, concurrency: 4 }, () => {
         await backCloses(page, openCard, card, '/rijeka/');
         await backCloses(page, () => page.locator('[aria-controls=site-menu], [aria-label=Izbornik]').first().click(), page.locator('.transit-menu-row', { hasText: 'Postavke' }), '/rijeka/');
         await backCloses(page, () => page.locator('[aria-controls=vehicle-search]').first().click(), page.locator('#vehicle-search'), '/rijeka/');
+        if (viewport === PHONE) await backCloses(page, () => page.getByRole('button', { name: /^Linije/ }).filter({ visible: true }).first().click(), page.locator('[aria-expanded=true]', { hasText: 'Linije' }), '/rijeka/');
         await provider(page, 'rijeka');
         await openCard();
         await card.waitFor();
         await page.getByRole('button', { name: 'Zatvori' }).last().click();
         await gone(card);
         await page.goBack();
-        await at(page, '/');
-        await provider(page, 'zet');
-        await page.selectOption('#transit-provider', 'rijeka');
-        await at(page, '/rijeka/');
+        await page.waitForURL('about:blank'); // ono prije Transitlyja, ne karta ZET-a
       }, { viewport }));
     }
 
-    test(`${name}: natrag na stranici vlakova zatvara prozore pa vraća na Rijeku`, () => visit(look, '/rijeka/', async page => {
+    test(`${name}: natrag na stranici vlakova zatvara prozore i ne vodi na Rijeku`, () => visit(look, '/rijeka/', async page => {
       await page.selectOption('#transit-provider', 'hzpp');
       await at(page, '/hzpp/');
       const menu = page.locator('.menu-button'), dialog = page.locator('dialog[open]'), card = page.getByText('Vlak 6014').first();
@@ -158,8 +157,17 @@ describe('dizajni', { skip, concurrency: 4 }, () => {
       await page.getByRole('button', { name: 'Zatvori' }).first().click();
       await gone(card);
       await page.goBack();
+      await page.waitForURL('about:blank');
+    }));
+
+    test(`${name}: prijevoznik promijenjen uz otvoren prozor ne ostavlja staru kartu iza sebe`, () => visit(look, '/', async page => {
+      await page.locator('[aria-controls=vehicle-search]').first().click();
+      await page.locator('#vehicle-search').waitFor();
+      await page.selectOption('#transit-provider', 'rijeka');
       await at(page, '/rijeka/');
       await provider(page, 'rijeka');
+      await page.goBack();
+      await page.waitForURL('about:blank');
     }));
 
     for (const path of ['/', '/rijeka/', '/hzpp/', '/vehicle-history', '/feedback', '/privacy']) {

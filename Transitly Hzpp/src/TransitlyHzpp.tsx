@@ -8,7 +8,7 @@ import { pollVisible } from '../../src/services/pollVisible';
 import SiteAnnouncement from '../../src/components/SiteAnnouncement';
 import SettingsDialog, { SettingsEntry } from '../../src/components/SettingsDialog';
 import MenuHelp from '../../src/components/MenuHelp';
-import { useBackCloses } from '../../src/services/backButton';
+import { openNetwork, useBackCloses } from '../../src/services/backButton';
 import { useSiteDesign } from '../../src/services/siteDesign';
 import { api, AuthStatus } from '../../src/api';
 import { useAuth } from '../../src/contexts/AuthContext';
@@ -346,7 +346,7 @@ export default function TransitlyHzpp() {
   return <main className={`app-shell${showMap ? ' with-map' : ''}`}>
     <SiteAnnouncement audience="hzpp" />
     <header className="topbar">
-      <div className="brand-group"><a className="brand" href="/" aria-label={t("Transitly početna stranica")}><span className="brand-icon"><Icon name="train" size={21} /></span></a><label className="sr-only" htmlFor="hzpp-provider">{t("Odaberi prijevoznika")}</label><select id="hzpp-provider" aria-label={t("Odaberi prijevoznika")} value="hzpp" onChange={event => { if (event.target.value === 'hzpp') return; document.cookie = `transitly-network=${event.target.value}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`; window.location.assign(event.target.value === 'zet' ? '/' : `/${event.target.value}/`); }}><option value="zet">ZET</option><option value="rijeka">Autotrolej</option><option value="hzpp">HŽPP</option></select>
+      <div className="brand-group"><a className="brand" href="/" aria-label={t("Transitly početna stranica")}><span className="brand-icon"><Icon name="train" size={21} /></span></a><label className="sr-only" htmlFor="hzpp-provider">{t("Odaberi prijevoznika")}</label><select id="hzpp-provider" aria-label={t("Odaberi prijevoznika")} value="hzpp" onChange={event => openNetwork(event.target.value)}><option value="zet">ZET</option><option value="rijeka">Autotrolej</option><option value="hzpp">HŽPP</option></select>
         <div className="site-menu-wrap">
           <button className="top-action menu-button" type="button" aria-expanded={showSiteMenu} aria-controls="hzpp-site-menu" onClick={() => { setShowSiteMenu(open => !open); setShowTrainSearch(false); setTrainNumber(''); }}>{t("Izbornik") + " "}<span aria-hidden="true">☰</span></button>
           {showSiteMenu && <nav id="hzpp-site-menu" className="site-menu" aria-label={t("Informacije o Transitlyju")}>

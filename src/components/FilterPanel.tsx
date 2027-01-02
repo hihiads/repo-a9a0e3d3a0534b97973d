@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useBackCloses } from '../services/backButton';
 import { isPrague, isRijeka, onlyBuses, timetableCity } from '../services/network';
 import { t } from '../services/i18n';
 import { Route, Stop, Vehicle } from '../types';
@@ -143,6 +144,7 @@ export default function FilterPanel({
   compact = false
 }: FilterPanelProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  useBackCloses(pickerOpen, () => setPickerOpen(false));
   const [collapsed, setCollapsed] = useState(startCollapsed);
   function toggleCollapsed(next: boolean) {
     setCollapsed(next);

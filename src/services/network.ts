@@ -28,16 +28,6 @@ export const networkOptions: [value: string, label: string][] = [
   ...trialCities.map(([id, { name }]): [string, string] => [id, name])
 ];
 
-/**
- * Prelazak na drugu mrežu iz izbornika. Izbor se pamti, pa posjetitelj iz Češke
- * koji odabere ZET više nije preusmjeren na /praha/.
- */
-export function openNetwork(value: string) {
-  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `transitly-network=${encodeURIComponent(value)}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
-  window.location.assign(value === 'zet' ? '/' : `/${value}/`);
-}
-
 /** Područje koje pokriva Autotrolej (Rijeka, Opatija, Kastav, Bakar, Crikvenica) */
 export const inRijekaArea = (lat: number, lon: number) => lat > 45.1 && lat < 45.52 && lon > 14.15 && lon < 14.85;
 /** Grad čijem području mjesto pripada; null u Zagrebu i svugdje gdje nemamo vozni red */

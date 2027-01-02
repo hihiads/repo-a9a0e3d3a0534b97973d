@@ -56,31 +56,6 @@ MALLOC_ARENA_MAX=2
 ENV
 umask 022
 
-cat > /usr/local/bin/transitly-update <<'UPDATE'
-#!/bin/bash
-# Publishes the newest main; "transitly-update force" rebuilds the same version. A failed build leaves the running one alone.
-set -euo pipefail
-REPO=https://github.com/hihiads/transit-atlas
-cd /opt/transitly
-newest=$(git ls-remote "$REPO" refs/heads/main | cut -f1)
-[ -n "$newest" ]
-if [ "$newest" = "$(cat version 2>/dev/null)" ] && [ "${1:-}" != force ]; then exit 0; fi
-turnstile=$(sed -n 's/^VITE_TURNSTILE_SITE_KEY=//p' /etc/transitly.env)
-rm -rf next
-runuser -u transitly -- env HOME=/opt/transitly NODE_OPTIONS=--max-old-space-size=1536 VITE_TURNSTILE_SITE_KEY="$turnstile" bash -euc "
-  git clone -q --depth 1 --branch main $REPO next
-  cd next
-  npm ci --include=dev --no-audit --no-fund
-  npm run build"
-built=$(runuser -u transitly -- git -C next rev-parse HEAD)
-rm -rf previous
-if [ -d app ]; then mv app previous; fi
-mv next app
-systemctl restart transitly
-echo "$built" > version
-UPDATE
-chmod 755 /usr/local/bin/transitly-update
-
 cat > /etc/systemd/system/transitly.service <<UNIT
 [Unit]
 Description=Transitly
@@ -116,7 +91,8 @@ WantedBy=timers.target
 UNIT
 systemctl daemon-reload
 systemctl enable transitly
-systemctl start transitly-update
+# Installs transitly-update and publishes the site for the first time
+curl -fsSL https://raw.githubusercontent.com/hihiads/transit-atlas/main/deploy/harden.sh | bash
 systemctl enable --now transitly-update.timer
 SERVER
   server=$(aws ec2 run-instances --image-id "$image" --instance-type t3.micro --security-group-ids "$group" --user-data "file://$setup" \

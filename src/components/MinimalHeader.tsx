@@ -1,5 +1,6 @@
 import { Search, X } from 'lucide-react';
-import { network, networkOptions, openNetwork } from '../services/network';
+import { openNetwork } from '../services/backButton';
+import { network, networkOptions } from '../services/network';
 import { t } from '../services/i18n';
 import { useAuth } from '../contexts/AuthContext';
 import DeleteAccountDialog from './DeleteAccountDialog';

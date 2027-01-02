@@ -25,3 +25,18 @@ export function useBackCloses(open: boolean, close: () => void) {
     return () => { closers.delete(run); };
   }, [open]);
 }
+
+/**
+ * Prelazak na drugu mrežu iz izbornika. Nova stranica zamjenjuje staru, pa „natrag” s Rijeke ne vodi na Zagreb.
+ * Izbor se pamti, pa posjetitelj iz Češke koji odabere ZET više nije preusmjeren na /praha/.
+ */
+export function openNetwork(value: string) {
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `transitly-network=${encodeURIComponent(value)}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+  const go = () => window.location.replace(value === 'zet' ? '/' : `/${value}/`);
+  if (!entry) return go();
+  // Zapis prozora je iznad stare stranice: prvo se vratimo na nju, inače bi ostala u povijesti
+  entry = false;
+  window.addEventListener('popstate', go, { once: true });
+  window.history.back();
+}
