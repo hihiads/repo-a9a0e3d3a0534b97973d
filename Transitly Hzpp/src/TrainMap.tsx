@@ -14,6 +14,7 @@ import { API_ORIGIN } from '../../src/services/platform';
 import { getDevicePosition } from '../../src/services/deviceLocation';
 import { nearestStation } from '../../src/services/trainStations';
 import { t } from '../../src/services/i18n';
+import { useBackCloses } from '../../src/services/backButton';
 import TrainCard, { Source, StationCard, clock, delayLabel, trainName, type Train } from './TrainCard';
 
 const TrainScene = lazy(async () => { const [module] = await Promise.all([import('./TrainScene'), loadBaseTiles()]); return module; });
@@ -172,6 +173,7 @@ export default function TrainMap({ query, minimal, dark, onDepartures }: { query
   };
   const leave3d = () => { setShow3d(false); setRiding(false); setFailed3d(true); setSpot(null); };
   const select = (id: string | null) => { setSelectedId(id); setRiding(false); setStation(null); setNotice(''); };
+  useBackCloses(Boolean(selected || station), () => select(null));
   const locate = (nearest: boolean) => {
     setNotice(''); setLocating(true);
     getDevicePosition(async ({ coords: { latitude: lat, longitude: lon } }) => {

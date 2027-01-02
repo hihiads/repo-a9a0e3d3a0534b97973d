@@ -8,6 +8,7 @@ import { pollVisible } from '../../src/services/pollVisible';
 import SiteAnnouncement from '../../src/components/SiteAnnouncement';
 import SettingsDialog, { SettingsEntry } from '../../src/components/SettingsDialog';
 import MenuHelp from '../../src/components/MenuHelp';
+import { useBackCloses } from '../../src/services/backButton';
 import { useSiteDesign } from '../../src/services/siteDesign';
 import { api, AuthStatus } from '../../src/api';
 import { useAuth } from '../../src/contexts/AuthContext';
@@ -125,6 +126,9 @@ export default function TransitlyHzpp() {
   const [journeyDetails, setJourneyDetails] = useState<Record<string, JourneyDetails>>({});
   const [authStatus, setAuthStatus] = useState<AuthStatus>({ loginEnabled: true, registrationEnabled: true, authenticationActive: true });
   const requestId = useRef(0);
+  useBackCloses(showSiteMenu || showTrainSearch || showSettings || showAuth, () => {
+    setShowSiteMenu(false); setShowTrainSearch(false); setTrainNumber(''); setShowSettings(false); setShowAuth(false);
+  });
   const requestedDetails = useRef(new Set<string>());
 
   const [trackedTrains, setTrackedTrains] = useState<TrackedTrain[]>(readTrackedTrains);

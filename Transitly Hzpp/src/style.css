@@ -55,10 +55,10 @@ html[data-theme='dark'] .stop-details small { color:#a7bac8; }
 .site-menu .transit-help-links a{font-size:12px;padding:8px;}
 html.ui-min .app-shell{background:var(--paper);color:var(--ink);}
 html.ui-min .topbar{background:var(--paper);color:var(--ink);border-bottom:2px solid var(--ink);box-shadow:none;}
-html.ui-min :is(.top-action,.brand-group select,.side-panel,.route-form,.departure-card,.nearest-button,.search-button,.journey-filters input,.site-menu){border:1px solid var(--ink);border-radius:0;box-shadow:none;background:var(--surface);color:var(--ink);}
+html.ui-min :is(.top-action,.brand-group select,.side-panel,.route-form,.departure-card,.nearest-button,.journey-filters input,.site-menu){border:1px solid var(--ink);border-radius:0;box-shadow:none;background:var(--surface);color:var(--ink);}
 html.ui-min :is(.network-status,.user-email){color:var(--muted);}
 html.ui-min .brand-icon{background:var(--signal);color:#111;border-radius:0;}
-html.ui-min .search-button{background:var(--ink);color:var(--paper);}
+html.ui-min .search-button{border-radius:0;box-shadow:none;background:var(--ink);color:var(--paper);}
 @media(max-width:600px){.rail-direct-option{margin-inline:13px;}}
 
 /* Karta vlakova uživo */
@@ -106,6 +106,10 @@ html.ui-min .search-button{background:var(--ink);color:var(--paper);}
 .train-info .train-days li{align-items:center}.train-info .train-days span{flex:0 0 82px}.train-info .train-days .bar{flex:1}.train-info .train-days i{display:block;height:8px;min-width:2px;border-radius:2px;background:#c77700}.train-info .train-days b{flex:0 0 52px}
 html[data-theme='dark'] .view-switch{background:#1b2835}html[data-theme='dark'] .view-switch button{color:#b9c9d5}
 html[data-theme='dark'] .view-switch button[aria-pressed='true']{background:#31465a;color:#fff}
+html.ui-min .view-switch{padding:0;gap:0;border:1px solid var(--ink);border-radius:0;background:var(--surface)}
+html.ui-min .view-switch button{border-radius:0;color:var(--ink)}
+html.ui-min .view-switch button[aria-pressed='true']{background:var(--ink);color:var(--paper);box-shadow:none}
+html.ui-min :is(.data-note,.data-note>span:nth-child(2)){color:var(--muted)}
 html[data-theme='dark'] .train-info :is(li,details){border-color:#2b3a49}
 html[data-theme='dark'] .train-info :is(li s,.train-leg,dt,small){color:#a7bac8}html[data-theme='dark'] .train-info a{color:#4fd1d9}
 html[data-theme='dark'] .train-progress{background:#2b3a49}html[data-theme='dark'] .train-progress i{background:#4fd1d9}

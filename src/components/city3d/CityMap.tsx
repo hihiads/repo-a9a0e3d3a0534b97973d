@@ -239,7 +239,8 @@ export default function CityMap(props: MapViewProps & { onFail: () => void; /** 
 
   return (
     <div role="region" aria-label={t("3D karta javnog prijevoza")} className="relative h-full w-full">
-      <div ref={container} className={`h-full w-full ${night ? 'bg-[#1b2438]' : 'bg-[#eceae3]'}`} />
+      {/* className mora ostati isti: karta na ovaj element stavlja svoju klasu, a React bi je promjenom izbrisao */}
+      <div ref={container} className="h-full w-full" style={{ background: night ? '#1b2438' : '#eceae3' }} />
       {selectedVehicleId && ready && (
         <button type="button" aria-pressed={riding} onClick={() => setRiding(value => !value)}
           className="absolute left-1/2 top-28 z-[500] lg:top-3 min-h-11 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#ffd60a] px-5 text-sm font-bold text-[#111111] shadow-lg">
