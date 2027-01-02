@@ -28,3 +28,8 @@ test('ignores absurd values', () => {
   assert.equal(tripDelaySeconds({ stopTimeUpdate: [{ departure: { delay: 24 * 3600 } }] }), null);
   assert.equal(tripDelaySeconds({ stopTimeUpdate: [{ departure: { delay: NaN } }] }), null);
 });
+
+test('a trip ZET forgot on the vehicle gives no delay, a badly late one still does', () => {
+  const delay = seconds => tripDelaySeconds({ stopTimeUpdate: [{ departure: { delay: seconds } }] });
+  assert.deepEqual([delay(7542), delay(-2479), delay(3300), delay(-900)], [null, null, 3300, -900]);
+});

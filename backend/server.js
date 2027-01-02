@@ -29,7 +29,7 @@ import { simplifyShape } from './services/simplifyShape.js';
 import { staticOptions } from './services/staticAssets.js';
 import { buildHzppQuery, createHzppCache, hzppReply, maxHzppResponseBytes } from './services/hzppProxy.js';
 import { cancelledTripIds, parseServiceAlerts } from './services/serviceAlerts.js';
-import { tripDelaySeconds } from './services/tripDelay.js';
+import { plausibleDelay, tripDelaySeconds } from './services/tripDelay.js';
 import { resolveServiceDay, tripStopEtas } from './services/tripEta.js';
 import { MAX_WATCHES_PER_DEVICE, checkArrivalWatches, watchExpiry, validEndpoint, validWatchRequest, vapidPublicKey, watchCollection } from './services/arrivalAlerts.js';
 import { getBusFleetEntry, setBusFleetStore } from './services/busRegistrations.js';
@@ -2157,7 +2157,7 @@ async function computeStopDepartures(cityId, stopId) {
         time: zagrebClockFormat.format(new Date(timestamp)),
         // Vrijeme po voznom redu i razlika uživo (sekunde); kašnjenje se računa samo kad postoji podatak uživo ili procjena
         scheduledTime: zagrebClockFormat.format(new Date(scheduledAt)),
-        delaySeconds: source === 'scheduled' ? null : Math.round((timestamp - scheduledAt) / 1000),
+        delaySeconds: source === 'scheduled' ? null : plausibleDelay((timestamp - scheduledAt) / 1000),
         timestamp,
         source,
         type,

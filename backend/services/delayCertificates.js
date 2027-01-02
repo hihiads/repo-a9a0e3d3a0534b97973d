@@ -1,5 +1,6 @@
 // Potvrda o kašnjenju: vožnje ZET-a koje kasne bilježe se jednom u minuti, a iz zapisa se izdaje potvrda s kodom
 // koju škola ili poslodavac otvori na transitly.eu. Nema podataka o putniku: potvrđuje se vožnja, a ne tko je u njoj bio.
+import { MAX_DELAY_SECONDS } from './tripDelay.js';
 import { randomInt } from 'node:crypto';
 import { dashboardCollection } from './dashboard.js';
 import { dayOf } from './plusData.js';
@@ -94,7 +95,7 @@ export function createDelayCertificates() {
     /** Vožnje linije koje su tog dana kasnile dovoljno za potvrdu, po vremenu najvećeg kašnjenja */
     async list(line, day) {
       const { trips } = await collections();
-      const found = await trips.find({ day, line, max: { $gte: MIN_SECONDS } }, { maxTimeMS: 3000 }).limit(300).toArray();
+      const found = await trips.find({ day, line, max: { $gte: MIN_SECONDS, $lte: MAX_DELAY_SECONDS } }, { maxTimeMS: 3000 }).limit(300).toArray();
       return found.map(({ tripId, type, zetId, direction, points }) => {
         const [at, delay] = worst(points);
         return { tripId, type, zetId, direction, from: points[0][0] * 1000, to: points.at(-1)[0] * 1000, at: at * 1000, minutes: minutes(delay) };
@@ -107,7 +108,7 @@ export function createDelayCertificates() {
       const day = givenDay ?? last.get(tripId)?.day ?? dayOf(now);
       const { trips, certificates } = await collections();
       const trip = await trips.findOne({ _id: `${day}:${tripId}` }, { maxTimeMS: 3000 });
-      if (!trip || !(trip.max >= MIN_SECONDS)) return null;
+      if (!trip || !(trip.max >= MIN_SECONDS && trip.max <= MAX_DELAY_SECONDS)) return null;
       const [at, delay] = worst(trip.points), { line, type, zetId, direction } = trip;
       const facts = { day, line, type, zetId, direction, delay, at: clock(clockSeconds(at)) };
       // Novi vozni red nema jučerašnje vožnje: ranije izračunate stanice tada ostaju
