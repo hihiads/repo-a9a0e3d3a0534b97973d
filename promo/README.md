@@ -34,6 +34,8 @@ The Buffer key (and the ElevenLabs one) is added by the environment's network pr
 - ZET vehicles are live on the map from GPS. The last fix can be about a minute old and the position in between is estimated.
 - HŽPP train positions are estimates from the timetable and reported delays, not GPS. Credit `Podaci: hzpp.top` on screen. Trip planning ("Kamo ideš?") is for ZET, by timetable.
 - Rijeka (Autotrolej buses, `transitly.eu/rijeka/`, live since 31 December 2026): positions are live from Autotrolej's open data, delays and arrivals are estimates. It has the timetable, stop departures and the 3D map, but no trip planning, news or bikes. Rijeka has no trams. There is no agreement with Autotrolej. The on-screen note adds `Podaci: Autotrolej, Transitous (CC BY 4.0)`. Only one to three buses run at night, so film by day. Most videos stay about Zagreb.
+- Delay certificate ("Potvrda o kašnjenju", ZET only, live since 1 January 2027): menu, "Potvrda o kašnjenju", line, about what time, day, "Nađi vožnju", pick the ride; or tap a ZET vehicle that is 5 minutes or more late. It shows the line, minutes, date, direction, a table of stops and a code anyone can check at transitly.eu/potvrda. Late rides are kept 3 days, a certificate 120 days. It is not a ZET document: never say that a school or employer must accept it or that it proves someone was on board; times per stop are estimates. Film it with a made-up ride, no personal data, and the label "SIMULIRANI PRIKAZ".
+- Advertise only Zagreb, Rijeka and the trains. Split, Zadar, Pula, Šibenik, Sisak, Osijek, Dubrovnik and Karlovac are not open to users (2 January 2027); do not show or mention them, nor the trial address. Claim no accuracy from the new learning of street speeds.
 - The 3D map (Zagreb and Rijeka) follows the real sun, so film it between 8:00 and 15:30 in winter for a day picture. Building heights are mostly estimated: never call it an exact model. Its note adds `Overture Maps, Microsoft (ODbL), Meta/WRI CHMv2`.
 - Whenever the map is visible, show the note `Karta: OpenFreeMap © OpenMapTiles © OpenStreetMap`.
 - Description ends with: independent project, not ZET's official app; the voice is AI (Supertonic 3); the date of the map footage.
@@ -42,6 +44,7 @@ The Buffer key (and the ElevenLabs one) is added by the environment's network pr
 ## What works
 
 - The first second already shows the joke, with a caption on frame 0. One simple situation everyone in Zagreb knows, one twist, then the phone for 2.5–4 s, then the vehicle arrives and the brand card (last 2 s).
+- Best so far: the visitor in Rijeka whose burek a seagull steals (6362 views, 496 likes in two days, against 50–1200 views for the others). Local rivalry, a local who answers drily, an animal thief. Rijeka deserves more videos.
 - 5–7 spoken lines of 2–6 words. Look at the views in `publish.py status` and do more of what did well.
 - Wide framing: whole bodies visible, never a face filling the screen. Something new in every video: place, prop, weather, costume, structure. Pigeons are the running gag.
 - Description: long (600–1200 characters), funny, in natural Croatian, with a question for the comments, and exactly 5 hashtags.
