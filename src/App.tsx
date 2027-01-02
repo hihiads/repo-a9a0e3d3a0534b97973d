@@ -1,4 +1,5 @@
 import { t } from './services/i18n';
+import { useBackCloses } from './services/backButton';
 import { isPrague, isRijeka, isZagreb, followLocation, networkCityId, networkHome, timetableCity } from './services/network';
 import { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import MapView, { type MapPosition, type MapViewProps } from './components/MapView';
@@ -128,6 +129,12 @@ function App() {
   useEffect(() => {
     if (['/verify-email', '/reset-password'].includes(window.location.pathname)) setShowAuthModal(true);
   }, []);
+
+  useBackCloses(Boolean(selectedVehicle || profileVehicle || selectedStop || showSchedule || showVehicleSearch || showMapMenu || showSettings || showNotifications
+    || certificate || showRides || plus || showPlanner || showAuthModal), () => {
+    setSelectedVehicle(null); setProfileVehicle(null); setSelectedStop(null); setCertificate(null); setPlus(null);
+    for (const hide of [setShowSchedule, setShowVehicleSearch, setShowMapMenu, setShowSettings, setShowNotifications, setShowRides, setShowPlanner, setShowAuthModal]) hide(false);
+  });
 
   useEffect(() => { applyTheme(darkMode ? 'dark' : 'light'); }, [darkMode]);
 

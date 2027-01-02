@@ -43,7 +43,7 @@ export default function MinimalHeader({
           <span aria-hidden="true" className="xmas-logo size-3 shrink-0 bg-[color:var(--signal)] outline outline-1 outline-[color:var(--ink)]" />
           <span className="ui-mono text-sm font-bold tracking-[0.18em]">TRANSITLY</span>
           <label className="sr-only" htmlFor="transit-provider">{t("Odaberi prijevoznika")}</label>
-          <select id="transit-provider" aria-label={t("Odaberi prijevoznika")} defaultValue={network} onChange={event => openNetwork(event.target.value)}
+          <select id="transit-provider" aria-label={t("Odaberi prijevoznika")} value={network} onChange={event => openNetwork(event.target.value)}
             className="ui-mono min-h-8 cursor-pointer border-0 border-b border-[color:var(--ink)] bg-transparent px-1 text-xs font-bold text-[color:var(--ink)] outline-none">
             {networkOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             {pragueAvailable && <option value="praha">PID</option>}

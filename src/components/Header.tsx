@@ -69,7 +69,7 @@ export default function Header({
           <div className="shrink-0">
             <div className="flex items-center gap-2">
               <label className="sr-only" htmlFor="transit-provider">{t("Odaberi prijevoznika")}</label>
-              <select id="transit-provider" aria-label={t("Odaberi prijevoznika")} defaultValue={network} onChange={event => openNetwork(event.target.value)} className="min-h-8 max-w-[6.75rem] rounded-lg border border-white/20 bg-[#19364a] px-2 text-xs font-bold text-white outline-none hover:bg-[#25475d] focus-visible:ring-2 focus-visible:ring-[#a9f0d1]">
+              <select id="transit-provider" aria-label={t("Odaberi prijevoznika")} value={network} onChange={event => openNetwork(event.target.value)} className="min-h-8 max-w-[6.75rem] rounded-lg border border-white/20 bg-[#19364a] px-2 text-xs font-bold text-white outline-none hover:bg-[#25475d] focus-visible:ring-2 focus-visible:ring-[#a9f0d1]">
                 {networkOptions.map(([value, label]) => <option key={value} className="text-slate-900" value={value}>{label}</option>)}
                 {pragueAvailable && <option className="text-slate-900" value="praha">PID</option>}
               </select>
