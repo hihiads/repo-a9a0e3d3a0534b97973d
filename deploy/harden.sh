@@ -128,8 +128,9 @@ undo() {
   fi
   exit 1
 }
+# This script may itself be arriving on stdin (curl | bash), so the programs below must not read it
 echo "Gradim stranicu, oko dvije minute..."
-"$UPDATE" force > /var/log/transitly-harden.log 2>&1 || { tail -5 /var/log/transitly-harden.log; undo; }
+"$UPDATE" force < /dev/null > /var/log/transitly-harden.log 2>&1 || { tail -5 /var/log/transitly-harden.log; undo; }
 live=
 for _ in $(seq 60); do
   if curl -fsS -m 5 -o /dev/null http://127.0.0.1/api/health 2>/dev/null; then live=yes; break; fi
@@ -137,7 +138,7 @@ for _ in $(seq 60); do
 done
 [ -n "$live" ] || undo started
 systemctl enable -q --now transitly-upgrade.timer
-transitly-upgrade || echo "Azuriranje ce se ponoviti nocas."
+transitly-upgrade < /dev/null || echo "Azuriranje ce se ponoviti nocas."
 rm -rf "$HOME_DIR/.npm"
 
 echo
