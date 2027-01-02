@@ -45,6 +45,7 @@ The Buffer key (and the ElevenLabs one) is added by the environment's network pr
 - 5–7 spoken lines of 2–6 words. Look at the views in `publish.py status` and do more of what did well.
 - Wide framing: whole bodies visible, never a face filling the screen. Something new in every video: place, prop, weather, costume, structure. Pigeons are the running gag.
 - Description: long (600–1200 characters), funny, in natural Croatian, with a question for the comments, and exactly 5 hashtags.
+- Instagram: `python3 publish.py post <slug> now instagram`, only for finished videos the owner names. No new videos for Instagram; scheduled runs post to TikTok only.
 - Already used: walking vs tram, friend "arriving", granny who knows, Zagreb pigeon, three trams at once, four types of passengers, ZET live, HŽPP live, night lines, asking for directions to the zoo, rare vehicle, quiz at the stop, race to Maksimir, "još pet minuta", detective, the visitor from Zagreb who waits for a tram in Rijeka while a seagull steals the burek, granny riding a tram from her armchair, the stairs to Trsat, the late train and the coffee.
 
 ## Croatian and the voice

@@ -2,9 +2,11 @@
 # python3 publish.py post <slug>   uploads work/<slug>/video.mp4 and schedules it in the next free slot (12:30 or 18:30, Zagreb time)
 # python3 publish.py post <slug> 2026-12-30T12:30     the same at a chosen time
 # python3 publish.py post <slug> now                  publishes right away
+# add the word instagram at the end of any of these to use the Instagram channel (a reel) instead of TikTok; only for videos the owner names
 # The Buffer key is added by the network proxy, it is never in this repository.
 import sys, json, os, re, base64, subprocess, datetime as dt, urllib.request, urllib.error, govor
 from zoneinfo import ZoneInfo
+SVC='instagram' if sys.argv[-1]=='instagram' else 'tiktok'; sys.argv=[a for a in sys.argv if a!='instagram']
 Z=ZoneInfo('Europe/Zagreb'); SLOTS=[(12,30),(18,30)]; D=os.path.dirname(os.path.abspath(__file__))
 def q(s,v=None):
     r=urllib.request.Request('https://api.buffer.com',json.dumps(dict(query=s,variables=v or {})).encode(),{'Content-Type':'application/json','User-Agent':'curl/8'})
@@ -13,8 +15,8 @@ def q(s,v=None):
     if j.get('errors'): sys.exit('Buffer: '+json.dumps(j['errors'])[:600])
     return j['data']
 ORG=q('{account{organizations{id}}}')['account']['organizations'][0]['id']
-CH=[c for c in q('query($o:OrganizationId!){channels(input:{organizationId:$o}){id name service isDisconnected isLocked}}',dict(o=ORG))['channels'] if c['service']=='tiktok']
-if not CH or CH[0]['isDisconnected'] or CH[0]['isLocked']: sys.exit('TikTok kanal u Bufferu nije spojen. Korisnik ga mora ponovno spojiti na buffer.com.')
+CH=[c for c in q('query($o:OrganizationId!){channels(input:{organizationId:$o}){id name service isDisconnected isLocked}}',dict(o=ORG))['channels'] if c['service']==SVC]
+if not CH or CH[0]['isDisconnected'] or CH[0]['isLocked']: sys.exit(SVC+' kanal u Bufferu nije spojen. Korisnik ga mora ponovno spojiti na buffer.com.')
 CH=CH[0]['id']
 def posts(n=30,**f): return [e['node'] for e in q('query($i:PostsInput!,$n:Int){posts(first:$n,input:$i){edges{node{id status dueAt text externalLink error{message} metrics{type value}}}}}',dict(n=n,i=dict(organizationId=ORG,filter=dict(channelIds=[CH],**f),sort=[dict(field='dueAt',direction='desc')])))['posts']['edges']]
 when=lambda s:dt.datetime.fromisoformat(s.replace('Z','+00:00')).astimezone(Z)
@@ -41,6 +43,6 @@ try: a=json.load(urllib.request.urlopen(r,timeout=170))
 except urllib.error.HTTPError as e: sys.exit(f'Upload {e.code}: {e.read().decode()[:400]}')
 R='__typename ...on PostActionSuccess{post{id status dueAt}} ...on InvalidInputError{message} ...on LimitReachedError{message} ...on UnexpectedError{message} ...on RestProxyError{message} ...on UnauthorizedError{message} ...on NotFoundError{message}'
 # the voice is synthetic and the video promotes the owner's own app, so both TikTok labels are switched on
-o=q('mutation($i:CreatePostInput!){createPost(input:$i){'+R+'}}',dict(i=dict(channelId=CH,text=text,**(dict(mode='shareNow') if NOW else dict(mode='customScheduled',dueAt=due.astimezone(dt.timezone.utc).isoformat().replace('+00:00','Z'))),schedulingType='automatic',needsApproval=False,aiAssisted=True,assets=[dict(video=dict(id=a['id'],metadata=dict(thumbnailOffset=int(spec.get('cover',1)*1000))))],metadata=dict(tiktok=dict(isAiGenerated=True,isBrandOrganic=True)))))['createPost']
+o=q('mutation($i:CreatePostInput!){createPost(input:$i){'+R+'}}',dict(i=dict(channelId=CH,text=text,**(dict(mode='shareNow') if NOW else dict(mode='customScheduled',dueAt=due.astimezone(dt.timezone.utc).isoformat().replace('+00:00','Z'))),schedulingType='automatic',needsApproval=False,aiAssisted=True,assets=[dict(video=dict(id=a['id'],metadata=dict(thumbnailOffset=int(spec.get('cover',1)*1000))))],metadata=dict(instagram=dict(type='reel',shouldShareToFeed=True,isAiGenerated=True)) if SVC=='instagram' else dict(tiktok=dict(isAiGenerated=True,isBrandOrganic=True)))))['createPost']
 if 'post' not in o: sys.exit(f'Buffer nije prihvatio objavu: {o}')
 print('ŠALJE SE ODMAH' if NOW else 'ZAKAZANO',due.strftime('%d.%m.%Y. u %H:%M'),o['post'])
